@@ -18,23 +18,23 @@
 package com.nimbusds.jwt;
 
 
-import java.text.ParseException;
-import java.util.Map;
-
-import net.jcip.annotations.ThreadSafe;
-
 import com.nimbusds.jose.JOSEObject;
 import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.PlainHeader;
 import com.nimbusds.jose.PlainObject;
 import com.nimbusds.jose.util.Base64URL;
+import net.jcip.annotations.ThreadSafe;
+
+import java.text.ParseException;
+import java.util.Map;
+import java.util.Set;
 
 
 /**
  * Unsecured (plain) JSON Web Token (JWT).
  *
  * @author Vladimir Dzhuvinov
- * @version 2021-02-22
+ * @version 2024-05-08
  */
 @ThreadSafe
 public class PlainJWT extends PlainObject implements JWT {
@@ -71,7 +71,21 @@ public class PlainJWT extends PlainObject implements JWT {
 	 */
 	public PlainJWT(final PlainHeader header, final JWTClaimsSet claimsSet) {
 
-		super(header, claimsSet.toPayload());
+		this(header, claimsSet, null);
+	}
+
+
+	/**
+	 * Creates a new unsecured (plain) JSON Web Token (JWT) with the
+	 * specified header and claims set.
+	 *
+	 * @param header    The unsecured header. Must not be {@code null}.
+	 * @param claimsSet The JWT claims set. Must not be {@code null}.
+	 * @param opts      The JWT options, empty or {@code null} if none.
+	 */
+	public PlainJWT(final PlainHeader header, final JWTClaimsSet claimsSet, final Set<JWTOption> opts) {
+
+		super(header, claimsSet.toPayload(opts != null && opts.contains(IncludeNullClaims.getInstance())));
 		this.claimsSet = claimsSet;
 	}
 
@@ -116,13 +130,14 @@ public class PlainJWT extends PlainObject implements JWT {
 
 
 	@Override
-	protected void setPayload(Payload payload) {
+	protected void setPayload(final Payload payload) {
 
 		// setPayload() changes the result of getJWTClaimsSet().
 		// set claimsSet = null and reparse payload again when called getJWTClaimsSet().
 		claimsSet = null;
 		super.setPayload(payload);
 	}
+
 
 	/**
 	 * Parses an unsecured (plain) JSON Web Token (JWT) from the specified

@@ -18,23 +18,23 @@
 package com.nimbusds.jwt;
 
 
-import java.text.ParseException;
-import java.util.Map;
-
-import net.jcip.annotations.ThreadSafe;
-
 import com.nimbusds.jose.JOSEObject;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSObject;
 import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.util.Base64URL;
+import net.jcip.annotations.ThreadSafe;
+
+import java.text.ParseException;
+import java.util.Map;
+import java.util.Set;
 
 
 /**
  * Signed JSON Web Token (JWT).
  *
  * @author Vladimir Dzhuvinov
- * @version 2021-02-22
+ * @version 2024-05-08
  */
 @ThreadSafe
 public class SignedJWT extends JWSObject implements JWT {
@@ -58,7 +58,22 @@ public class SignedJWT extends JWSObject implements JWT {
 	 */
 	public SignedJWT(final JWSHeader header, final JWTClaimsSet claimsSet) {
 
-		super(header, claimsSet.toPayload());
+		this(header, claimsSet, null);
+	}
+
+
+	/**
+	 * Creates a new to-be-signed JSON Web Token (JWT) with the specified
+	 * header and claims set. The initial state will be
+	 * {@link com.nimbusds.jose.JWSObject.State#UNSIGNED unsigned}.
+	 *
+	 * @param header    The JWS header. Must not be {@code null}.
+	 * @param claimsSet The JWT claims set. Must not be {@code null}.
+	 * @param opts      The JWT options, empty or {@code null} if none.
+	 */
+	public SignedJWT(final JWSHeader header, final JWTClaimsSet claimsSet, final Set<JWTOption> opts) {
+
+		super(header, claimsSet.toPayload(opts != null && opts.contains(IncludeNullClaims.getInstance())));
 		this.claimsSet = claimsSet;
 	}
 
@@ -104,7 +119,7 @@ public class SignedJWT extends JWSObject implements JWT {
 	
 
 	@Override
-	protected void setPayload(Payload payload) {
+	protected void setPayload(final Payload payload) {
 
 		// setPayload() changes the result of getJWTClaimsSet().
 		// set claimsSet = null and reparse payload again when called getJWTClaimsSet().

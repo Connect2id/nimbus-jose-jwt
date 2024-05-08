@@ -1646,6 +1646,10 @@ version 9.38-rc5 (2024-05-07)
       (draft-ietf-jose-fully-specified-algorithms-02).
 
 version 9.38-rc6 (2024-05-08)
+    * Adds JWTOption marker interface for a JWT option.
+    * Adds IncludeNullClaims to control inclusion of claims with null values.
+    * Adds PlainJWT, SignedJWT and EncryptedJWT constructors to support use of
+      JWTOption instances, in particular the IncludeNullClaims option.
     * Makes package private ForceRefreshJWKSetCacheEvaluator and
       NoRefreshJWKSetCacheEvaluator singleton classes.
     * Adds Payload.toPayload(boolean) with argument controlling the inclusion
