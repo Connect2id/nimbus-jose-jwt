@@ -629,7 +629,7 @@ public class JWKSetTest extends TestCase {
 			new JWKSet(key).filter(null);
 			fail();
 		} catch (NullPointerException e) {
-			assertNull(e.getMessage());
+			// ok
 		}
 	}
 

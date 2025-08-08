@@ -89,14 +89,14 @@ public class MACProviderTest extends TestCase {
                         new RegularProvider(null);
                         fail();
                 } catch (NullPointerException e) {
-                        assertNull(e.getMessage());
+                        // ok
                 }
 
                 try {
                         new HSMProvider(null);
                         fail();
                 } catch (NullPointerException e) {
-                        assertNull(e.getMessage());
+                        // ok
                 }
         }
 

@@ -487,7 +487,7 @@ public class JWEObjectJSONTest extends TestCase {
 			JWEObjectJSON.Recipient.parse(null);
 			fail();
 		} catch (NullPointerException e) {
-			assertNull(e.getMessage());
+			// ok
 		}
 	}
 

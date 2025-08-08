@@ -1614,3 +1614,34 @@ version 9.37.2 (2023-12-04)
 version 9.37.3 (2023-12-08)
     * Updates to com.google.crypto.tink:tink:1.12.0
     * Updates to BouncyCastle 1.77 (JDK 1.8 on)
+
+version 9.37.4 (2025-08-08)
+    * Updates JSONObjectUtils.parse and JSONArrayUtils.parse to reject JSON
+      strings with object and array nesting deeper than 255. This change is the
+      default parse behaviour of GSon 2.12.0+ (iss #583).
+    * Adds static JWTClaimsSet.getClaimAsString(String) to get the specified
+      JWT claim (registered or custom) as String, with primitive or Wrapper
+      types converted to String.
+    * Adds static JSONArrayUtils.parse(String).
+    * Adds static JSONArrayUtils.toJSONString(List<?>).
+    * JSONObjectUtils.toJSONString must throw NPE on null String (iss #577).
+    * Adds JSONObjectUtils.getEpochSecondAsDate static method.
+    * JWTClaimsSet.parse must handle null "nbf", "iat" and "exp" claims (iss
+      #547).
+    * New JWTClaimsSet.Builder.serializeNullClaims(boolean) method to control
+      the serialisation of claims with null values when
+      JWTClaimsSet.toPayload(), JWTClaimsSet.toJSONObject() or
+      JWTClaimsSet.toString() is called. The serialisation to claims with null
+      values is disabled by default. Note that with serializeNullClaims(true)
+      the previous behaviour of JWTClaimsSet.toPayload(),
+      JWTClaimsSet.toJSONObject() and JWTClaimsSet.toString() will no longer
+      apply and claims will null values will be serialised.
+    * Fixes regression, JWTClaimsSet.Builder.build() must not by default
+      serialise claims with null values (iss #549).
+    * Fixes JSONObjectUtils.parse((String)null) regression, must throw
+      ParseException, not NullPointerException. Regression introduced in 9.24
+      after dependency switch from JSON Smart to Gson (iss #557).
+    * Fixes regression: Invalid JSON was accepted in versions 9.24+ (iss #574).
+    * Updates to com.google.code.gson:gson:2.13.1
+    * Updates to com.google.crypto.tink:tink:1.16.0
+    * Updates to BouncyCastle 1.81 (JDK 1.8 on).

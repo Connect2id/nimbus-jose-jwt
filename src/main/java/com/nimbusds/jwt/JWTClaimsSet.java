@@ -18,24 +18,23 @@
 package com.nimbusds.jwt;
 
 
+import com.nimbusds.jose.Payload;
+import com.nimbusds.jose.util.JSONArrayUtils;
+import com.nimbusds.jose.util.JSONObjectUtils;
+import com.nimbusds.jwt.util.DateUtils;
+import net.jcip.annotations.Immutable;
+
 import java.io.Serializable;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.text.ParseException;
 import java.util.*;
 
-import net.jcip.annotations.Immutable;
-
-import com.nimbusds.jose.Payload;
-import com.nimbusds.jose.util.JSONArrayUtils;
-import com.nimbusds.jose.util.JSONObjectUtils;
-import com.nimbusds.jwt.util.DateUtils;
-
 
 /**
  * JSON Web Token (JWT) claims set. This class is immutable.
  *
- * <p>Supports all {@link #getRegisteredNames()} registered claims} of the JWT
+ * <p>Supports all {@link #getRegisteredNames() registered claims} of the JWT
  * specification:
  *
  * <ul>
@@ -48,16 +47,19 @@ import com.nimbusds.jwt.util.DateUtils;
  *     <li>jti - JWT ID
  * </ul>
  *
- * <p>The set may also contain custom claims; these will be serialised and
- * parsed along the registered ones.
+ * <p>The set may also contain custom claims.
+ *
+ * <p>Claims with {@code null} values will not be serialised with
+ * {@link #toPayload()} / {@link #toJSONObject()} / {@link #toString()} unless
+ * {@link Builder#serializeNullClaims} is enabled.
  *
  * <p>Example JWT claims set:
  *
  * <pre>
  * {
- *   "sub"                        : "joe",
- *   "exp"                        : 1300819380,
- *   "http://example.com/is_root" : true
+ *   "sub"                         : "joe",
+ *   "exp"                         : 1300819380,
+ *   "https://example.com/is_root" : true
  * }
  * </pre>
  *
@@ -73,7 +75,8 @@ import com.nimbusds.jwt.util.DateUtils;
  *
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
- * @version 2023-10-16
+ * @author Joey Zhao
+ * @version 2024-12-20
  */
 @Immutable
 public final class JWTClaimsSet implements Serializable {
@@ -129,6 +132,12 @@ public final class JWTClaimsSet implements Serializable {
 
 
 		/**
+		 * Controls serialisation of claims with {@code null} values.
+		 */
+		private boolean serializeNullClaims = false;
+
+
+		/**
 		 * Creates a new builder.
 		 */
 		public Builder() {
@@ -147,6 +156,24 @@ public final class JWTClaimsSet implements Serializable {
 		public Builder(final JWTClaimsSet jwtClaimsSet) {
 
 			claims.putAll(jwtClaimsSet.claims);
+		}
+
+
+		/**
+		 * Controls the serialisation of claims with {@code null}
+		 * values when {@link #toPayload()} / {@link #toJSONObject()} /
+		 * {@link #toString()} is called. Disabled by default.
+		 *
+		 * @param enable {@code true} to serialise claims with
+		 *               {@code null} values, {@code false} to omit
+		 *               them.
+		 *
+		 * @return This builder.
+		 */
+		public Builder serializeNullClaims(final boolean enable) {
+
+			serializeNullClaims = enable;
+			return this;
 		}
 
 
@@ -286,8 +313,8 @@ public final class JWTClaimsSet implements Serializable {
 			claims.put(name, value);
 			return this;
 		}
-		
-		
+
+
 		/**
 		 * Gets the claims (registered and custom).
 		 *
@@ -300,7 +327,7 @@ public final class JWTClaimsSet implements Serializable {
 		 *         none.
 		 */
 		public Map<String,Object> getClaims() {
-			
+
 			return Collections.unmodifiableMap(claims);
 		}
 
@@ -312,7 +339,7 @@ public final class JWTClaimsSet implements Serializable {
 		 */
 		public JWTClaimsSet build() {
 
-			return new JWTClaimsSet(claims);
+			return new JWTClaimsSet(claims, serializeNullClaims);
 		}
 	}
 
@@ -324,20 +351,28 @@ public final class JWTClaimsSet implements Serializable {
 
 
 	/**
+	 * Controls serialisation of claims with {@code null} values.
+	 */
+	private final boolean serializeNullClaims;
+
+
+	/**
 	 * Creates a new JWT claims set.
 	 *
 	 * @param claims The JWT claims set as a map. Must not be {@code null}.
 	 */
-	private JWTClaimsSet(final Map<String,Object> claims) {
-		
+	private JWTClaimsSet(final Map<String,Object> claims,
+			     final boolean serializeNullClaims) {
+
 		this.claims.putAll(claims);
+		this.serializeNullClaims = serializeNullClaims;
 	}
 
 
 	/**
 	 * Gets the registered JWT claim names.
 	 *
-	 * @return The registered claim names, as a unmodifiable set.
+	 * @return The registered claim names, as an unmodifiable set.
 	 */
 	public static Set<String> getRegisteredNames() {
 
@@ -383,12 +418,12 @@ public final class JWTClaimsSet implements Serializable {
 	public List<String> getAudience() {
 
 		Object audValue = getClaim(JWTClaimNames.AUDIENCE);
-		
+
 		if (audValue instanceof String) {
 			// Special case
 			return Collections.singletonList((String)audValue);
 		}
-		
+
 		List<String> aud;
 		try {
 			aud = getStringListClaim(JWTClaimNames.AUDIENCE);
@@ -485,14 +520,57 @@ public final class JWTClaimsSet implements Serializable {
 	 */
 	public String getStringClaim(final String name)
 		throws ParseException {
-		
+
 		Object value = getClaim(name);
-		
+
 		if (value == null || value instanceof String) {
 			return (String)value;
 		} else {
 			throw new ParseException("The " + name + " claim is not a String", 0);
 		}
+	}
+
+	/**
+	 * Gets the specified claim (registered or custom) as
+	 * {@link java.lang.String}, primitive or Wrapper types will be converted to
+	 * {@link java.lang.String}.
+	 *
+	 *
+	 * @param name The name of the claim. Must not be {@code null}.
+	 *
+	 * @return The value of the claim, {@code null} if not specified.
+	 *
+	 * @throws ParseException If the claim value is not and cannot be
+	 *                        automatically converted to {@link java.lang.String}.
+	 */
+	public String getClaimAsString(final String name)
+		throws ParseException {
+
+		Object value = getClaim(name);
+
+		Class<?> clazz;
+		if (value == null || value instanceof String) {
+			return (String) value;
+		} else if ((clazz = value.getClass()).isPrimitive() || isWrapper(clazz)) {
+			return String.valueOf(value);
+		} else {
+			throw new ParseException("The " + name + " claim is not and cannot be converted to a String", 0);
+		}
+	}
+
+
+	/**
+	 * Checks if a class is a Java Wrapper class.
+	 *
+	 * @param clazz The class to check against.
+	 *
+	 * @return {@code true} if the class is a Wrapper class, otherwise
+	 * {@code false}.
+	 */
+	private static boolean isWrapper(Class<?> clazz) {
+		return clazz == Integer.class || clazz == Double.class || clazz == Float.class
+			|| clazz == Long.class || clazz == Short.class || clazz == Byte.class
+			|| clazz == Character.class || clazz == Boolean.class;
 	}
 
 
@@ -582,8 +660,8 @@ public final class JWTClaimsSet implements Serializable {
 
 		return Collections.unmodifiableList(Arrays.asList(stringArray));
 	}
-	
-	
+
+
 	/**
 	 * Gets the specified claim (registered or custom) as a
 	 * {@link java.net.URI}.
@@ -596,13 +674,13 @@ public final class JWTClaimsSet implements Serializable {
 	 */
 	public URI getURIClaim(final String name)
 		throws ParseException {
-		
+
 		String uriString = getStringClaim(name);
-		
+
 		if (uriString == null) {
 			return null;
 		}
-		
+
 		try {
 			return new URI(uriString);
 		} catch (URISyntaxException e) {
@@ -624,9 +702,9 @@ public final class JWTClaimsSet implements Serializable {
 	 */
 	public Boolean getBooleanClaim(final String name)
 		throws ParseException {
-		
+
 		Object value = getClaim(name);
-		
+
 		if (value == null || value instanceof Boolean) {
 			return (Boolean)value;
 		} else {
@@ -648,9 +726,9 @@ public final class JWTClaimsSet implements Serializable {
 	 */
 	public Integer getIntegerClaim(final String name)
 		throws ParseException {
-		
+
 		Object value = getClaim(name);
-		
+
 		if (value == null) {
 			return null;
 		} else if (value instanceof Number) {
@@ -674,9 +752,9 @@ public final class JWTClaimsSet implements Serializable {
 	 */
 	public Long getLongClaim(final String name)
 		throws ParseException {
-		
+
 		Object value = getClaim(name);
-		
+
 		if (value == null) {
 			return null;
 		} else if (value instanceof Number) {
@@ -729,9 +807,9 @@ public final class JWTClaimsSet implements Serializable {
 	 */
 	public Float getFloatClaim(final String name)
 		throws ParseException {
-		
+
 		Object value = getClaim(name);
-		
+
 		if (value == null) {
 			return null;
 		} else if (value instanceof Number) {
@@ -755,9 +833,9 @@ public final class JWTClaimsSet implements Serializable {
 	 */
 	public Double getDoubleClaim(final String name)
 		throws ParseException {
-		
+
 		Object value = getClaim(name);
-		
+
 		if (value == null) {
 			return null;
 		} else if (value instanceof Number) {
@@ -813,59 +891,79 @@ public final class JWTClaimsSet implements Serializable {
 
 		return Collections.unmodifiableMap(claims);
 	}
-	
-	
+
+
 	/**
-	 * Returns a JOSE object payload representation of this claims set.
+	 * Returns a JOSE object payload representation of this claims set. The
+	 * claims are serialised according to their insertion order. Claims
+	 * with {@code null} values are output according to
+	 * {@link Builder#serializeNullClaims(boolean)}.
 	 *
 	 * @return The payload representation.
 	 */
 	public Payload toPayload() {
-		
-		return new Payload(toJSONObject());
+
+		return new Payload(toJSONObject(serializeNullClaims));
+	}
+
+
+	/**
+	 * Returns a JOSE object payload representation of this claims set. The
+	 * claims are serialised according to their insertion order.
+	 *
+	 * @param serializeNullClaims {@code true} to serialise claims with
+	 *                            {@code null} values, {@code false} to
+	 *                            omit them.
+	 *
+	 * @return The payload representation.
+	 */
+	public Payload toPayload(final boolean serializeNullClaims) {
+
+		return new Payload(toJSONObject(serializeNullClaims));
 	}
 
 
 	/**
 	 * Returns the JSON object representation of this claims set. The
 	 * claims are serialised according to their insertion order. Claims
-	 * with {@code null} values are not output.
+	 * with {@code null} values are output according to
+	 * {@link Builder#serializeNullClaims(boolean)}.
 	 *
 	 * @return The JSON object representation.
 	 */
 	public Map<String, Object> toJSONObject() {
 
-		return toJSONObject(false);
+		return toJSONObject(serializeNullClaims);
 	}
-	
-	
+
+
 	/**
 	 * Returns the JSON object representation of this claims set. The
 	 * claims are serialised according to their insertion order.
 	 *
-	 * @param includeClaimsWithNullValues If {@code true} claims with
-	 *                                    {@code null} values will also be
-	 *                                    output.
+	 * @param serializeNullClaims {@code true} to serialise claims with
+	 *                            {@code null} values, {@code false} to
+	 *                            omit them.
 	 *
 	 * @return The JSON object representation.
 	 */
-	public Map<String, Object> toJSONObject(final boolean includeClaimsWithNullValues) {
-		
+	public Map<String, Object> toJSONObject(final boolean serializeNullClaims) {
+
 		Map<String, Object> o = JSONObjectUtils.newJSONObject();
-		
+
 		for (Map.Entry<String,Object> claim: claims.entrySet()) {
-			
+
 			if (claim.getValue() instanceof Date) {
-				
+
 				// Transform dates to Unix timestamps
 				Date dateValue = (Date) claim.getValue();
 				o.put(claim.getKey(), DateUtils.toSecondsSinceEpoch(dateValue));
-				
+
 			} else if (JWTClaimNames.AUDIENCE.equals(claim.getKey())) {
-				
+
 				// Serialise single audience list and string
 				List<String> audList = getAudience();
-				
+
 				if (audList != null && ! audList.isEmpty()) {
 					if (audList.size() == 1) {
 						o.put(JWTClaimNames.AUDIENCE, audList.get(0));
@@ -874,25 +972,26 @@ public final class JWTClaimsSet implements Serializable {
 						audArray.addAll(audList);
 						o.put(JWTClaimNames.AUDIENCE, audArray);
 					}
-				} else if (includeClaimsWithNullValues) {
+				} else if (serializeNullClaims) {
 					o.put(JWTClaimNames.AUDIENCE, null);
 				}
-				
+
 			} else if (claim.getValue() != null) {
 				o.put(claim.getKey(), claim.getValue());
-			} else if (includeClaimsWithNullValues) {
+			} else if (serializeNullClaims) {
 				o.put(claim.getKey(), null);
 			}
 		}
-		
+
 		return o;
 	}
-	
-	
+
+
 	/**
 	 * Returns a JSON object string representation of this claims set. The
 	 * claims are serialised according to their insertion order. Claims
-	 * with {@code null} values are not output.
+	 * with {@code null} values are output according to
+	 * {@link Builder#serializeNullClaims(boolean)}.
 	 *
 	 * @return The JSON object string representation.
 	 */
@@ -901,24 +1000,24 @@ public final class JWTClaimsSet implements Serializable {
 
 		return JSONObjectUtils.toJSONString(toJSONObject());
 	}
-	
-	
+
+
 	/**
 	 * Returns a JSON object string representation of this claims set. The
 	 * claims are serialised according to their insertion order.
 	 *
-	 * @param includeClaimsWithNullValues If {@code true} claims with
-	 *                                    {@code null} values will also be
-	 *                                    output.
+	 * @param serializeNullClaims {@code true} to serialise claims with
+	 *                            {@code null} values, {@code false} to
+	 *                            omit them.
 	 *
 	 * @return The JSON object string representation.
 	 */
-	public String toString(final boolean includeClaimsWithNullValues) {
+	public String toString(final boolean serializeNullClaims) {
 
-		return JSONObjectUtils.toJSONString(toJSONObject(includeClaimsWithNullValues));
+		return JSONObjectUtils.toJSONString(toJSONObject(serializeNullClaims));
 	}
 
-	
+
 	/**
 	 * Returns a transformation of this JWT claims set.
 	 *
@@ -942,7 +1041,7 @@ public final class JWTClaimsSet implements Serializable {
 	 *
 	 * @return The JWT claims set.
 	 *
-	 * @throws ParseException If the specified JSON object doesn't 
+	 * @throws ParseException If the specified JSON object doesn't
 	 *                        represent a valid JWT claims set.
 	 */
 	public static JWTClaimsSet parse(final Map<String, Object> json)
@@ -952,7 +1051,7 @@ public final class JWTClaimsSet implements Serializable {
 
 		// Parse registered + custom params
 		for (final String name: json.keySet()) {
-			
+
 			switch (name) {
 				case JWTClaimNames.ISSUER:
 					builder.issuer(JSONObjectUtils.getString(json, JWTClaimNames.ISSUER));
@@ -969,7 +1068,7 @@ public final class JWTClaimsSet implements Serializable {
 					} else if (subValue == null) {
 						builder.subject(null);
 					} else {
-						throw new ParseException("Unexpected type of " + JWTClaimNames.SUBJECT + " claim", 0);
+						throw new ParseException("Illegal " + JWTClaimNames.SUBJECT + " claim", 0);
 					}
 					break;
 				case JWTClaimNames.AUDIENCE:
@@ -983,17 +1082,17 @@ public final class JWTClaimsSet implements Serializable {
 					} else if (audValue == null) {
 						builder.audience((String) null);
 					} else {
-						throw new ParseException("Unexpected type of " + JWTClaimNames.AUDIENCE + " claim", 0);
+						throw new ParseException("Illegal " + JWTClaimNames.AUDIENCE + " claim", 0);
 					}
 					break;
 				case JWTClaimNames.EXPIRATION_TIME:
-					builder.expirationTime(new Date(JSONObjectUtils.getLong(json, JWTClaimNames.EXPIRATION_TIME) * 1000));
+					builder.expirationTime(JSONObjectUtils.getEpochSecondAsDate(json, JWTClaimNames.EXPIRATION_TIME));
 					break;
 				case JWTClaimNames.NOT_BEFORE:
-					builder.notBeforeTime(new Date(JSONObjectUtils.getLong(json, JWTClaimNames.NOT_BEFORE) * 1000));
+					builder.notBeforeTime(JSONObjectUtils.getEpochSecondAsDate(json, JWTClaimNames.NOT_BEFORE));
 					break;
 				case JWTClaimNames.ISSUED_AT:
-					builder.issueTime(new Date(JSONObjectUtils.getLong(json, JWTClaimNames.ISSUED_AT) * 1000));
+					builder.issueTime(JSONObjectUtils.getEpochSecondAsDate(json, JWTClaimNames.ISSUED_AT));
 					break;
 				case JWTClaimNames.JWT_ID:
 					builder.jwtID(JSONObjectUtils.getString(json, JWTClaimNames.JWT_ID));
@@ -1025,7 +1124,7 @@ public final class JWTClaimsSet implements Serializable {
 		return parse(JSONObjectUtils.parse(s));
 	}
 
-	
+
 	@Override
 	public boolean equals(Object o) {
 		if (this == o) return true;
@@ -1034,7 +1133,7 @@ public final class JWTClaimsSet implements Serializable {
 		return Objects.equals(claims, that.claims);
 	}
 
-	
+
 	@Override
 	public int hashCode() {
 		return Objects.hash(claims);
