@@ -1833,3 +1833,8 @@ version 9.40 (2024-06-06)
       Ed25519Verifier. Must internally call
       critPolicy.getDeferredCriticalHeaderParams(), not
       critPolicy.getProcessedCriticalHeaderParams() (iss #612).
+
+10.9 (2026-04-02)
+    * Adds X509CertUtils.computeSHA1Thumbprint(X509Certificate) method to
+      compute the SHA-1 thumbprint of an X.509 certificate for the "x5t" (X.509
+      certificate SHA-1 thumbprint) JWK and JOSE header parameter.

@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -14,7 +14,6 @@
  * CONDITIONS OF ANY KIND, either express or implied. See the License for the
  * specific language governing permissions and limitations under the License.
  */
-
 package com.nimbusds.jose.util;
 
 
@@ -30,7 +29,7 @@ import java.util.UUID;
  *
  *  @author Vladimir Dzhuvinov
  *  @author Simon Kissane
- *  @version 2022-01-24
+ *  @version 2026-04-02
  */
 public class X509CertUtils {
 
@@ -259,6 +258,26 @@ public class X509CertUtils {
 		try {
 			byte[] derEncodedCert = cert.getEncoded();
 			MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+			return Base64URL.encode(sha256.digest(derEncodedCert));
+		} catch (NoSuchAlgorithmException | CertificateEncodingException e) {
+			return null;
+		}
+	}
+
+
+	/**
+	 * Computes the X.509 certificate SHA-1 thumbprint ({@code x5t}).
+	 *
+	 * @param cert The X.509 certificate. Must not be {@code null}.
+	 *
+	 * @return The SHA-1 thumbprint, BASE64URL-encoded, {@code null} if a
+	 *         certificate encoding exception is encountered.
+	 */
+	public static Base64URL computeSHA1Thumbprint(final X509Certificate cert) {
+
+		try {
+			byte[] derEncodedCert = cert.getEncoded();
+			MessageDigest sha256 = MessageDigest.getInstance("SHA-1");
 			return Base64URL.encode(sha256.digest(derEncodedCert));
 		} catch (NoSuchAlgorithmException | CertificateEncodingException e) {
 			return null;
