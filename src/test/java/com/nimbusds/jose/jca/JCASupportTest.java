@@ -18,20 +18,18 @@
 package com.nimbusds.jose.jca;
 
 
+import com.nimbusds.jose.Algorithm;
+import com.nimbusds.jose.EncryptionMethod;
+import com.nimbusds.jose.JWEAlgorithm;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
+import org.junit.Test;
+
 import java.security.Provider;
 import java.security.Security;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-
-import org.junit.Test;
-
-import com.nimbusds.jose.Algorithm;
-import com.nimbusds.jose.EncryptionMethod;
-import com.nimbusds.jose.JWEAlgorithm;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.crypto.bc.BouncyCastleFIPSProviderSingleton;
-import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 
 
 /**
@@ -100,10 +98,6 @@ public class JCASupportTest {
 	@Test
 	public void jwsSupport_Default_Java_8() {
 
-		if (! System.getProperty("java.version").startsWith("1.8")) {
-			return;
-		}
-
 		assertTrue(JCASupport.isSupported(JWSAlgorithm.HS256));
 		assertTrue(JCASupport.isSupported(JWSAlgorithm.HS384));
 		assertTrue(JCASupport.isSupported(JWSAlgorithm.HS512));
@@ -121,10 +115,6 @@ public class JCASupportTest {
 	
 	@Test
 	public void jwsSupport_SUN_Java_8() {
-
-		if (! System.getProperty("java.version").startsWith("1.8")) {
-			return;
-		}
 
 		assertTrue(JCASupport.isSupported(JWSAlgorithm.HS256, Security.getProvider("SunJCE")));
 		assertTrue(JCASupport.isSupported(JWSAlgorithm.HS384, Security.getProvider("SunJCE")));
@@ -149,28 +139,6 @@ public class JCASupportTest {
 	public void jwsSupport_BC() {
 
 		Provider bc = BouncyCastleProviderSingleton.getInstance();
-
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.HS256, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.HS384, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.HS512, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.RS256, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.RS384, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.RS512, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.PS256, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.PS384, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.PS512, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.ES256, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.ES384, bc));
-		assertTrue(JCASupport.isSupported(JWSAlgorithm.ES512, bc));
-	}
-	
-	
-	// To run the test without class loading clashes disable the optional
-	// plain BC provider in pom.xml
-//	@Test
-	public void jwsSupport_BC_FIPS() {
-
-		Provider bc = BouncyCastleFIPSProviderSingleton.getInstance();
 
 		assertTrue(JCASupport.isSupported(JWSAlgorithm.HS256, bc));
 		assertTrue(JCASupport.isSupported(JWSAlgorithm.HS384, bc));
@@ -337,10 +305,6 @@ public class JCASupportTest {
 	@Test
 	public void joseAlgorithmSupport_Default_Java_8() {
 		
-		if (! System.getProperty("java.version").startsWith("1.8")) {
-			return;
-		}
-		
 		// JWS
 		assertTrue(JCASupport.isSupported((Algorithm) JWSAlgorithm.HS256));
 		assertTrue(JCASupport.isSupported((Algorithm) JWSAlgorithm.HS384));
@@ -391,10 +355,6 @@ public class JCASupportTest {
 	
 	@Test
 	public void joseAlgorithmSupport_SUN_Java8() {
-		
-		if (! System.getProperty("java.version").startsWith("1.8")) {
-			return;
-		}
 		
 		// JWS
 		assertTrue(JCASupport.isSupported((Algorithm) JWSAlgorithm.HS256, Security.getProvider("SunJCE")));

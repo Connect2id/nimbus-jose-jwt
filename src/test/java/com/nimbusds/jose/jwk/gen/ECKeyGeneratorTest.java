@@ -18,18 +18,17 @@
 package com.nimbusds.jose.jwk.gen;
 
 
-import java.security.SecureRandom;
-import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import junit.framework.TestCase;
-
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.jwk.*;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jwt.util.DateUtils;
+import junit.framework.TestCase;
+
+import java.security.SecureRandom;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 
 public class ECKeyGeneratorTest extends TestCase {

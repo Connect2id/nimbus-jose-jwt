@@ -18,23 +18,22 @@
 package com.nimbusds.jwt;
 
 
-import java.text.ParseException;
-import java.util.Map;
-
-import net.jcip.annotations.ThreadSafe;
-
 import com.nimbusds.jose.JOSEObject;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSObject;
 import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.util.Base64URL;
+import net.jcip.annotations.ThreadSafe;
+
+import java.text.ParseException;
+import java.util.Map;
 
 
 /**
  * Signed JSON Web Token (JWT).
  *
  * @author Vladimir Dzhuvinov
- * @version 2021-02-22
+ * @version 2024-06-06
  */
 @ThreadSafe
 public class SignedJWT extends JWSObject implements JWT {
@@ -104,7 +103,7 @@ public class SignedJWT extends JWSObject implements JWT {
 	
 
 	@Override
-	protected void setPayload(Payload payload) {
+	protected void setPayload(final Payload payload) {
 
 		// setPayload() changes the result of getJWTClaimsSet().
 		// set claimsSet = null and reparse payload again when called getJWTClaimsSet().

@@ -18,10 +18,8 @@
 package com.nimbusds.jose.crypto;
 
 
-import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.JWECryptoParts;
-import com.nimbusds.jose.JWEEncrypter;
-import com.nimbusds.jose.JWEHeader;
+import com.nimbusds.jose.*;
+import com.nimbusds.jose.crypto.impl.AAD;
 import com.nimbusds.jose.crypto.impl.ECDH1PU;
 import com.nimbusds.jose.crypto.impl.ECDH1PUCryptoProvider;
 import com.nimbusds.jose.jwk.Curve;
@@ -30,6 +28,7 @@ import com.nimbusds.jose.jwk.gen.OctetKeyPairGenerator;
 import net.jcip.annotations.ThreadSafe;
 
 import javax.crypto.SecretKey;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 
@@ -90,7 +89,8 @@ import java.util.Set;
  * </ul>
  *
  * @author Alexander Martynov
- * @version 2021-08-03
+ * @author Egor Puzanov
+ * @version 2023-05-17
  */
 @ThreadSafe
 public class ECDH1PUX25519Encrypter extends ECDH1PUCryptoProvider implements JWEEncrypter {
@@ -105,12 +105,6 @@ public class ECDH1PUX25519Encrypter extends ECDH1PUCryptoProvider implements JWE
      * The private key.
      */
     private final OctetKeyPair privateKey;
-
-    /**
-     * The externally supplied AES content encryption key (CEK) to use,
-     * {@code null} to generate a CEK for each JWE.
-     */
-    private final SecretKey contentEncryptionKey;
 
     /**
      * Creates a new Curve25519 Elliptic Curve Diffie-Hellman encrypter.
@@ -146,15 +140,10 @@ public class ECDH1PUX25519Encrypter extends ECDH1PUCryptoProvider implements JWE
                                   )
             throws JOSEException {
 
-        super(publicKey.getCurve());
+        super(publicKey.getCurve(), contentEncryptionKey);
 
         this.publicKey = publicKey;
         this.privateKey = privateKey;
-
-        if (contentEncryptionKey != null && (contentEncryptionKey.getAlgorithm() == null || !contentEncryptionKey.getAlgorithm().equals("AES")))
-            throw new IllegalArgumentException("The algorithm of the content encryption key (CEK) must be AES");
-
-        this.contentEncryptionKey = contentEncryptionKey;
     }
 
     @Override
@@ -184,8 +173,31 @@ public class ECDH1PUX25519Encrypter extends ECDH1PUCryptoProvider implements JWE
         return privateKey;
     }
 
-    @Override
+
+    /**
+     * Encrypts the specified clear text of a {@link JWEObject JWE object}.
+     *
+     * @param header    The JSON Web Encryption (JWE) header. Must specify
+     *                  a supported JWE algorithm and method. Must not be
+     *                  {@code null}.
+     * @param clearText The clear text to encrypt. Must not be {@code null}.
+     *
+     * @return The resulting JWE crypto parts.
+     *
+     * @throws JOSEException If the JWE algorithm or method is not
+     *                       supported or if encryption failed for some
+     *                       other internal reason.
+     */
+    @Deprecated
     public JWECryptoParts encrypt(final JWEHeader header, final byte[] clearText)
+        throws JOSEException {
+
+        return encrypt(header, clearText, AAD.compute(header));
+    }
+
+
+    @Override
+    public JWECryptoParts encrypt(final JWEHeader header, final byte[] clearText, final byte[] aad)
             throws JOSEException {
 
         final OctetKeyPair ephemeralPrivateKey = new OctetKeyPairGenerator(getCurve()).generate();
@@ -202,6 +214,9 @@ public class ECDH1PUX25519Encrypter extends ECDH1PUCryptoProvider implements JWE
                 ephemeralPrivateKey
         );
 
-        return encryptWithZ(updatedHeader, Z, clearText, contentEncryptionKey);
+        // for JWEObject we need update the AAD as well
+        final byte[] updatedAAD = Arrays.equals(AAD.compute(header), aad) ? AAD.compute(updatedHeader) : aad;
+
+        return encryptWithZ(updatedHeader, Z, clearText, updatedAAD);
     }
 }

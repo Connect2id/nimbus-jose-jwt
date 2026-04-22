@@ -18,15 +18,15 @@
 package com.nimbusds.jose.crypto.impl;
 
 
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Set;
-import javax.crypto.SecretKey;
-
 import com.nimbusds.jose.EncryptionMethod;
 import com.nimbusds.jose.JWEAlgorithm;
 import com.nimbusds.jose.KeyLengthException;
 import com.nimbusds.jose.util.ByteUtils;
+
+import javax.crypto.SecretKey;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 
 /**
@@ -54,7 +54,7 @@ import com.nimbusds.jose.util.ByteUtils;
  * </ul>
  * 
  * @author Vladimir Dzhuvinov
- * @version 2022-09-20
+ * @version 2023-07-11
  */
 public abstract class DirectCryptoProvider extends BaseJWEProvider {
 
@@ -109,12 +109,6 @@ public abstract class DirectCryptoProvider extends BaseJWEProvider {
 
 
 	/**
-	 * The Content Encryption Key (CEK).
-	 */
-	private final SecretKey cek;
-
-
-	/**
 	 * Creates a new direct encryption / decryption provider.
 	 *
 	 * @param cek The Content Encryption Key (CEK). Must be 128 bits (16
@@ -127,9 +121,7 @@ public abstract class DirectCryptoProvider extends BaseJWEProvider {
 	protected DirectCryptoProvider(final SecretKey cek)
 		throws KeyLengthException {
 
-		super(SUPPORTED_ALGORITHMS, getCompatibleEncryptionMethods(ByteUtils.bitLength(cek.getEncoded())));
-
-		this.cek = cek;
+		super(SUPPORTED_ALGORITHMS, getCompatibleEncryptionMethods(ByteUtils.bitLength(cek.getEncoded())), cek);
 	}
 
 
@@ -139,7 +131,10 @@ public abstract class DirectCryptoProvider extends BaseJWEProvider {
 	 * @return The key.
 	 */
 	public SecretKey getKey() {
-
-		return cek;
+		try {
+			return getCEK(null);
+		} catch (Exception e) {
+			return null;
+		}
 	}
 }

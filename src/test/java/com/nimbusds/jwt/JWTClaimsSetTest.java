@@ -18,15 +18,23 @@
 package com.nimbusds.jwt;
 
 
-import java.net.URI;
-import java.text.ParseException;
-import java.util.*;
-
+import com.google.gson.stream.JsonReader;
 import com.nimbusds.jose.HeaderParameterNames;
 import com.nimbusds.jose.util.Base64URL;
+import com.nimbusds.jose.util.JSONArrayUtils;
 import com.nimbusds.jose.util.JSONObjectUtils;
-
+import com.nimbusds.jwt.util.DateUtils;
 import junit.framework.TestCase;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStreamReader;
+import java.net.URI;
+import java.text.ParseException;
+import java.time.Instant;
+import java.util.*;
+
+import static com.nimbusds.jose.util.JSONArrayUtilsTest.createJSONArrayWithNesting;
+import static com.nimbusds.jose.util.JSONObjectUtilsTest.createJSONObjectWithNesting;
 
 
 /**
@@ -34,7 +42,8 @@ import junit.framework.TestCase;
  *
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
- * @version 2022-02-21
+ * @author Joey Zhao
+ * @version 2026-03-01
  */
 public class JWTClaimsSetTest extends TestCase {
 
@@ -55,12 +64,12 @@ public class JWTClaimsSetTest extends TestCase {
 	}
 
 
-	public void testRun() {
+	public void testRun_Instant() {
 
 		JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder();
 
 		// JWT time claim precision is seconds
-		final Date NOW =  new Date(new Date().getTime() / 1000 * 1000);
+		final Instant now =  Instant.ofEpochSecond(Instant.now().getEpochSecond());
 
 		// iss
 		assertNull("iss init check", builder.build().getIssuer());
@@ -78,19 +87,22 @@ public class JWTClaimsSetTest extends TestCase {
 		assertEquals("aud set check", "http://audience.com", builder.build().getAudience().get(0));
 
 		// exp
+		assertNull("exp init check", builder.build().getExpirationInstant());
 		assertNull("exp init check", builder.build().getExpirationTime());
-		builder.expirationTime(NOW);
-		assertEquals("exp set check", NOW, builder.build().getExpirationTime());
+		builder.expirationInstant(now);
+		assertEquals("exp set check", now, builder.build().getExpirationInstant());
 
 		// nbf
+		assertNull("nbf init check", builder.build().getNotBeforeInstant());
 		assertNull("nbf init check", builder.build().getNotBeforeTime());
-		builder.notBeforeTime(NOW);
-		assertEquals("nbf set check", NOW, builder.build().getNotBeforeTime());
+		builder.notBeforeInstant(now);
+		assertEquals("nbf set check", now, builder.build().getNotBeforeInstant());
 
 		// iat
+		assertNull("iat init check", builder.build().getIssueInstant());
 		assertNull("iat init check", builder.build().getIssueTime());
-		builder.issueTime(NOW);
-		assertEquals("iat set check", NOW, builder.build().getIssueTime());
+		builder.issueInstant(now);
+		assertEquals("iat set check", now, builder.build().getIssueInstant());
 
 		// jti
 		assertNull("jti init check", builder.build().getJWTID());
@@ -110,9 +122,9 @@ public class JWTClaimsSetTest extends TestCase {
 		assertEquals("iss parse check map", "http://issuer.com", (String)all.get(JWTClaimNames.ISSUER));
 		assertEquals("sub parse check map", "http://subject.com", (String)all.get(JWTClaimNames.SUBJECT));
 		assertEquals("aud parse check map", "http://audience.com", (String)((List)all.get(JWTClaimNames.AUDIENCE)).get(0));
-		assertEquals("exp parse check map", NOW, all.get(JWTClaimNames.EXPIRATION_TIME));
-		assertEquals("nbf parse check map", NOW, all.get(JWTClaimNames.NOT_BEFORE));
-		assertEquals("iat parse check map", NOW, all.get(JWTClaimNames.ISSUED_AT));
+		assertEquals("exp parse check map", now, all.get(JWTClaimNames.EXPIRATION_TIME));
+		assertEquals("nbf parse check map", now, all.get(JWTClaimNames.NOT_BEFORE));
+		assertEquals("iat parse check map", now, all.get(JWTClaimNames.ISSUED_AT));
 		assertEquals("jti parse check map", "123", (String)all.get(JWTClaimNames.JWT_ID));
 		assertEquals("abc", (String)all.get("x-custom"));
 		assertEquals(8, all.size());
@@ -136,9 +148,9 @@ public class JWTClaimsSetTest extends TestCase {
 		assertEquals("iss parse check", "http://issuer.com", claimsSet.getIssuer());
 		assertEquals("sub parse check", "http://subject.com", claimsSet.getSubject());
 		assertEquals("aud parse check", "http://audience.com", claimsSet.getAudience().get(0));
-		assertEquals("exp parse check", NOW, claimsSet.getExpirationTime());
-		assertEquals("nbf parse check", NOW, claimsSet.getNotBeforeTime());
-		assertEquals("iat parse check", NOW, claimsSet.getIssueTime());
+		assertEquals("exp parse check", now, claimsSet.getExpirationInstant());
+		assertEquals("nbf parse check", now, claimsSet.getNotBeforeInstant());
+		assertEquals("iat parse check", now, claimsSet.getIssueInstant());
 		assertEquals("jti parse check", "123", claimsSet.getJWTID());
 		assertEquals("abc", (String)claimsSet.getClaim("x-custom"));
 		assertEquals(8, claimsSet.getClaims().size());
@@ -149,9 +161,112 @@ public class JWTClaimsSetTest extends TestCase {
 		assertEquals("iss parse check map", "http://issuer.com", (String)all.get(JWTClaimNames.ISSUER));
 		assertEquals("sub parse check map", "http://subject.com", (String)all.get(JWTClaimNames.SUBJECT));
 		assertEquals("aud parse check map", "http://audience.com", (String)((List)all.get(JWTClaimNames.AUDIENCE)).get(0));
-		assertEquals("exp parse check map", NOW, all.get(JWTClaimNames.EXPIRATION_TIME));
-		assertEquals("nbf parse check map", NOW, all.get(JWTClaimNames.NOT_BEFORE));
-		assertEquals("iat parse check map", NOW, all.get(JWTClaimNames.ISSUED_AT));
+		assertEquals("exp parse check map", Date.from(now), all.get(JWTClaimNames.EXPIRATION_TIME));
+		assertEquals("nbf parse check map", Date.from(now), all.get(JWTClaimNames.NOT_BEFORE));
+		assertEquals("iat parse check map", Date.from(now), all.get(JWTClaimNames.ISSUED_AT));
+		assertEquals("jti parse check map", "123", (String)all.get(JWTClaimNames.JWT_ID));
+		assertEquals("abc", (String)all.get("x-custom"));
+		assertEquals(8, all.size());
+	}
+
+
+	public void testRun_Date() {
+
+		JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder();
+
+		// JWT time claim precision is seconds
+		final Date now =  new Date(new Date().getTime() / 1000 * 1000);
+
+		// iss
+		assertNull("iss init check", builder.build().getIssuer());
+		builder.issuer("http://issuer.com");
+		assertEquals("iss set check", "http://issuer.com", builder.build().getIssuer());
+
+		// sub
+		assertNull("sub init check", builder.build().getSubject());
+		builder.subject("http://subject.com");
+		assertEquals("sub set check", "http://subject.com", builder.build().getSubject());
+
+		// aud
+		assertTrue("aud init check", builder.build().getAudience().isEmpty());
+		builder.audience(Collections.singletonList("http://audience.com"));
+		assertEquals("aud set check", "http://audience.com", builder.build().getAudience().get(0));
+
+		// exp
+		assertNull("exp init check", builder.build().getExpirationTime());
+		builder.expirationTime(now);
+		assertEquals("exp set check", now, builder.build().getExpirationTime());
+
+		// nbf
+		assertNull("nbf init check", builder.build().getNotBeforeTime());
+		builder.notBeforeTime(now);
+		assertEquals("nbf set check", now, builder.build().getNotBeforeTime());
+
+		// iat
+		assertNull("iat init check", builder.build().getIssueTime());
+		builder.issueTime(now);
+		assertEquals("iat set check", now, builder.build().getIssueTime());
+
+		// jti
+		assertNull("jti init check", builder.build().getJWTID());
+		builder.jwtID("123");
+		assertEquals("jti set check", "123", builder.build().getJWTID());
+
+		// no custom claims
+		assertEquals(7, builder.build().getClaims().size());
+
+		// x-custom
+		builder.claim("x-custom", "abc");
+		assertEquals("abc", (String) builder.build().getClaim("x-custom"));
+
+		// claims set so far
+		Map<String,Object> all = builder.getClaims();
+
+		assertEquals("iss parse check map", "http://issuer.com", (String)all.get(JWTClaimNames.ISSUER));
+		assertEquals("sub parse check map", "http://subject.com", (String)all.get(JWTClaimNames.SUBJECT));
+		assertEquals("aud parse check map", "http://audience.com", (String)((List)all.get(JWTClaimNames.AUDIENCE)).get(0));
+		assertEquals("exp parse check map", now, all.get(JWTClaimNames.EXPIRATION_TIME));
+		assertEquals("nbf parse check map", now, all.get(JWTClaimNames.NOT_BEFORE));
+		assertEquals("iat parse check map", now, all.get(JWTClaimNames.ISSUED_AT));
+		assertEquals("jti parse check map", "123", (String)all.get(JWTClaimNames.JWT_ID));
+		assertEquals("abc", (String)all.get("x-custom"));
+		assertEquals(8, all.size());
+
+
+		// serialise
+		Map<String, Object> json = builder.build().toJSONObject();
+
+		assertEquals(8, json.size());
+
+		// parse back
+		JWTClaimsSet claimsSet = null;
+		try {
+			claimsSet = JWTClaimsSet.parse(json);
+
+		} catch (java.text.ParseException e) {
+
+			fail(e.getMessage());
+		}
+
+		assertEquals("iss parse check", "http://issuer.com", claimsSet.getIssuer());
+		assertEquals("sub parse check", "http://subject.com", claimsSet.getSubject());
+		assertEquals("aud parse check", "http://audience.com", claimsSet.getAudience().get(0));
+		assertEquals("exp parse check", now, claimsSet.getExpirationTime());
+		assertEquals("nbf parse check", now, claimsSet.getNotBeforeTime());
+		assertEquals("iat parse check", now, claimsSet.getIssueTime());
+		assertEquals("jti parse check", "123", claimsSet.getJWTID());
+		assertEquals("abc", (String)claimsSet.getClaim("x-custom"));
+		assertEquals(8, claimsSet.getClaims().size());
+
+
+		all = claimsSet.getClaims();
+
+		assertEquals("iss parse check map", "http://issuer.com", (String)all.get(JWTClaimNames.ISSUER));
+		assertEquals("sub parse check map", "http://subject.com", (String)all.get(JWTClaimNames.SUBJECT));
+		assertEquals("aud parse check map", "http://audience.com", (String)((List)all.get(JWTClaimNames.AUDIENCE)).get(0));
+		assertEquals("exp parse check map", now, all.get(JWTClaimNames.EXPIRATION_TIME));
+		assertEquals("nbf parse check map", now, all.get(JWTClaimNames.NOT_BEFORE));
+		assertEquals("iat parse check map", now, all.get(JWTClaimNames.ISSUED_AT));
 		assertEquals("jti parse check map", "123", (String)all.get(JWTClaimNames.JWT_ID));
 		assertEquals("abc", (String)all.get("x-custom"));
 		assertEquals(8, all.size());
@@ -162,9 +277,13 @@ public class JWTClaimsSetTest extends TestCase {
 		
 		JWTClaimsSet jwtClaimsSet = new JWTClaimsSet.Builder()
 			.subject("alice")
+			.claim("xxx", null)
 			.build();
 		
 		assertEquals(jwtClaimsSet.toJSONObject(), jwtClaimsSet.toPayload().toJSONObject());
+
+		assertEquals(jwtClaimsSet.toJSONObject(false), jwtClaimsSet.toPayload(false).toJSONObject());
+		assertEquals(jwtClaimsSet.toJSONObject(true), jwtClaimsSet.toPayload(true).toJSONObject());
 	}
 
 
@@ -225,6 +344,117 @@ public class JWTClaimsSetTest extends TestCase {
 		JWTClaimsSet cs = new JWTClaimsSet.Builder().build();
 		
 		assertNull(cs.getClaim("xyz"));
+	}
+
+
+	public void testWithInstantClaims()
+		throws ParseException {
+
+		Instant now = Instant.ofEpochSecond(Instant.now().getEpochSecond());
+		Instant exp = now.plusSeconds(10);
+		Instant nbf = now.minusSeconds(5);
+		Instant iat = now.minusSeconds(15);
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.expirationInstant(exp)
+			.notBeforeInstant(nbf)
+			.issueInstant(iat)
+			.build();
+
+		assertEquals(exp, claimsSet.getExpirationInstant());
+		assertEquals(nbf, claimsSet.getNotBeforeInstant());
+		assertEquals(iat, claimsSet.getIssueInstant());
+
+		assertEquals(Date.from(exp), claimsSet.getExpirationTime());
+		assertEquals(Date.from(nbf), claimsSet.getNotBeforeTime());
+		assertEquals(Date.from(iat), claimsSet.getIssueTime());
+
+		Map<String, Object> jsonObject = claimsSet.toJSONObject();
+		assertEquals(exp.getEpochSecond(), jsonObject.get(JWTClaimNames.EXPIRATION_TIME));
+		assertEquals(nbf.getEpochSecond(), jsonObject.get(JWTClaimNames.NOT_BEFORE));
+		assertEquals(iat.getEpochSecond(), jsonObject.get(JWTClaimNames.ISSUED_AT));
+
+		assertEquals(3, jsonObject.size());
+
+		claimsSet = JWTClaimsSet.parse(JSONObjectUtils.toJSONString(jsonObject));
+
+		assertEquals(exp, claimsSet.getExpirationInstant());
+		assertEquals(nbf, claimsSet.getNotBeforeInstant());
+		assertEquals(iat, claimsSet.getIssueInstant());
+
+		assertEquals(Date.from(exp), claimsSet.getExpirationTime());
+		assertEquals(Date.from(nbf), claimsSet.getNotBeforeTime());
+		assertEquals(Date.from(iat), claimsSet.getIssueTime());
+
+		assertEquals(3, claimsSet.getClaims().size());
+	}
+
+
+	public void testWithInstantClaims_null()
+		throws ParseException {
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.expirationInstant(null)
+			.notBeforeInstant(null)
+			.issueInstant(null)
+			.build();
+
+		assertNull(claimsSet.getExpirationInstant());
+		assertNull(claimsSet.getNotBeforeInstant());
+		assertNull(claimsSet.getIssueInstant());
+
+		assertNull(claimsSet.getExpirationTime());
+		assertNull(claimsSet.getNotBeforeTime());
+		assertNull(claimsSet.getIssueTime());
+
+		Map<String, Object> jsonObject = claimsSet.toJSONObject();
+		assertTrue(jsonObject.isEmpty());
+
+		claimsSet = JWTClaimsSet.parse(JSONObjectUtils.toJSONString(jsonObject));
+
+		assertNull(claimsSet.getExpirationInstant());
+		assertNull(claimsSet.getNotBeforeInstant());
+		assertNull(claimsSet.getIssueInstant());
+
+		assertNull(claimsSet.getExpirationTime());
+		assertNull(claimsSet.getNotBeforeTime());
+		assertNull(claimsSet.getIssueTime());
+
+		assertTrue(claimsSet.getClaims().isEmpty());
+	}
+
+
+	public void testWithInstantClaims_nullClaimsClaimInBuilder() throws ParseException {
+
+		Instant now = Instant.ofEpochSecond(Instant.now().getEpochSecond());
+		Instant exp = now.plusSeconds(10);
+		Instant nbf = now.minusSeconds(5);
+		Instant iat = now.minusSeconds(15);
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.expirationInstant(exp)
+			.expirationInstant(null)
+			.notBeforeInstant(nbf)
+			.notBeforeInstant(null)
+			.issueInstant(iat)
+			.issueInstant(null)
+			.build();
+
+		assertNull(claimsSet.getExpirationInstant());
+		assertNull(claimsSet.getNotBeforeInstant());
+		assertNull(claimsSet.getIssueInstant());
+
+		Map<String, Object> claims = claimsSet.getClaims();
+		assertTrue(claims.containsKey(JWTClaimNames.EXPIRATION_TIME));
+		assertTrue(claims.containsKey(JWTClaimNames.NOT_BEFORE));
+		assertTrue(claims.containsKey(JWTClaimNames.ISSUED_AT));
+		assertNull(claims.get(JWTClaimNames.EXPIRATION_TIME));
+		assertNull(claims.get(JWTClaimNames.NOT_BEFORE));
+		assertNull(claims.get(JWTClaimNames.ISSUED_AT));
+		assertEquals(3, claims.size());
+
+		claimsSet = JWTClaimsSet.parse(claimsSet.toString(false));
+		assertTrue(claimsSet.getClaims().isEmpty());
 	}
 	
 	
@@ -303,6 +533,34 @@ public class JWTClaimsSetTest extends TestCase {
 		builder.claim("double", 3.14d);
 		assertEquals(3.14d, builder.build().getDoubleClaim("double"));
 	}
+
+	public void testGetClaimAsString()
+		throws Exception {
+        JWTClaimsSet.Builder builder = new JWTClaimsSet.Builder();
+
+        builder.claim("string", null);
+        assertNull(builder.build().getClaimAsString("string"));
+
+        builder.claim("number", 2);
+        assertEquals("2", builder.build().getClaimAsString("number"));
+
+        builder.claim("number", new Integer(2));
+        assertEquals("2", builder.build().getClaimAsString("number"));
+
+        builder.claim("boolean", true);
+        assertEquals("true", builder.build().getClaimAsString("boolean"));
+
+        builder.claim("boolean", Boolean.TRUE);
+        assertEquals("true", builder.build().getClaimAsString("boolean"));
+
+        builder.claim("object", new Object());
+        try {
+            builder.build().getClaimAsString("object");
+            fail();
+        } catch (ParseException e) {
+            // ok
+        }
+    }
 	
 	
 	public void testGetClaimTypedNull()
@@ -883,6 +1141,83 @@ public class JWTClaimsSetTest extends TestCase {
 		
 		assertEquals(Collections.singletonList("1"), claimsSet.getAudience());
 	}
+
+
+	public void testBuilder_serializeNullClaims_true() {
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.serializeNullClaims(true)
+			.subject("alice")
+			.claim("xxx", null)
+			.build();
+
+		Map<String, Object> jsonObject = claimsSet.toJSONObject();
+		assertEquals("alice", jsonObject.get("sub"));
+		assertTrue(jsonObject.containsKey("xxx"));
+		assertNull(jsonObject.get("xxx"));
+		assertEquals(2, jsonObject.size());
+
+		jsonObject = claimsSet.toJSONObject(true);
+		assertEquals("alice", jsonObject.get("sub"));
+		assertTrue(jsonObject.containsKey("xxx"));
+		assertNull(jsonObject.get("xxx"));
+		assertEquals(2, jsonObject.size());
+
+		jsonObject = claimsSet.toJSONObject(false);
+		assertEquals("alice", jsonObject.get("sub"));
+		assertEquals(1, jsonObject.size());
+
+		assertEquals("{\"sub\":\"alice\",\"xxx\":null}", claimsSet.toPayload().toString());
+		assertEquals("{\"sub\":\"alice\",\"xxx\":null}", claimsSet.toPayload(true).toString());
+		assertEquals("{\"sub\":\"alice\"}", claimsSet.toPayload(false).toString());
+
+		assertEquals("{\"sub\":\"alice\",\"xxx\":null}", claimsSet.toString());
+		assertEquals("{\"sub\":\"alice\",\"xxx\":null}", claimsSet.toString(true));
+		assertEquals("{\"sub\":\"alice\"}", claimsSet.toString(false));
+	}
+
+
+	public void testBuilder_serializeNullClaims_false_default() {
+
+		List<JWTClaimsSet> variants = Arrays.asList(
+			// false
+			new JWTClaimsSet.Builder()
+				.serializeNullClaims(false)
+				.subject("alice")
+				.claim("xxx", null)
+				.build(),
+			// default
+			new JWTClaimsSet.Builder()
+				.subject("alice")
+				.claim("xxx", null)
+				.build()
+		);
+
+		for (JWTClaimsSet claimsSet: variants) {
+
+			Map<String, Object> jsonObject = claimsSet.toJSONObject();
+			assertEquals("alice", jsonObject.get("sub"));
+			assertEquals(1, jsonObject.size());
+
+			jsonObject = claimsSet.toJSONObject(true);
+			assertEquals("alice", jsonObject.get("sub"));
+			assertTrue(jsonObject.containsKey("xxx"));
+			assertNull(jsonObject.get("xxx"));
+			assertEquals(2, jsonObject.size());
+
+			jsonObject = claimsSet.toJSONObject(false);
+			assertEquals("alice", jsonObject.get("sub"));
+			assertEquals(1, jsonObject.size());
+
+			assertEquals("{\"sub\":\"alice\"}", claimsSet.toPayload().toString());
+			assertEquals("{\"sub\":\"alice\",\"xxx\":null}", claimsSet.toPayload(true).toString());
+			assertEquals("{\"sub\":\"alice\"}", claimsSet.toPayload(false).toString());
+
+			assertEquals("{\"sub\":\"alice\"}", claimsSet.toString());
+			assertEquals("{\"sub\":\"alice\",\"xxx\":null}", claimsSet.toString(true));
+			assertEquals("{\"sub\":\"alice\"}", claimsSet.toString(false));
+		}
+	}
 	
 	
 	// https://bitbucket.org/connect2id/nimbus-jose-jwt/issues/236
@@ -900,7 +1235,7 @@ public class JWTClaimsSetTest extends TestCase {
 	
 	
 	// https://bitbucket.org/connect2id/nimbus-jose-jwt/issues/252/respect-explicit-set-of-null-claims
-	public void testToJSONObject_includeClaimsWithNullValues()
+	public void testToJSONObject_serializeNullClaims()
 		throws Exception {
 		
 		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
@@ -926,7 +1261,7 @@ public class JWTClaimsSetTest extends TestCase {
 	
 	// https://bitbucket.org/connect2id/nimbus-jose-jwt/issues/252/respect-explicit-set-of-null-claims
 	// audience has special treatment
-	public void testToJSONObject_includeClaimsWithNullValues_audience()
+	public void testToJSONObject_serializeNullClaims_audience()
 		throws Exception {
 		
 		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
@@ -952,7 +1287,7 @@ public class JWTClaimsSetTest extends TestCase {
 	
 	// https://bitbucket.org/connect2id/nimbus-jose-jwt/issues/252/respect-explicit-set-of-null-claims
 	// audience has special treatment
-	public void testToJSONObject_includeClaimsWithNullValues_audienceList()
+	public void testToJSONObject_serializeNullClaims_audienceList()
 		throws Exception {
 		
 		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
@@ -998,6 +1333,22 @@ public class JWTClaimsSetTest extends TestCase {
 
 		assertEquals(claimsB, claimsA);
 	}
+
+
+	public void testEqualsIgnoresSerializeNullClaims() throws ParseException {
+
+		JWTClaimsSet set_1 = new JWTClaimsSet.Builder()
+			.subject("alice")
+			.serializeNullClaims(true)
+			.build();
+
+		JWTClaimsSet set_2 = new JWTClaimsSet.Builder()
+			.subject("alice")
+			.serializeNullClaims(false)
+			.build();
+
+		assertTrue(set_1.equals(set_2));
+	}
 	
 	
 	// https://bitbucket.org/connect2id/nimbus-jose-jwt/issues/462/
@@ -1034,6 +1385,15 @@ public class JWTClaimsSetTest extends TestCase {
 		assertEquals("1234", jwtClaimsSet.getClaim(JWTClaimNames.SUBJECT));
 	}
 
+	public void testParseNullIssuer() throws ParseException {
+
+		String claimsJSON = "{\"iss\": null}";
+
+		JWTClaimsSet jwtClaimsSet = JWTClaimsSet.parse(claimsJSON);
+
+		assertNull(jwtClaimsSet.getIssuer());
+	}
+
 	public void testParseNullSubject() throws ParseException {
 
 		String claimsJSON = "{\"sub\": null}";
@@ -1051,6 +1411,51 @@ public class JWTClaimsSetTest extends TestCase {
 
 		assertTrue(jwtClaimsSet.getAudience().isEmpty());
 	}
+
+	public void testParseNullExpirationTime() throws ParseException {
+
+		String claimsJSON = "{\"exp\": null}";
+
+		JWTClaimsSet jwtClaimsSet = JWTClaimsSet.parse(claimsJSON);
+
+		assertNull(jwtClaimsSet.getExpirationTime());
+	}
+
+	public void testParseNullNotBeforeTime() throws ParseException {
+
+		String claimsJSON = "{\"nbf\": null}";
+
+		JWTClaimsSet jwtClaimsSet = JWTClaimsSet.parse(claimsJSON);
+
+		assertNull(jwtClaimsSet.getNotBeforeTime());
+	}
+
+	public void testParseNullIssueTime() throws ParseException {
+
+		String claimsJSON = "{\"iat\": null}";
+
+		JWTClaimsSet jwtClaimsSet = JWTClaimsSet.parse(claimsJSON);
+
+		assertNull(jwtClaimsSet.getIssueTime());
+	}
+
+	public void testParseNullJTI() throws ParseException {
+
+		String claimsJSON = "{\"jti\": null}";
+
+		JWTClaimsSet jwtClaimsSet = JWTClaimsSet.parse(claimsJSON);
+
+		assertNull(jwtClaimsSet.getJWTID());
+	}
+
+	public void testParseNullSome() throws ParseException {
+
+		String claimsJSON = "{\"xxx\": null}";
+
+		JWTClaimsSet jwtClaimsSet = JWTClaimsSet.parse(claimsJSON);
+
+		assertNull(jwtClaimsSet.getClaim("xxx"));
+	}
 	
 	
 	public void testParseBooleanSubject() {
@@ -1061,7 +1466,7 @@ public class JWTClaimsSetTest extends TestCase {
 			JWTClaimsSet.parse(claimsJSON);
 			fail();
 		} catch (ParseException e) {
-			assertEquals("Unexpected type of sub claim", e.getMessage());
+			assertEquals("Illegal sub claim", e.getMessage());
 		}
 	}
 	
@@ -1074,7 +1479,223 @@ public class JWTClaimsSetTest extends TestCase {
 			JWTClaimsSet.parse(claimsJSON);
 			fail();
 		} catch (ParseException e) {
-			assertEquals("Unexpected type of aud claim", e.getMessage());
+			assertEquals("Illegal aud claim", e.getMessage());
+		}
+	}
+
+
+	public void testGetListClaim() throws ParseException {
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.claim("some_list", Arrays.asList("a", 1, true))
+			.build();
+
+		String json = claimsSet.toString();
+
+		claimsSet = JWTClaimsSet.parse(json);
+
+		List<Object> someList = claimsSet.getListClaim("some_list");
+		assertEquals("a", someList.get(0));
+		assertEquals(1L, someList.get(1));
+		assertEquals(true, someList.get(2));
+		assertEquals(3, someList.size());
+	}
+
+
+	public void testGetListClaim_none() throws ParseException {
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.build();
+
+		String json = claimsSet.toString();
+
+		claimsSet = JWTClaimsSet.parse(json);
+
+		assertNull(claimsSet.getListClaim("some_list"));
+	}
+
+
+	public void testGetListClaim_nullValue() throws ParseException {
+
+		JWTClaimsSet claimsSet = JWTClaimsSet.parse("{\"some_list\":null}");
+
+		assertNull(claimsSet.getListClaim("some_list"));
+	}
+
+
+	public void testCustomDateClaim() throws ParseException {
+
+		Date now = DateUtils.nowWithSecondsPrecision();
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.claim("date-claim-a", now)
+			.claim("date-claim-b", now.getTime() / 1000)
+			.build();
+
+		String json = claimsSet.toString();
+
+		claimsSet = JWTClaimsSet.parse(json);
+
+		assertEquals(DateUtils.toSecondsSinceEpoch(now), claimsSet.getClaim("date-claim-a"));
+		assertEquals(DateUtils.toSecondsSinceEpoch(now), claimsSet.getClaim("date-claim-b"));
+	}
+
+
+	public void testEntityMappingExample() {
+
+		String stringClaim = "string";
+
+		long intClaim = 10L;
+
+		double decimalFractionClaim = 3.14;
+
+		boolean boolClaim = true;
+
+		List<Object> jsonArrayClaim = Arrays.asList((Object) "a", true, 66);
+
+		Map<String, Object> jsonObjectClaim = new HashMap<>();
+		jsonObjectClaim.put("member-1", "a");
+		jsonObjectClaim.put("member-2", true);
+		jsonObjectClaim.put("member-3", 66);
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.claim("string", stringClaim)
+			.claim("int", intClaim)
+			.claim("decimal_fraction", decimalFractionClaim)
+			.claim("bool", boolClaim)
+			.claim("json_array", jsonArrayClaim)
+			.claim("json_object", jsonObjectClaim)
+			.build();
+
+		String json = claimsSet.toString();
+	}
+
+	public void testEntityMappingParseExample() throws ParseException {
+		
+		String json = 
+			"{\n" +
+			"  \"string\": \"string\"," +
+			"  \"bool\": true," +
+			"  \"int\": 10," +
+			"  \"decimal_fraction\": 3.14," +
+			"  \"json_array\": [" +
+			"    \"a\"," +
+			"    true," +
+			"    66" +
+			"  ]," +
+			"  \"json_object\": {" +
+			"    \"member-1\": \"a\"," +
+			"    \"member-2\": true," +
+			"    \"member-3\": 66" +
+			"  }" +
+			"}";
+
+		JWTClaimsSet claimsSet = JWTClaimsSet.parse(json);
+
+		String stringClaim = claimsSet.getStringClaim("string");
+		Long intClaim = claimsSet.getLongClaim("int");
+		Boolean boolClaim = claimsSet.getBooleanClaim("bool");
+		Double decimalFractionClaim = claimsSet.getDoubleClaim("decimal_fraction");
+		List<Object> jsonArrayClaim = claimsSet.getListClaim("json_array");
+		Map<String, Object> jsonObjectClaim = claimsSet.getJSONObjectClaim("json_object");
+
+		assertEquals("string", stringClaim);
+		assertEquals(10L, intClaim.longValue());
+		assertEquals(3.14, decimalFractionClaim.doubleValue());
+		assertTrue(boolClaim);
+
+		assertEquals(Arrays.asList((Object) "a", true, 66L), jsonArrayClaim);
+
+		assertEquals("a", JSONObjectUtils.getString(jsonObjectClaim, "member-1"));
+                assertTrue(JSONObjectUtils.getBoolean(jsonObjectClaim, "member-2"));
+		assertEquals(66L, JSONObjectUtils.getLong(jsonObjectClaim, "member-3"));
+	}
+
+
+	public void testSerializationWithDeepJSONObjectNestingCausesStackOverflowError() {
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.claim("o", createJSONObjectWithNesting(10_000))
+			.build();
+
+		try {
+			claimsSet.toString();
+			fail();
+		} catch (StackOverflowError e) {
+			assertNull(e.getMessage());
+		}
+	}
+
+
+	public void testSerializationWithDeepJSONArrayNestingCausesStackOverflowError() {
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.claim("a", createJSONArrayWithNesting(10_000))
+			.build();
+
+		try {
+			claimsSet.toString();
+			fail();
+		} catch (StackOverflowError e) {
+			assertNull(e.getMessage());
+		}
+	}
+
+
+	public void testParseWithExcessiveJSONObjectNesting() {
+
+		JsonReader jsonReader = new JsonReader(new InputStreamReader(new ByteArrayInputStream(new byte[]{})));
+		int nestingLimit = jsonReader.getNestingLimit();
+		assertEquals(255, nestingLimit);
+
+		Map<String, Object> jsonObject = createJSONObjectWithNesting(nestingLimit);
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+		try {
+			JWTClaimsSet.parse(json);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
+		}
+	}
+
+
+	public void testParseWithExcessiveJSONArrayNesting() {
+
+		JsonReader jsonReader = new JsonReader(new InputStreamReader(new ByteArrayInputStream(new byte[]{})));
+		int nestingLimit = jsonReader.getNestingLimit();
+		assertEquals(255, nestingLimit);
+
+		List<Object> jsonArray = createJSONArrayWithNesting(nestingLimit);
+		String json = JSONArrayUtils.toJSONString(jsonArray);
+		try {
+			JWTClaimsSet.parse(json);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
+		}
+	}
+
+
+	public void testParseWithMaxJSONObjectNesting()
+		throws ParseException {
+
+		JsonReader jsonReader = new JsonReader(new InputStreamReader(new ByteArrayInputStream(new byte[]{})));
+		int nestingLimit = jsonReader.getNestingLimit();
+		assertEquals(255, nestingLimit);
+
+		Map<String, Object> jsonObject = createJSONObjectWithNesting(nestingLimit - 1);
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+		assertEquals(jsonObject, JWTClaimsSet.parse(json).getClaims());
+	}
+
+
+	public void testParseIllegalJSON() {
+
+		try {
+			JWTClaimsSet.parse("#");
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
 		}
 	}
 }

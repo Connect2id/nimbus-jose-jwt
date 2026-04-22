@@ -18,12 +18,12 @@
 package com.nimbusds.jose;
 
 
-import java.util.concurrent.atomic.AtomicBoolean;
-
-import junit.framework.TestCase;
-
 import com.nimbusds.jose.crypto.opts.UserAuthenticationRequired;
 import com.nimbusds.jose.util.Base64URL;
+import junit.framework.TestCase;
+
+import java.security.Signature;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 
 public class ActionRequiredForJWSCompletionExceptionTest extends TestCase {
@@ -39,6 +39,11 @@ public class ActionRequiredForJWSCompletionExceptionTest extends TestCase {
 			msg,
 			UserAuthenticationRequired.getInstance(),
 			new CompletableJWSObjectSigning() {
+				@Override
+				public Signature getInitializedSignature() {
+					return null;
+				}
+
 				@Override
 				public Base64URL complete() throws JOSEException {
 					completeCalled.set(true);
@@ -59,19 +64,24 @@ public class ActionRequiredForJWSCompletionExceptionTest extends TestCase {
 	public void testTriggeringOptionMustNotBeNull() {
 		
 		try {
-			ActionRequiredForJWSCompletionException e = new ActionRequiredForJWSCompletionException(
+			new ActionRequiredForJWSCompletionException(
 				null,
 				null,
 				new CompletableJWSObjectSigning() {
 					@Override
-					public Base64URL complete() throws JOSEException {
+					public Signature getInitializedSignature() {
+						return null;
+					}
+
+					@Override
+					public Base64URL complete() {
 						return null;
 					}
 				}
 			);
 			fail();
-		} catch (IllegalArgumentException e) {
-			assertEquals("The triggering option must not be null", e.getMessage());
+		} catch (NullPointerException e) {
+			assertNull(e.getMessage());
 		}
 	}
 	
@@ -79,14 +89,14 @@ public class ActionRequiredForJWSCompletionExceptionTest extends TestCase {
 	public void testCompletableMustNotBeNull() {
 		
 		try {
-			ActionRequiredForJWSCompletionException e = new ActionRequiredForJWSCompletionException(
+			new ActionRequiredForJWSCompletionException(
 				null,
 				UserAuthenticationRequired.getInstance(),
 				null
 			);
 			fail();
-		} catch (IllegalArgumentException e) {
-			assertEquals("The completable signing must not be null", e.getMessage());
+		} catch (NullPointerException e) {
+			assertNull(e.getMessage());
 		}
 	}
 }

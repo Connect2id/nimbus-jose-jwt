@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,35 +18,52 @@
 package com.nimbusds.jose.util;
 
 
-import java.net.URI;
-import java.text.ParseException;
-import java.util.*;
-
-import junit.framework.TestCase;
-import org.jose4j.json.internal.json_simple.JSONObject;
-import org.junit.Assert;
-
+import com.google.gson.stream.JsonReader;
 import com.nimbusds.jose.HeaderParameterNames;
 import com.nimbusds.jwt.util.DateUtils;
-import com.nimbusds.jwt.util.DateUtilsTest;
+import org.junit.Assert;
+import org.junit.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStreamReader;
+import java.net.URI;
+import java.text.ParseException;
+import java.time.Instant;
+import java.util.*;
+
+import static org.junit.Assert.*;
 
 
 /**
  * Tests the JSON object utilities.
  *
  * @author Vladimir Dzhuvinov
- * @version 2022-09-27
+ * @version 2026-03-01
  */
-public class JSONObjectUtilsTest extends TestCase {
-	
-	
-	public void testParseEmpty() throws ParseException {
+public class JSONObjectUtilsTest {
+
+
+        @Test
+        public void testParseEmpty() throws ParseException {
 		
 		assertTrue(JSONObjectUtils.parse("{}").isEmpty());
 	}
-	
-	
-	public void testParseFromEmptyString() {
+
+
+        @Test
+        public void testParseFromNullString() {
+
+		try {
+			JSONObjectUtils.parse(null);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("The JSON object string must not be null", e.getMessage());
+		}
+	}
+
+
+        @Test
+        public void testParseFromEmptyString() {
 		
 		try {
 			JSONObjectUtils.parse("");
@@ -55,46 +72,62 @@ public class JSONObjectUtilsTest extends TestCase {
 			assertEquals("Invalid JSON object", e.getMessage());
 		}
 	}
-	
-	
-	public void testParseFromStringEntity() {
+
+
+        @Test
+        public void testParseFromStringEntity() {
 		
 		try {
 			JSONObjectUtils.parse("abc");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("Invalid JSON: java.lang.IllegalStateException: Expected BEGIN_OBJECT but was STRING at line 1 column 1 path $", e.getMessage());
+			assertEquals("Invalid JSON object", e.getMessage());
 		}
 	}
-	
-	
-	public void testParseTrailingWhiteSpace()
+
+
+        @Test
+        public void testParseTrailingWhiteSpace()
 		throws Exception {
 
 		assertEquals(0, JSONObjectUtils.parse("{} ").size());
 		assertEquals(0, JSONObjectUtils.parse("{}\n").size());
 		assertEquals(0, JSONObjectUtils.parse("{}\r\n").size());
 	}
-	
-	
-	public void testParseObjectTrailingNonWhiteSpaceChar() {
+
+
+        @Test
+        public void testParseObjectTrailingNonWhiteSpaceChar() {
 		
 		try {
 			JSONObjectUtils.parse("{}a");
 			fail();
 		} catch (ParseException e) {
-			assertTrue(e.getMessage().startsWith("Invalid JSON:"));
+			assertEquals("Invalid JSON object", e.getMessage());
 		}
 	}
-	
-	
-	public void testParseObjectDuplicateMember() {
+
+
+        @Test
+        public void testParseObjectDuplicateMember_number() {
 		
 		try {
 			JSONObjectUtils.parse("{\"iat\":1661335547,\"iat\":1661335547}");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("Invalid JSON: duplicate key: iat", e.getMessage());
+			assertEquals("Invalid JSON object", e.getMessage());
+		}
+	}
+
+
+        @Test
+        public void testParseObjectDuplicateMember_object() {
+
+		try {
+			JSONObjectUtils.parse("{\"resource_access\":{},\"resource_access\":{}}");
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
 		}
 	}
 	
@@ -102,19 +135,28 @@ public class JSONObjectUtilsTest extends TestCase {
 	// https://github.com/netplex/json-smart-v1/issues/7
 	// 2021-04-06: JSON Smart 1.3.2 fixes CVE
 	// 2022-08-16: Test rewritten for GSon
-	public void testParse_ignoreNumberFormatException() throws ParseException {
+	// 2024-11-14: With strict GSon parsing we get an exception now
+        @Test
+        public void testParse_ignoreNumberFormatException() throws ParseException {
 		
 		String json = "{\"key\":2e+}";
 		
-		Map<String, Object> jsonObject = JSONObjectUtils.parse(json);
-		
-		assertEquals("2e+", jsonObject.get("key"));
-		assertEquals(1, jsonObject.size());
+		try {
+			JSONObjectUtils.parse(json);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
+		}
+//		Map<String, Object> jsonObject = JSONObjectUtils.parse(json);
+//
+//		assertEquals("2e+", jsonObject.get("key"));
+//		assertEquals(1, jsonObject.size());
 	}
 	
 	
 	// Originally a JSON Smart test, doesn't apply to GSon
-	public void testParse_catchStackOverflowError() {
+        @Test
+        public void testParse_catchStackOverflowError() {
 	
 		StringBuilder sb = new StringBuilder("{\"a\":");
 		for (int i = 0; i < 6000; i++) {
@@ -125,12 +167,13 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.parse(sb.toString());
 			fail();
 		} catch (ParseException e) {
-			assertTrue(e.getMessage().startsWith("Invalid JSON:"));
+			assertEquals("Invalid JSON object", e.getMessage());
 		}
 	}
-	
-	
-	public void testParse_withSizeLimit() {
+
+
+        @Test
+        public void testParse_withSizeLimit() {
 		
 		int sizeLimit = 100;
 		
@@ -147,9 +190,10 @@ public class JSONObjectUtilsTest extends TestCase {
 			assertEquals("The parsed string is longer than the max accepted size of 100 characters", e.getMessage());
 		}
 	}
-	
-	
-	public void testParse_noSizeLimit() throws ParseException {
+
+
+        @Test
+        public void testParse_noSizeLimit() throws ParseException {
 		
 		Map<String,Object> map = new HashMap<>();
 		
@@ -169,9 +213,10 @@ public class JSONObjectUtilsTest extends TestCase {
 		out = JSONObjectUtils.parse(JSONObjectUtils.toJSONString(map));
 		assertEquals(map, out);
 	}
-	
-	
-	public void testParse_intMember() throws ParseException {
+
+
+        @Test
+        public void testParse_intMember() throws ParseException {
 		
 		String json = "{\"auth_time\":1518022800}";
 		
@@ -179,9 +224,10 @@ public class JSONObjectUtilsTest extends TestCase {
 		
 		assertEquals(1518022800L, jsonObject.get("auth_time"));
 	}
-	
-	
-	public void testParse_floatMember() throws ParseException {
+
+
+        @Test
+        public void testParse_floatMember() throws ParseException {
 		
 		String json = "{\"auth_time\":1.660730988E9}";
 		
@@ -189,33 +235,37 @@ public class JSONObjectUtilsTest extends TestCase {
 		
 		assertEquals(1.660730988E9, jsonObject.get("auth_time"));
 	}
-	
-	
-	public void testSerialize_intMember() {
+
+
+        @Test
+        public void testSerialize_intMember() {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("auth_time", 1518022800);
 		assertEquals("{\"auth_time\":1518022800}", JSONObjectUtils.toJSONString(jsonObject));
 	}
-	
-	
-	public void testSerialize_longMember() {
+
+
+        @Test
+        public void testSerialize_longMember() {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("auth_time", 1518022800L);
 		assertEquals("{\"auth_time\":1518022800}", JSONObjectUtils.toJSONString(jsonObject));
 	}
-	
-	
-	public void testSerialize_doubleMember() {
+
+
+        @Test
+        public void testSerialize_doubleMember() {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("auth_time", 1.660730988E9);
 		assertEquals("{\"auth_time\":1.660730988E9}", JSONObjectUtils.toJSONString(jsonObject));
 	}
-	
-	
-	public void testGetBoolean_true()
+
+
+        @Test
+        public void testGetBoolean_true()
 		throws ParseException {
 		
 		// Map
@@ -226,9 +276,10 @@ public class JSONObjectUtilsTest extends TestCase {
 		// Parsed JSON object
 		assertTrue(JSONObjectUtils.getBoolean(JSONObjectUtils.parse("{\"key\":true}"), "key"));
 	}
-	
-	
-	public void testGetBoolean_false()
+
+
+        @Test
+        public void testGetBoolean_false()
 		throws ParseException {
 		
 		// Map
@@ -239,9 +290,10 @@ public class JSONObjectUtilsTest extends TestCase {
 		// Parsed JSON object
 		assertFalse(JSONObjectUtils.getBoolean(JSONObjectUtils.parse("{\"key\":false}"), "key"));
 	}
-	
-	
-	public void testGetBoolean_null() {
+
+
+        @Test
+        public void testGetBoolean_null() {
 		
 		// Map
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
@@ -251,7 +303,7 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getBoolean(jsonObject, "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 		
 		// Parsed JSON object
@@ -259,21 +311,20 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getBoolean(JSONObjectUtils.parse("{\"key\":null}"), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetBoolean_missing() {
+
+
+        @Test
+        public void testGetBoolean_missing() {
 		
 		// Map
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
-		
 		try {
-			JSONObjectUtils.getBoolean(jsonObject, "key");
+			JSONObjectUtils.getBoolean(JSONObjectUtils.newJSONObject(), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 		
 		// Parsed JSON object
@@ -281,12 +332,13 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getBoolean(JSONObjectUtils.parse("{}"), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetInt_null() {
+
+
+        @Test
+        public void testGetInt_null() {
 		
 		// Map
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
@@ -296,7 +348,7 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getInt(jsonObject, "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 		
 		// Parsed JSON object
@@ -304,21 +356,20 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getInt(JSONObjectUtils.parse("{\"key\":null}"), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetInt_missing() {
+
+
+        @Test
+        public void testGetInt_missing() {
 		
 		// Map
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
-		
 		try {
-			JSONObjectUtils.getInt(jsonObject, "key");
+			JSONObjectUtils.getInt(JSONObjectUtils.newJSONObject(), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 		
 		// Parsed JSON object
@@ -326,12 +377,13 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getInt(JSONObjectUtils.parse("{}"), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetInt_notNumber() {
+
+
+        @Test
+        public void testGetInt_notNumber() {
 		
 		// Map
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
@@ -341,7 +393,7 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getInt(jsonObject, "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("Unexpected type of JSON object member with key key", e.getMessage());
+			assertEquals("Unexpected type of JSON object member key", e.getMessage());
 		}
 		
 		// Parsed JSON object
@@ -349,12 +401,13 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getInt(JSONObjectUtils.parse("{\"key\":\"abc\"}"), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("Unexpected type of JSON object member with key key", e.getMessage());
+			assertEquals("Unexpected type of JSON object member key", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetLong_null() {
+
+
+        @Test
+        public void testGetLong_null() {
 		
 		// Map
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
@@ -364,7 +417,7 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getLong(jsonObject, "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 		
 		// Parsed JSON object
@@ -372,21 +425,20 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getLong(JSONObjectUtils.parse("{\"key\":null}"), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetLong_missing() {
+
+
+        @Test
+        public void testGetLong_missing() {
 		
 		// Map
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
-		
 		try {
-			JSONObjectUtils.getLong(jsonObject, "key");
+			JSONObjectUtils.getLong(JSONObjectUtils.newJSONObject(), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 		
 		// Parsed JSON object
@@ -394,12 +446,13 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getLong(JSONObjectUtils.parse("{}"), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetFloat_null() {
+
+
+        @Test
+        public void testGetFloat_null() {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("key", null);
@@ -408,25 +461,25 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getFloat(jsonObject, "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetFloat_missing() {
-		
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+
+
+        @Test
+        public void testGetFloat_missing() {
 		
 		try {
-			JSONObjectUtils.getFloat(jsonObject, "key");
+			JSONObjectUtils.getFloat(JSONObjectUtils.newJSONObject(), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetDouble_null() {
+
+
+        @Test
+        public void testGetDouble_null() {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("key", null);
@@ -435,45 +488,47 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getDouble(jsonObject, "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetDouble_missing() {
-		
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+
+
+        @Test
+        public void testGetDouble_missing() {
 		
 		try {
-			JSONObjectUtils.getDouble(jsonObject, "key");
+			JSONObjectUtils.getDouble(JSONObjectUtils.newJSONObject(), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key key is missing or null", e.getMessage());
+			assertEquals("JSON object member key is missing or null", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetIntegerNumberAs_int_long_float_double() throws ParseException {
+
+
+        @Test
+        public void testGetIntegerNumberAs_int_long_float_double() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.parse("{\"key\":10}");
 		assertEquals(10, JSONObjectUtils.getInt(jsonObject, "key"));
 		assertEquals(10L, JSONObjectUtils.getLong(jsonObject, "key"));
-		assertEquals(10.0F, JSONObjectUtils.getFloat(jsonObject, "key"));
-		assertEquals(10.0D, JSONObjectUtils.getDouble(jsonObject, "key"));
+		assertEquals(10.0F, JSONObjectUtils.getFloat(jsonObject, "key"), 0.0);
+		assertEquals(10.0D, JSONObjectUtils.getDouble(jsonObject, "key"), 0.0);
 	}
-	
-	
-	public void testGetDecimalNumberAs_int_long_float_double() throws ParseException {
+
+
+        @Test
+        public void testGetDecimalNumberAs_int_long_float_double() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.parse("{\"key\":3.14}");
 		assertEquals(3, JSONObjectUtils.getInt(jsonObject, "key"));
 		assertEquals(3L, JSONObjectUtils.getLong(jsonObject, "key"));
-		assertEquals(3.14F, JSONObjectUtils.getFloat(jsonObject, "key"));
-		assertEquals(3.14D, JSONObjectUtils.getDouble(jsonObject, "key"));
+		assertEquals(3.14F, JSONObjectUtils.getFloat(jsonObject, "key"), 0.0);
+		assertEquals(3.14D, JSONObjectUtils.getDouble(jsonObject, "key"), 0.0);
 	}
-	
-	
-	public void testGetString() throws ParseException {
+
+
+        @Test
+        public void testGetString() throws ParseException {
 		
 		// Map
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
@@ -484,9 +539,10 @@ public class JSONObjectUtilsTest extends TestCase {
 		jsonObject = JSONObjectUtils.parse("{\"key\":\"value\"}");
 		assertEquals("value", JSONObjectUtils.getString(jsonObject, "key"));
 	}
-	
-	
-	public void testGetString_null() throws ParseException {
+
+
+        @Test
+        public void testGetString_null() throws ParseException {
 		
 		// Map
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
@@ -497,44 +553,60 @@ public class JSONObjectUtilsTest extends TestCase {
 		jsonObject = JSONObjectUtils.parse("{\"key\":null}");
 		assertNull(JSONObjectUtils.getString(jsonObject, "key"));
 	}
-	
-	
-	public void testGetString_missing() throws ParseException {
+
+
+        @Test
+        public void testGetString_missing() throws ParseException {
 		
 		// Map
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
-		assertNull(JSONObjectUtils.getString(jsonObject, "key"));
+		assertNull(JSONObjectUtils.getString(JSONObjectUtils.newJSONObject(), "key"));
 		
 		// Parsed JSON object
-		jsonObject = JSONObjectUtils.parse("{}");
-		assertNull(JSONObjectUtils.getString(jsonObject, "key"));
+		assertNull(JSONObjectUtils.getString(JSONObjectUtils.parse("{}"), "key"));
 	}
-	
-	
-	public void testGetURI() throws ParseException {
+
+
+        @Test
+        public void testGetURI() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("key", "https://c2id.net");
 		assertEquals(URI.create("https://c2id.net"), JSONObjectUtils.getURI(jsonObject, "key"));
 	}
-	
-	
-	public void testGetURI_null() throws ParseException {
+
+
+        @Test
+        public void testGetURI_illegal() {
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("key", "a%b%c");
+		try {
+			JSONObjectUtils.getURI(jsonObject, "key");
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Malformed escape pair at index 1: a%b%c", e.getMessage());
+		}
+	}
+
+
+        @Test
+        public void testGetURI_null() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("key", null);
 		assertNull(JSONObjectUtils.getURI(jsonObject, "key"));
 	}
-	
-	
-	public void testGetURI_missing() throws ParseException {
+
+
+        @Test
+        public void testGetURI_missing() throws ParseException {
 		
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
-		assertNull(JSONObjectUtils.getURI(jsonObject, "key"));
+		assertNull(JSONObjectUtils.getURI(JSONObjectUtils.newJSONObject(), "key"));
 	}
-	
-	
-	public void testGetJSONArray_null() throws ParseException {
+
+
+        @Test
+        public void testGetJSONArray_null() throws ParseException {
 		
 		// Map
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
@@ -544,76 +616,82 @@ public class JSONObjectUtilsTest extends TestCase {
 		// Parsed JSON object
 		assertNull(JSONObjectUtils.getJSONArray(JSONObjectUtils.parse("{\"key\":null}"), "key"));
 	}
-	
-	
-	public void testGetJSONArray_missing() throws ParseException {
+
+
+        @Test
+        public void testGetJSONArray_missing() throws ParseException {
 		
 		// Map
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
-		assertNull(JSONObjectUtils.getJSONArray(jsonObject, "key"));
+		assertNull(JSONObjectUtils.getJSONArray(JSONObjectUtils.newJSONObject(), "key"));
 		
 		// Parsed JSON object
 		assertNull(JSONObjectUtils.getJSONArray(JSONObjectUtils.parse("{}"), "key"));
 	}
-	
-	
-	public void testGetStringArray() throws ParseException {
+
+
+        @Test
+        public void testGetStringArray() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.parse("{\"key\":[\"apple\",\"pear\"]}");
 		Assert.assertArrayEquals(new String[]{"apple", "pear"}, JSONObjectUtils.getStringArray(jsonObject, "key"));
 	}
-	
-	
-	public void testGetStringArray_otherTypes() throws ParseException {
+
+
+        @Test
+        public void testGetStringArray_otherTypes() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.parse("{\"key\":[10,true]}");
 		try {
 			JSONObjectUtils.getStringArray(jsonObject, "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key \"key\" is not an array of strings", e.getMessage());
+			assertEquals("JSON object member key is not an array of strings", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetStringArray_null() throws ParseException {
+
+
+        @Test
+        public void testGetStringArray_null() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("key", null);
 		assertNull(JSONObjectUtils.getStringArray(jsonObject, "key"));
 	}
-	
-	
-	public void testGetStringArray_missing() throws ParseException {
+
+
+        @Test
+        public void testGetStringArray_missing() throws ParseException {
 		
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
-		assertNull(JSONObjectUtils.getStringArray(jsonObject, "key"));
+		assertNull(JSONObjectUtils.getStringArray(JSONObjectUtils.newJSONObject(), "key"));
 	}
-	
-	
-	public void testGetStringList() throws ParseException {
+
+
+        @Test
+        public void testGetStringList() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.parse("{\"key\":[\"apple\",\"pear\"]}");
 		assertEquals(Arrays.asList("apple", "pear"), JSONObjectUtils.getStringList(jsonObject, "key"));
 	}
-	
-	
-	public void testGetStringList_null() throws ParseException {
+
+
+        @Test
+        public void testGetStringList_null() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("key", null);
 		assertNull(JSONObjectUtils.getStringList(jsonObject, "key"));
 	}
-	
-	
-	public void testGetStringList_missing() throws ParseException {
+
+
+        @Test
+        public void testGetStringList_missing() throws ParseException {
 		
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
-		assertNull(JSONObjectUtils.getStringList(jsonObject, "key"));
+		assertNull(JSONObjectUtils.getStringList(JSONObjectUtils.newJSONObject(), "key"));
 	}
-	
-	
-	public void testGetJSONObjectArray() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObjectArray() throws ParseException {
 		
 		Map<String, Object> o1 = JSONObjectUtils.newJSONObject();
 		o1.put("o1-key-1", "o1-val-1");
@@ -636,9 +714,33 @@ public class JSONObjectUtilsTest extends TestCase {
 		
 		assertEquals(2, array.length);
 	}
-	
-	
-	public void testGetJSONObjectArray_parsedJSONObject() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObjectArray_nullItems() throws ParseException {
+
+		Map<String, Object> o1 = JSONObjectUtils.newJSONObject();
+		o1.put("o1-key-1", "o1-val-1");
+
+		Map<String, Object> o2 = JSONObjectUtils.newJSONObject();
+		o2.put("o2-key-1", "o2-val-1");
+
+		List<Object> jsonArray = Arrays.asList(o1, null, (Object) o2, null);
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("key", jsonArray);
+
+		Map<String, Object>[] array = JSONObjectUtils.getJSONObjectArray(jsonObject, "key");
+		assertEquals(o1, array[0]);
+		assertNull(array[1]);
+		assertEquals(o2, array[2]);
+		assertNull(array[3]);
+		assertEquals(4, array.length);
+	}
+
+
+        @Test
+        public void testGetJSONObjectArray_parsedJSONObject() throws ParseException {
 		
 		Map<String, Object> o1 = JSONObjectUtils.newJSONObject();
 		o1.put("o1-key-1", "o1-val-1");
@@ -665,26 +767,29 @@ public class JSONObjectUtilsTest extends TestCase {
 		
 		assertEquals(2, array.length);
 	}
-	
-	
-	public void testGetJSONObjectArray_null() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObjectArray_null() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("key", null);
 		
 		assertNull(JSONObjectUtils.getJSONObjectArray(jsonObject, "key"));
 	}
-	
-	
-	public void testGetJSONObjectArray_none() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObjectArray_none() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		
 		assertNull(JSONObjectUtils.getJSONObjectArray(jsonObject, "key"));
 	}
-	
-	
-	public void testGetJSONObjectArray_empty() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObjectArray_empty() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("key", JSONArrayUtils.newJSONArray());
@@ -693,9 +798,10 @@ public class JSONObjectUtilsTest extends TestCase {
 		
 		assertEquals(0, JSONObjectUtils.getJSONObjectArray(JSONObjectUtils.parse("{\"key\":[]}"), "key").length);
 	}
-	
-	
-	public void testGetJSONObjectArray_itemTypeNotJSONObject() {
+
+
+        @Test
+        public void testGetJSONObjectArray_itemTypeNotJSONObject() {
 		
 		Map<String, Object> o1 = JSONObjectUtils.newJSONObject();
 		o1.put("o1-key-1", "o1-val-1");
@@ -709,7 +815,7 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getJSONObjectArray(jsonObject, "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key \"key\" is not an array of JSON objects", e.getMessage());
+			assertEquals("JSON object member key is not an array of JSON objects", e.getMessage());
 		}
 		
 		// Parsed JSON object
@@ -717,12 +823,13 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getJSONObjectArray(JSONObjectUtils.parse(JSONObjectUtils.toJSONString(jsonObject)), "key");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key \"key\" is not an array of JSON objects", e.getMessage());
+			assertEquals("JSON object member key is not an array of JSON objects", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetJSONObjectArray_itemNull() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObjectArray_itemNull() throws ParseException {
 		
 		Map<String, Object> o1 = JSONObjectUtils.newJSONObject();
 		o1.put("o1-key-1", "o1-val-1");
@@ -741,9 +848,10 @@ public class JSONObjectUtilsTest extends TestCase {
 		
 		assertEquals(2, array.length);
 	}
-	
-	
-	public void testGetJSONObjectArray_itemNull_parsedJSONObject() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObjectArray_itemNull_parsedJSONObject() throws ParseException {
 		
 		Map<String, Object> o1 = JSONObjectUtils.newJSONObject();
 		o1.put("o1-key-1", "o1-val-1");
@@ -766,9 +874,10 @@ public class JSONObjectUtilsTest extends TestCase {
 		
 		assertEquals(2, array.length);
 	}
-	
-	
-	public void testGetJSONObject() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObject() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		
@@ -784,9 +893,10 @@ public class JSONObjectUtilsTest extends TestCase {
 		assertEquals("2", JSONObjectUtils.getJSONObject(jsonObject, "key").get("two"));
 		assertNull(JSONObjectUtils.getJSONObject(jsonObject, "key").get("three"));
 	}
-	
-	
-	public void testGetJSONObject_parsedJSONObject() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObject_parsedJSONObject() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		
@@ -801,7 +911,7 @@ public class JSONObjectUtilsTest extends TestCase {
 		jsonObject = JSONObjectUtils.parse(json);
 		
 		// GSon parses one:1 as one:1.0!
-		assertNotSame(value, JSONObjectUtils.getJSONObject(jsonObject, "key"));
+		Assert.assertNotSame(value, JSONObjectUtils.getJSONObject(jsonObject, "key"));
 		
 		value = JSONObjectUtils.getJSONObject(jsonObject, "key");
 		
@@ -810,9 +920,10 @@ public class JSONObjectUtilsTest extends TestCase {
 		assertTrue(value.containsKey("three"));
 		assertNull(value.get("three"));
 	}
-	
-	
-	public void testGetJSONObject_valueNotMapOfStringObjectPairs() {
+
+
+        @Test
+        public void testGetJSONObject_valueNotMapOfStringObjectPairs() {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		
@@ -825,12 +936,13 @@ public class JSONObjectUtilsTest extends TestCase {
 			JSONObjectUtils.getJSONObject(jsonObject, "AAA");
 			fail();
 		} catch (ParseException e) {
-			assertEquals("JSON object member with key AAA not a JSON object", e.getMessage());
+			assertEquals("JSON object member AAA not a JSON object", e.getMessage());
 		}
 	}
-	
-	
-	public void testGetJSONObject_null() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObject_null() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("key", null);
@@ -838,44 +950,47 @@ public class JSONObjectUtilsTest extends TestCase {
 		
 		assertNull(JSONObjectUtils.getJSONObject(JSONObjectUtils.parse("{\"key\":null}"), "key"));
 	}
-	
-	
-	public void testGetJSONObject_missing() throws ParseException {
+
+
+        @Test
+        public void testGetJSONObject_missing() throws ParseException {
 		
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
-		assertNull(JSONObjectUtils.getJSONObject(jsonObject, "key"));
+		assertNull(JSONObjectUtils.getJSONObject(JSONObjectUtils.newJSONObject(), "key"));
 		
 		assertNull(JSONObjectUtils.getJSONObject(JSONObjectUtils.parse("{}"), "key"));
 	}
-	
-	
-	public void testGetBase64URL() throws ParseException {
+
+
+        @Test
+        public void testGetBase64URL() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put(HeaderParameterNames.X_509_CERT_SHA_1_THUMBPRINT, "abc");
 		Base64URL base64URL = JSONObjectUtils.getBase64URL(jsonObject, HeaderParameterNames.X_509_CERT_SHA_1_THUMBPRINT);
 		assertEquals("abc", base64URL.toString());
 	}
-	
-	
-	public void testGetBase64URL_null() throws ParseException {
+
+
+        @Test
+        public void testGetBase64URL_null() throws ParseException {
 		
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put(HeaderParameterNames.X_509_CERT_SHA_1_THUMBPRINT, null);
 		assertNull(JSONObjectUtils.getBase64URL(jsonObject, HeaderParameterNames.X_509_CERT_SHA_1_THUMBPRINT));
 	}
-	
-	
-	public void testGetBase64URL_missing() throws ParseException {
+
+
+        @Test
+        public void testGetBase64URL_missing() throws ParseException {
 		
-		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
-		assertNull(JSONObjectUtils.getBase64URL(jsonObject, HeaderParameterNames.X_509_CERT_SHA_1_THUMBPRINT));
+		assertNull(JSONObjectUtils.getBase64URL(JSONObjectUtils.newJSONObject(), HeaderParameterNames.X_509_CERT_SHA_1_THUMBPRINT));
 	}
-	
-	
-	public void testToJSONString_unixTimestamp() throws ParseException {
+
+
+        @Test
+        public void testToJSONString_unixTimestamp() throws ParseException {
 		
-		Date now = DateUtils.fromSecondsSinceEpoch(new Date().getTime() / 1000);
+		Date now = DateUtils.nowWithSecondsPrecision();
 		
 		long ts = DateUtils.toSecondsSinceEpoch(now);
 		
@@ -889,17 +1004,181 @@ public class JSONObjectUtilsTest extends TestCase {
 		jsonObject = JSONObjectUtils.parse(json);
 		assertEquals(ts, JSONObjectUtils.getLong(jsonObject, "now"));
 	}
-	
-	
-	public void testSerialize_escape() {
+
+
+        @Test
+        public void testGetEpochSecondAsDate() throws ParseException {
+
+		Date now = DateUtils.nowWithSecondsPrecision();
+
+		long ts = DateUtils.toSecondsSinceEpoch(now);
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("now", ts);
+
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+
+		jsonObject = JSONObjectUtils.parse(json);
+		assertEquals(now, JSONObjectUtils.getEpochSecondAsDate(jsonObject, "now"));
+		assertEquals(ts, JSONObjectUtils.getLong(jsonObject, "now"));
+	}
+
+
+        @Test
+        public void testGetEpochSecondAsDate_null() throws ParseException {
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("now", null);
+
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+
+		jsonObject = JSONObjectUtils.parse(json);
+		assertNull(JSONObjectUtils.getEpochSecondAsDate(jsonObject, "now"));
+	}
+
+
+        @Test
+        public void testGetEpochSecondAsDate_missing() throws ParseException {
+
+		assertNull(JSONObjectUtils.getEpochSecondAsDate(JSONObjectUtils.newJSONObject(), "now"));
+	}
+
+
+        @Test
+        public void testGetEpochSecondAsDate_illegal() throws ParseException {
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("now", "xxx");
+
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+
+		jsonObject = JSONObjectUtils.parse(json);
+		try {
+			JSONObjectUtils.getEpochSecondAsDate(jsonObject, "now");
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Unexpected type of JSON object member now", e.getMessage());
+		}
+	}
+
+
+        @Test
+        public void testGetEpochSecondAsInstant() throws ParseException {
+
+		Instant now = Instant.ofEpochSecond(Instant.now().getEpochSecond());
+
+		long ts = now.getEpochSecond();
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("now", ts);
+
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+
+		jsonObject = JSONObjectUtils.parse(json);
+		assertEquals(now, JSONObjectUtils.getEpochSecondAsInstant(jsonObject, "now"));
+		assertEquals(ts, JSONObjectUtils.getLong(jsonObject, "now"));
+	}
+
+
+        @Test
+        public void testGetEpochSecondAsInstant_null() throws ParseException {
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("now", null);
+
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+
+		jsonObject = JSONObjectUtils.parse(json);
+		assertNull(JSONObjectUtils.getEpochSecondAsInstant(jsonObject, "now"));
+	}
+
+
+        @Test
+        public void testGetEpochSecondAsInstant_missing() throws ParseException {
+
+		assertNull(JSONObjectUtils.getEpochSecondAsInstant(JSONObjectUtils.newJSONObject(), "now"));
+	}
+
+
+        @Test
+        public void testGetEpochSecondAsInstant_illegal() throws ParseException {
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("now", "xxx");
+
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+
+		jsonObject = JSONObjectUtils.parse(json);
+		try {
+			JSONObjectUtils.getEpochSecondAsInstant(jsonObject, "now");
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Unexpected type of JSON object member now", e.getMessage());
+		}
+	}
+
+
+	@Test
+	public void testGetEpochSecondAsInstant_zero() throws ParseException {
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("ts", 0L);
+
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+
+		jsonObject = JSONObjectUtils.parse(json);
+		assertEquals(Instant.EPOCH, JSONObjectUtils.getEpochSecondAsInstant(jsonObject, "ts"));
+	}
+
+
+	@Test
+	public void testGetEpochSecondAsInstant_knownValue() throws ParseException {
+
+		// 2011-03-22T18:43:00Z
+		long ts = 1300819380L;
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("exp", ts);
+
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+
+		jsonObject = JSONObjectUtils.parse(json);
+		Instant result = JSONObjectUtils.getEpochSecondAsInstant(jsonObject, "exp");
+		assertEquals(Instant.ofEpochSecond(1300819380L), result);
+		assertEquals(ts, result.getEpochSecond());
+	}
+
+
+	@Test
+	public void testGetEpochSecondAsInstant_consistentWithDateVariant() throws ParseException {
+
+		long ts = 1700000000L;
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put("ts", ts);
+
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+
+		jsonObject = JSONObjectUtils.parse(json);
+		Date dateResult = JSONObjectUtils.getEpochSecondAsDate(jsonObject, "ts");
+		Instant instantResult = JSONObjectUtils.getEpochSecondAsInstant(jsonObject, "ts");
+
+		assertEquals(dateResult.toInstant(), instantResult);
+		assertEquals(dateResult.getTime() / 1000L, instantResult.getEpochSecond());
+	}
+
+
+        @Test
+        public void testSerialize_escape() {
 	
 		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
 		jsonObject.put("key", "\"\\<>&'=");
 		assertEquals("{\"key\":\"\\\"\\\\<>&'=\"}", JSONObjectUtils.toJSONString(jsonObject));
 	}
-	
-	
-	public void testBase64Value() throws ParseException {
+
+
+        @Test
+        public void testBase64Value() throws ParseException {
 		
 		Base64 base64 = new Base64("xHPBC7VaQxq6AAvrBQN4YQ==");
 		Map<String, Object> o = new HashMap<>();
@@ -909,5 +1188,132 @@ public class JSONObjectUtilsTest extends TestCase {
 		o = JSONObjectUtils.parse(json);
 		
 		assertEquals(base64.toString(), o.get("b64"));
+	}
+
+
+        @Test
+        public void testToJSONString_null() {
+
+		try {
+			JSONObjectUtils.toJSONString(null);
+			fail();
+		} catch (NullPointerException e) {
+			assertNull(e.getMessage());
+		}
+	}
+
+
+        @Test
+        public void testParseNonStrictJSONObject_unescapedKey() {
+
+		String json = "{key1:\"value1\"}";
+
+		try {
+			JSONObjectUtils.parse(json);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
+		}
+	}
+
+
+        @Test
+        public void testParseNonStrictJSONObject_unescapedValue() {
+
+		String json = "{\"key1\":value1}";
+
+		try {
+			JSONObjectUtils.parse(json);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
+		}
+	}
+
+
+        @Test
+        public void testParseNonStrictJSONObject_unescapedKeyAndValue() {
+
+		String json = "{key1:value1}";
+
+		try {
+			JSONObjectUtils.parse(json);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
+		}
+	}
+
+
+        @Test
+        public void testParseNonStrictJSONObject_trailingComma() {
+
+		String json = "{\"key1\":\"value1\",}";
+
+		try {
+			JSONObjectUtils.parse(json);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
+		}
+	}
+
+
+        @Test
+        public void testParseNonStrictJSONObject_jwkSet() {
+
+		String json = "{keys: [{kty: RSA, e: AQAB, kid: eee9f17a3b598fd86417a980b591fbe6, alg: RS384, n: wJq2RHIA-7RT6q4go7wjcbHdW7ck7Kz22A8wf-kN7Wi5CWvhFG2_Y7nQp1lDpb2IKMQr }]}";
+
+		try {
+			JSONObjectUtils.parse(json);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
+		}
+	}
+
+
+	public static Map<String, Object> createJSONObjectWithNesting(int depth) {
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		Map<String, Object> ref = jsonObject;
+		for (int i=0; i < depth; i++) {
+			Map<String, Object> nested = JSONObjectUtils.newJSONObject();
+			ref.put("a", nested);
+			ref = nested;
+		}
+		return jsonObject;
+	}
+
+
+	@Test
+	public void testParseWithMaxJSONObjectNesting()
+		throws ParseException {
+
+		JsonReader jsonReader = new JsonReader(new InputStreamReader(new ByteArrayInputStream(new byte[]{})));
+		int nestingLimit = jsonReader.getNestingLimit();
+		assertEquals(255, nestingLimit);
+
+		Map<String, Object> jsonObject = createJSONObjectWithNesting(nestingLimit - 1);
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+		assertEquals(jsonObject, JSONObjectUtils.parse(json));
+	}
+
+
+	@Test
+	public void testParseWithExcessiveJSONObjectNesting() {
+
+		JsonReader jsonReader = new JsonReader(new InputStreamReader(new ByteArrayInputStream(new byte[]{})));
+		int nestingLimit = jsonReader.getNestingLimit();
+		assertEquals(255, nestingLimit);
+
+		Map<String, Object> jsonObject = createJSONObjectWithNesting(nestingLimit);
+		String json = JSONObjectUtils.toJSONString(jsonObject);
+
+		try {
+			JSONObjectUtils.parse(json);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Invalid JSON object", e.getMessage());
+		}
 	}
 }

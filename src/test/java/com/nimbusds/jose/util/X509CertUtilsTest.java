@@ -19,12 +19,10 @@ package com.nimbusds.jose.util;
 
 
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.Provider;
 import java.security.cert.CertificateException;
-import java.security.cert.CertificateParsingException;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
@@ -297,7 +295,7 @@ public class X509CertUtilsTest extends TestCase {
 	
 	
 	public void testStore_noPassword() throws Exception {
-		
+
 		JWK jwk = JWK.parseFromPEMEncodedObjects(IOUtils.readFileToString(new File("src/test/resources/sample-pem-encoded-objects/ecprivkey.pem"), StandardCharset.UTF_8));
 		assertTrue(jwk instanceof ECKey);
 		ECKey ecJWK = (ECKey)jwk;
@@ -324,7 +322,7 @@ public class X509CertUtilsTest extends TestCase {
 	
 	
 	public void testStore_withPassword() throws Exception {
-		
+
 		JWK jwk = JWK.parseFromPEMEncodedObjects(IOUtils.readFileToString(new File("src/test/resources/sample-pem-encoded-objects/ecprivkey.pem")));
 		assertTrue(jwk instanceof ECKey);
 		ECKey ecJWK = (ECKey)jwk;

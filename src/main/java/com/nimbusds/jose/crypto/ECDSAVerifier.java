@@ -59,7 +59,8 @@ import com.nimbusds.jose.util.Base64URL;
  * 
  * @author Axel Nennker
  * @author Vladimir Dzhuvinov
- * @version 2022-04-22
+ * @author Joost Koehoorn
+ * @version 2026-04-02
  */
 @ThreadSafe
 public class ECDSAVerifier extends ECDSAProvider implements JWSVerifier, CriticalHeaderParamsAware {
@@ -156,13 +157,22 @@ public class ECDSAVerifier extends ECDSAProvider implements JWSVerifier, Critica
 	@Override
 	public Set<String> getDeferredCriticalHeaderParams() {
 
-		return critPolicy.getProcessedCriticalHeaderParams();
+		return critPolicy.getDeferredCriticalHeaderParams();
 	}
 
 
 	@Override
 	public boolean verify(final JWSHeader header,
 		              final byte[] signedContent, 
+		              final Base64URL signature)
+		throws JOSEException {
+
+		return verify(header, new ByteArrayJWSInput(signedContent), signature);
+	}
+
+	@Override
+	public boolean verify(final JWSHeader header,
+		              final JWSInput jwsInput,
 		              final Base64URL signature)
 		throws JOSEException {
 
@@ -197,7 +207,7 @@ public class ECDSAVerifier extends ECDSAProvider implements JWSVerifier, Critica
 
 		try {
 			sig.initVerify(publicKey);
-			sig.update(signedContent);
+			jwsInput.apply(sig);
 			return sig.verify(derSignature);
 
 		} catch (InvalidKeyException e) {

@@ -70,32 +70,47 @@ public class RSASSA {
 
 			return signature;
 
-		} else if (alg.equals(JWSAlgorithm.PS256) // JWA mandates salt length equals hash
+		} else if (alg.equals(JWSAlgorithm.PS256) // JRE provider, JWA mandates salt length equals hash
 				&& (signature = getSignerAndVerifier("RSASSA-PSS", provider, new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1))) != null) {
 
 			return signature;
 
-		} else if (alg.equals(JWSAlgorithm.PS256)
+		} else if (alg.equals(JWSAlgorithm.PS256) // Android provider
+				&& (signature = getSignerAndVerifier("SHA256withRSA/PSS", provider)) != null) {
+
+			return signature;
+
+		} else if (alg.equals(JWSAlgorithm.PS256) // BouncyCastle provider
 				&& (signature = getSignerAndVerifier("SHA256withRSAandMGF1", provider)) != null) {
 
 			return signature;
 
-		} else if (alg.equals(JWSAlgorithm.PS384) // JWA mandates salt length equals hash
+		} else if (alg.equals(JWSAlgorithm.PS384) // JRE provider,  JWA mandates salt length equals hash
 				&& (signature = getSignerAndVerifier("RSASSA-PSS", provider, new PSSParameterSpec("SHA-384", "MGF1", MGF1ParameterSpec.SHA384, 48, 1))) != null) {
 
 			return signature;
 
-		} else if (alg.equals(JWSAlgorithm.PS384)
+		} else if (alg.equals(JWSAlgorithm.PS384) // Android provider
+				&& (signature = getSignerAndVerifier("SHA384withRSA/PSS", provider)) != null) {
+
+			return signature;
+
+		} else if (alg.equals(JWSAlgorithm.PS384) // BouncyCastle provider
 				&& (signature = getSignerAndVerifier("SHA384withRSAandMGF1", provider)) != null) {
 
 			return signature;
 
-		} else if (alg.equals(JWSAlgorithm.PS512) // JWA mandates salt length equals hash
+		} else if (alg.equals(JWSAlgorithm.PS512) // JRE provider,  JWA mandates salt length equals hash
 				&& (signature = getSignerAndVerifier("RSASSA-PSS", provider, new PSSParameterSpec("SHA-512", "MGF1", MGF1ParameterSpec.SHA512, 64, 1))) != null) {
 
 			return signature;
 
-		} else if (alg.equals(JWSAlgorithm.PS512)
+		} else if (alg.equals(JWSAlgorithm.PS512) // Android provider
+				&& (signature = getSignerAndVerifier("SHA512withRSA/PSS", provider)) != null) {
+
+			return signature;
+
+		} else if (alg.equals(JWSAlgorithm.PS512) // BouncyCastle provider
 				&& (signature = getSignerAndVerifier("SHA512withRSAandMGF1", provider)) != null) {
 
 			return signature;

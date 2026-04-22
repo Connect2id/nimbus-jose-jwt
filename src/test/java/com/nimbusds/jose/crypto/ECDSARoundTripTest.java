@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.HashSet;
 
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
+import com.nimbusds.jose.crypto.opts.UserAuthenticationRequired;
 import com.nimbusds.jwt.JWTClaimNames;
 import junit.framework.TestCase;
 
@@ -46,7 +47,7 @@ import com.nimbusds.jwt.SignedJWT;
  * verification.
  *
  * @author Vladimir Dzhuvinov
- * @version 2023-01-29
+ * @version 2026-02-19
  */
 public class ECDSARoundTripTest extends TestCase {
 
@@ -305,6 +306,59 @@ public class ECDSARoundTripTest extends TestCase {
 		assertTrue("EC256 signature verified", verified);
 	}
 
+	public void testECKeyUserVerificationOption()
+			throws Exception {
+
+		// Create the public and private keys
+		KeyPair keyPair = createECKeyPair(EC256SPEC);
+		ECPublicKey publicKey = (ECPublicKey) keyPair.getPublic();
+		ECPrivateKey privateKey = (ECPrivateKey) keyPair.getPrivate();
+
+		// Creates initial unsigned JWS object
+		JWSObject jwsObject = createInitialJWSObject(JWSAlgorithm.ES256);
+
+		// Initialise signer
+		ECDSASigner signer = new ECDSASigner(
+				privateKey,
+				new HashSet<JWSSignerOption>(){{
+					this.add(UserAuthenticationRequired.getInstance());
+				}} );
+		assertEquals(privateKey, signer.getPrivateKey());
+
+		boolean signingInterrupted;
+		try {
+			jwsObject.sign(signer);
+			signingInterrupted = false;
+		} catch (ActionRequiredForJWSCompletionException e) {
+			signingInterrupted = true;
+			
+			assertEquals("Authenticate user to complete signing", e.getMessage());
+			assertEquals(UserAuthenticationRequired.getInstance(), e.getTriggeringOption());
+			assertEquals("UserAuthenticationRequired", e.getTriggeringOption().toString());
+			assertNotNull(e.getCompletableJWSObjectSigning());
+			assertNotNull(e.getCompletableJWSObjectSigning().getInitializedSignature());
+			
+			// Perform user authentication to unlock the private key,
+			// e.g. with biometric prompt
+			// ...
+			
+			// Complete the signing after the key is unlocked
+			e.getCompletableJWSObjectSigning().complete();
+		}
+
+		assertTrue(signingInterrupted);
+
+		assertEquals(JWSObject.State.SIGNED, jwsObject.getState());
+
+		// Initialise verifier
+		ECDSAVerifier verifier = new ECDSAVerifier(publicKey);
+		assertEquals(publicKey, verifier.getPublicKey());
+
+		boolean verified = jwsObject.verify(verifier);
+
+		assertTrue("EC256 signature verified", verified);
+	}
+
 
 	public void testECJWKConstructors()
 		throws Exception {
@@ -357,7 +411,10 @@ public class ECDSARoundTripTest extends TestCase {
 
 		assertEquals(JWSObject.State.SIGNED, jwsObject.getState());
 
-		JWSVerifier verifier = new ECDSAVerifier(publicKey, new HashSet<>(Collections.singletonList(JWTClaimNames.EXPIRATION_TIME)));
+		ECDSAVerifier verifier = new ECDSAVerifier(publicKey, new HashSet<>(Collections.singletonList(JWTClaimNames.EXPIRATION_TIME)));
+
+		assertEquals(Collections.singleton("exp"), verifier.getDeferredCriticalHeaderParams());
+		assertEquals(Collections.singleton("b64"), verifier.getProcessedCriticalHeaderParams());
 
 		boolean verified = jwsObject.verify(verifier);
 
@@ -387,7 +444,10 @@ public class ECDSARoundTripTest extends TestCase {
 
 		assertEquals(JWSObject.State.SIGNED, jwsObject.getState());
 
-		JWSVerifier verifier = new ECDSAVerifier(publicKey);
+		ECDSAVerifier verifier = new ECDSAVerifier(publicKey);
+
+		assertTrue(verifier.getDeferredCriticalHeaderParams().isEmpty());
+		assertEquals(Collections.singleton("b64"), verifier.getProcessedCriticalHeaderParams());
 
 		boolean verified = jwsObject.verify(verifier);
 
@@ -399,7 +459,7 @@ public class ECDSARoundTripTest extends TestCase {
 	
 	public void testES256KWithGen()
 		throws Exception {
-		
+
 		// Generate EC key pair on the secp256k1 curve
 		ECKey ecJWK = new ECKeyGenerator(Curve.SECP256K1)
 			.keyUse(KeyUse.SIGNATURE)

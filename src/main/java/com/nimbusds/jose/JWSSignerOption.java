@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd and contributors.
+ * Copyright 2012-2025, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -22,6 +22,6 @@ package com.nimbusds.jose;
  * Marker interface for a JSON Web Signature (JWS) signer option.
  *
  * @author Vladimir Dzhuvinov
- * @version 2020-12-27
+ * @version 2025-07-17
  */
-public interface JWSSignerOption { }
+public interface JWSSignerOption extends Option { }

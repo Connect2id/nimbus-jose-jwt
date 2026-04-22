@@ -27,6 +27,8 @@ import junit.framework.TestCase;
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.crypto.impl.ContentCryptoProvider;
+import com.nimbusds.jose.crypto.impl.ECDH;
+import com.nimbusds.jose.crypto.impl.ECDH1PU;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.OctetKeyPair;
 import com.nimbusds.jose.jwk.gen.OctetKeyPairGenerator;
@@ -38,7 +40,8 @@ import com.nimbusds.jwt.JWTClaimNames;
  * Tests X25519 ECDH-1PU encryption and decryption.
  *
  * @author Alexander Martynov
- * @version 2022-01-24
+ * @author Vladimir Dzhuvinov
+ * @version 2026-02-19
  */
 public class ECDH1PUX25519CryptoTest extends TestCase {
 
@@ -214,6 +217,7 @@ public class ECDH1PUX25519CryptoTest extends TestCase {
 
             OctetKeyPair aliceKey = generateOKP(cycle.curve);
             OctetKeyPair bobKey = generateOKP(cycle.curve);
+            ECDH.AlgorithmMode algMode = ECDH1PU.resolveAlgorithmMode(cycle.algorithm);
 
             JWEHeader header = new JWEHeader.Builder(cycle.algorithm, cycle.encryptionMethod).
                     agreementPartyUInfo(Base64URL.encode("Alice")).
@@ -224,7 +228,15 @@ public class ECDH1PUX25519CryptoTest extends TestCase {
 
             ECDH1PUX25519Encrypter encrypter = new ECDH1PUX25519Encrypter(aliceKey, bobKey.toPublicJWK(), cek);
             encrypter.getJCAContext().setContentEncryptionProvider(BouncyCastleProviderSingleton.getInstance());
-            jweObject.encrypt(encrypter);
+
+            try {
+                jweObject.encrypt(encrypter);
+                if (ECDH.AlgorithmMode.DIRECT.equals(algMode))
+                    fail();
+            } catch (Exception e) {
+                assertEquals("The provided CEK is not supported", e.getMessage());
+                continue;
+            }
 
             OctetKeyPair epk = (OctetKeyPair) jweObject.getHeader().getEphemeralPublicKey();
             assertEquals(cycle.curve, epk.getCurve());
@@ -258,7 +270,12 @@ public class ECDH1PUX25519CryptoTest extends TestCase {
         jweObject.encrypt(encrypter);
 
         jweObject = JWEObject.parse(jweObject.serialize());
+
         ECDH1PUX25519Decrypter decrypter = new ECDH1PUX25519Decrypter(bobKey, aliceKey.toPublicJWK(), Collections.singleton(JWTClaimNames.EXPIRATION_TIME));
+
+        assertEquals(Collections.singleton(JWTClaimNames.EXPIRATION_TIME), decrypter.getDeferredCriticalHeaderParams());
+        assertEquals(Collections.singleton("b64"), decrypter.getProcessedCriticalHeaderParams());
+
         jweObject.decrypt(decrypter);
 
         assertEquals("Hello world!", jweObject.getPayload().toString());
@@ -282,8 +299,12 @@ public class ECDH1PUX25519CryptoTest extends TestCase {
 
         jweObject = JWEObject.parse(jweObject.serialize());
 
+        ECDH1PUX25519Decrypter decrypter = new ECDH1PUX25519Decrypter(bobKey, aliceKey.toPublicJWK());
+
+        assertTrue(decrypter.getDeferredCriticalHeaderParams().isEmpty());
+        assertEquals(Collections.singleton("b64"), decrypter.getProcessedCriticalHeaderParams());
+
         try {
-            ECDH1PUX25519Decrypter decrypter = new ECDH1PUX25519Decrypter(bobKey, aliceKey.toPublicJWK());
             jweObject.decrypt(decrypter);
             fail();
         } catch (JOSEException e) {

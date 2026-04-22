@@ -71,7 +71,8 @@ import com.nimbusds.jose.util.Base64URL;
  *
  * @author Melisa Halsband
  * @author Vladimir Dzhuvinov
- * @version 2015-06-29
+ * @author Egor Puzanov
+ * @version 2026-02-19
  */
 @ThreadSafe
 public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
@@ -147,7 +148,7 @@ public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, Cri
 	public AESDecrypter(final SecretKey kek, final Set<String> defCritHeaders)
 		throws KeyLengthException {
 
-		super(kek);
+		super(kek, null);
 
 		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
 	}
@@ -163,7 +164,42 @@ public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, Cri
 	@Override
 	public Set<String> getDeferredCriticalHeaderParams() {
 
-		return critPolicy.getProcessedCriticalHeaderParams();
+		return critPolicy.getDeferredCriticalHeaderParams();
+	}
+
+
+	/**
+	 * Decrypts the specified cipher text of a {@link JWEObject JWE Object}.
+	 *
+	 * @param header       The JSON Web Encryption (JWE) header. Must
+	 *                     specify a supported JWE algorithm and method.
+	 *                     Must not be {@code null}.
+	 * @param encryptedKey The encrypted key, {@code null} if not required
+	 *                     by the JWE algorithm.
+	 * @param iv           The initialisation vector, {@code null} if not
+	 *                     required by the JWE algorithm.
+	 * @param cipherText   The cipher text to decrypt. Must not be
+	 *                     {@code null}.
+	 * @param authTag      The authentication tag, {@code null} if not
+	 *                     required.
+	 *
+	 * @return The clear text.
+	 *
+	 * @throws JOSEException If the JWE algorithm or method is not
+	 *                       supported, if a critical header parameter is
+	 *                       not supported or marked for deferral to the
+	 *                       application, or if decryption failed for some
+	 *                       other reason.
+	 */
+	@Deprecated
+	public byte[] decrypt(final JWEHeader header,
+		       final Base64URL encryptedKey,
+		       final Base64URL iv,
+		       final Base64URL cipherText,
+		       final Base64URL authTag)
+		throws JOSEException {
+
+		return decrypt(header, encryptedKey, iv, cipherText, authTag, AAD.compute(header));
 	}
 
 
@@ -172,7 +208,8 @@ public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, Cri
 			      final Base64URL encryptedKey,
 			      final Base64URL iv,
 			      final Base64URL cipherText,
-			      final Base64URL authTag)
+			      final Base64URL authTag,
+			      final byte[] aad)
 		throws JOSEException {
 
 		// Validate required JWE parts
@@ -188,10 +225,11 @@ public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, Cri
 			throw new JOSEException("Missing JWE authentication tag");
 		}
 
+		// Derive the content encryption key
+		JWEAlgorithm alg = JWEHeaderValidation.getAlgorithmAndEnsureNotNull(header);
+
 		critPolicy.ensureHeaderPasses(header);
 
-		// Derive the content encryption key
-		JWEAlgorithm alg = header.getAlgorithm();
 		int keyLength = header.getEncryptionMethod().cekBitLength();
 
 		final SecretKey cek;
@@ -226,6 +264,6 @@ public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, Cri
 			throw new JOSEException(AlgorithmSupportMessage.unsupportedJWEAlgorithm(alg, SUPPORTED_ALGORITHMS));
 		}
 
-		return ContentCryptoProvider.decrypt(header, encryptedKey, iv, cipherText, authTag, cek, getJCAContext());
+		return ContentCryptoProvider.decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, getJCAContext());
 	}
 }

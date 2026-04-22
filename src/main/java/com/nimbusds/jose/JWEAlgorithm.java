@@ -54,7 +54,7 @@ import net.jcip.annotations.Immutable;
  * <p>Additional JWE algorithm names can be defined using the constructors.
  *
  * @author Vladimir Dzhuvinov
- * @version 2021-09-24
+ * @version 2023-09-13
  */
 @Immutable
 public final class JWEAlgorithm extends Algorithm {

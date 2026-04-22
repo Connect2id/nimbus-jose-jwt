@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -14,17 +14,15 @@
  * CONDITIONS OF ANY KIND, either express or implied. See the License for the
  * specific language governing permissions and limitations under the License.
  */
-
 package com.nimbusds.jose.crypto;
 
 
-import java.util.Set;
-import javax.crypto.SecretKey;
-
+import com.nimbusds.jose.ByteArrayJWSInput;
 import com.nimbusds.jose.CriticalHeaderParamsAware;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSVerifier;
+import com.nimbusds.jose.JWSInput;
 import com.nimbusds.jose.crypto.impl.CriticalHeaderParamsDeferral;
 import com.nimbusds.jose.crypto.impl.HMAC;
 import com.nimbusds.jose.crypto.impl.MACProvider;
@@ -33,6 +31,9 @@ import com.nimbusds.jose.jwk.OctetSequenceKey;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.StandardCharset;
 import net.jcip.annotations.ThreadSafe;
+
+import javax.crypto.SecretKey;
+import java.util.Set;
 
 
 /**
@@ -52,9 +53,12 @@ import net.jcip.annotations.ThreadSafe;
  *     <li>{@link com.nimbusds.jose.JWSAlgorithm#HS384}
  *     <li>{@link com.nimbusds.jose.JWSAlgorithm#HS512}
  * </ul>
+ *
+ <p>Tested with the AWS CloudHSM JCE provider.
  * 
  * @author Vladimir Dzhuvinov
- * @version 2016-06-26
+ * @author Joost Koehoorn
+ * @version 2026-04-02
  */
 @ThreadSafe
 public class MACVerifier extends MACProvider implements JWSVerifier, CriticalHeaderParamsAware {
@@ -78,7 +82,7 @@ public class MACVerifier extends MACProvider implements JWSVerifier, CriticalHea
 	public MACVerifier(final byte[] secret)
 		throws JOSEException {
 
-		this(secret, null);
+		super(secret);
 	}
 
 
@@ -110,7 +114,7 @@ public class MACVerifier extends MACProvider implements JWSVerifier, CriticalHea
 	public MACVerifier(final SecretKey secretKey)
 		throws JOSEException {
 
-		this(secretKey.getEncoded());
+		this(secretKey, null);
 	}
 
 
@@ -133,25 +137,6 @@ public class MACVerifier extends MACProvider implements JWSVerifier, CriticalHea
 	/**
 	 * Creates a new Message Authentication (MAC) verifier.
 	 *
-	 * @param jwk The secret as a JWK. Must be at least 256 bits long and
-	 *            not {@code null}.
-	 * @param defCritHeaders The names of the critical header parameters
-	 *                       that are deferred to the application for
-	 *                       processing, empty set or {@code null} if none.
-	 *
-	 * @throws JOSEException If the secret length is shorter than the
-	 *                       minimum 256-bit requirement.
-	 */
-	public MACVerifier(final OctetSequenceKey jwk,
-					   final Set<String> defCritHeaders)
-			throws JOSEException {
-
-		this(jwk.toByteArray(), defCritHeaders);
-	}
-
-	/**
-	 * Creates a new Message Authentication (MAC) verifier.
-	 *
 	 * @param secret         The secret. Must be at least 256 bits long
 	 *                       and not {@code null}.
 	 * @param defCritHeaders The names of the critical header parameters
@@ -161,13 +146,54 @@ public class MACVerifier extends MACProvider implements JWSVerifier, CriticalHea
 	 * @throws JOSEException If the secret length is shorter than the
 	 *                       minimum 256-bit requirement.
 	 */
-	public MACVerifier(final byte[] secret,
+	public MACVerifier(final byte[] secret, final Set<String> defCritHeaders)
+		throws JOSEException {
+
+		super(secret);
+
+		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
+	}
+
+
+	/**
+	 * Creates a new Message Authentication (MAC) verifier.
+	 *
+	 * @param secretKey      The secret key. Must be at least 256 bits long
+	 *                       and not {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 *
+	 * @throws JOSEException If the secret length is shorter than the
+	 *                       minimum 256-bit requirement.
+	 */
+	public MACVerifier(final SecretKey secretKey,
 			   final Set<String> defCritHeaders)
 		throws JOSEException {
 
-		super(secret, SUPPORTED_ALGORITHMS);
+		super(secretKey);
 
 		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
+	}
+
+
+	/**
+	 * Creates a new Message Authentication (MAC) verifier.
+	 *
+	 * @param jwk            The secret as a JWK. Must be at least 256 bits
+	 *                       long and not {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 *
+	 * @throws JOSEException If the secret length is shorter than the
+	 *                       minimum 256-bit requirement.
+	 */
+	public MACVerifier(final OctetSequenceKey jwk,
+			   final Set<String> defCritHeaders)
+		throws JOSEException {
+
+		this(jwk.toByteArray(), defCritHeaders);
 	}
 
 
@@ -181,7 +207,7 @@ public class MACVerifier extends MACProvider implements JWSVerifier, CriticalHea
 	@Override
 	public Set<String> getDeferredCriticalHeaderParams() {
 
-		return critPolicy.getProcessedCriticalHeaderParams();
+		return critPolicy.getDeferredCriticalHeaderParams();
 	}
 
 
@@ -191,12 +217,24 @@ public class MACVerifier extends MACProvider implements JWSVerifier, CriticalHea
 		              final Base64URL signature)
 		throws JOSEException {
 
-		if (! critPolicy.headerPasses(header)) {
+		return verify(header, new ByteArrayJWSInput(signedContent), signature);
+	}
+
+
+	@Override
+	public boolean verify(final JWSHeader header,
+			      final JWSInput jwsInput,
+			      final Base64URL signature)
+		throws JOSEException {
+
+		ensureSecretLengthSatisfiesAlgorithm(header.getAlgorithm());
+
+		if (!critPolicy.headerPasses(header)) {
 			return false;
 		}
 
 		String jcaAlg = getJCAAlgorithmName(header.getAlgorithm());
-		byte[] expectedHMAC = HMAC.compute(jcaAlg, getSecret(), signedContent, getJCAContext().getProvider());
+		byte[] expectedHMAC = HMAC.compute(jcaAlg, getSecretKey(), jwsInput, getJCAContext().getProvider());
 		return ConstantTimeUtils.areEqual(expectedHMAC, signature.decode());
 	}
 }

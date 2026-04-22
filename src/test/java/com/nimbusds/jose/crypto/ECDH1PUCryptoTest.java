@@ -21,6 +21,8 @@ package com.nimbusds.jose.crypto;
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.crypto.impl.ContentCryptoProvider;
+import com.nimbusds.jose.crypto.impl.ECDH;
+import com.nimbusds.jose.crypto.impl.ECDH1PU;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.util.Base64URL;
@@ -41,7 +43,8 @@ import java.util.HashSet;
  * Tests ECDH-1PU encryption and decryption.
  *
  * @author Alexander Martynov
- * @version 2022-01-24
+ * @author Vladimir Dzhuvinov
+ * @version 2026-02-19
  */
 public class ECDH1PUCryptoTest extends TestCase {
 
@@ -243,6 +246,7 @@ public class ECDH1PUCryptoTest extends TestCase {
         }
     }
 
+
     public void testCycle_WithCekSpecified() throws Exception {
         Payload payload = new Payload("Hello world!");
 
@@ -254,6 +258,7 @@ public class ECDH1PUCryptoTest extends TestCase {
 
             ECKey aliceKey = generateECJWK(cycle.curve);
             ECKey bobKey = generateECJWK(cycle.curve);
+            ECDH.AlgorithmMode algMode = ECDH1PU.resolveAlgorithmMode(cycle.algorithm);
 
             JWEHeader header = new JWEHeader.Builder(cycle.algorithm, cycle.encryptionMethod).
                     agreementPartyUInfo(Base64URL.encode("Alice")).
@@ -264,7 +269,15 @@ public class ECDH1PUCryptoTest extends TestCase {
 
             ECDH1PUEncrypter encrypter = new ECDH1PUEncrypter(aliceKey.toECPrivateKey(), bobKey.toECPublicKey(), cek);
             encrypter.getJCAContext().setContentEncryptionProvider(BouncyCastleProviderSingleton.getInstance());
-            jweObject.encrypt(encrypter);
+
+            try {
+                jweObject.encrypt(encrypter);
+                if (ECDH.AlgorithmMode.DIRECT.equals(algMode))
+                    fail();
+            } catch (Exception e) {
+                assertEquals("The provided CEK is not supported", e.getMessage());
+                continue;
+            }
 
             ECKey epk = (ECKey) jweObject.getHeader().getEphemeralPublicKey();
             assertEquals(cycle.curve, epk.getCurve());
@@ -299,10 +312,12 @@ public class ECDH1PUCryptoTest extends TestCase {
 
         jweObject = JWEObject.parse(jweObject.serialize());
 
-        jweObject.decrypt(new ECDH1PUDecrypter(
-                bobKey.toECPrivateKey(),
-                aliceKey.toECPublicKey(),
-                new HashSet<>(Collections.singletonList("exp"))));
+        ECDH1PUDecrypter decrypter = new ECDH1PUDecrypter(bobKey.toECPrivateKey(), aliceKey.toECPublicKey(), new HashSet<>(Collections.singletonList("exp")));
+
+        assertEquals(Collections.singleton("exp"), decrypter.getDeferredCriticalHeaderParams());
+        assertEquals(Collections.singleton("b64"), decrypter.getProcessedCriticalHeaderParams());
+
+        jweObject.decrypt(decrypter);
 
         assertEquals("Hello world!", jweObject.getPayload().toString());
     }
@@ -324,8 +339,12 @@ public class ECDH1PUCryptoTest extends TestCase {
 
         jweObject = JWEObject.parse(jweObject.serialize());
 
+        ECDH1PUDecrypter decrypter = new ECDH1PUDecrypter(bobKey.toECPrivateKey(), aliceKey.toECPublicKey());
+        assertTrue(decrypter.getDeferredCriticalHeaderParams().isEmpty());
+        assertEquals(Collections.singleton("b64"), decrypter.getProcessedCriticalHeaderParams());
+
         try {
-            jweObject.decrypt(new ECDH1PUDecrypter(bobKey.toECPrivateKey(), aliceKey.toECPublicKey()));
+            jweObject.decrypt(decrypter);
             fail();
         } catch (JOSEException e) {
             // ok

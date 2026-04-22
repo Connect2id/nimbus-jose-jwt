@@ -26,16 +26,15 @@ import java.security.Provider;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECParameterSpec;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 import javax.crypto.SecretKey;
 
-import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.JWECryptoParts;
-import com.nimbusds.jose.JWEEncrypter;
-import com.nimbusds.jose.JWEHeader;
+import com.nimbusds.jose.*;
+import com.nimbusds.jose.crypto.impl.AAD;
 import com.nimbusds.jose.crypto.impl.ECDH;
 import com.nimbusds.jose.crypto.impl.ECDHCryptoProvider;
 import com.nimbusds.jose.jwk.Curve;
@@ -91,7 +90,8 @@ import net.jcip.annotations.ThreadSafe;
  * @author Tim McLean
  * @author Vladimir Dzhuvinov
  * @author Fernando González Callejas
- * @version 2019-01-24
+ * @author Egor Puzanov
+ * @version 2023-05-17
  */
 @ThreadSafe
 public class ECDHEncrypter extends ECDHCryptoProvider implements JWEEncrypter {
@@ -118,12 +118,6 @@ public class ECDHEncrypter extends ECDHCryptoProvider implements JWEEncrypter {
 	private final ECPublicKey publicKey;
 
 	/**
-	 * The externally supplied AES content encryption key (CEK) to use,
-	 * {@code null} to generate a CEK for each JWE.
-	 */
-	private final SecretKey contentEncryptionKey;
-
-	/**
 	 * Creates a new Elliptic Curve Diffie-Hellman encrypter.
 	 *
 	 * @param publicKey The public EC key. Must not be {@code null}.
@@ -147,10 +141,7 @@ public class ECDHEncrypter extends ECDHCryptoProvider implements JWEEncrypter {
 	public ECDHEncrypter(final ECKey ecJWK) throws
 		JOSEException {
 
-		super(ecJWK.getCurve());
-
-		publicKey = ecJWK.toECPublicKey();
-		contentEncryptionKey = null;
+		this(ecJWK.toECPublicKey(), null);
 	}
 	
 	/**
@@ -170,19 +161,9 @@ public class ECDHEncrypter extends ECDHCryptoProvider implements JWEEncrypter {
 	public ECDHEncrypter(final ECPublicKey publicKey, final SecretKey contentEncryptionKey)
 		throws JOSEException {
 		
-		super(Curve.forECParameterSpec(publicKey.getParams()));
+		super(Curve.forECParameterSpec(publicKey.getParams()), contentEncryptionKey);
 		
 		this.publicKey = publicKey;
-
-		if (contentEncryptionKey != null) {
-			if (contentEncryptionKey.getAlgorithm() == null || !contentEncryptionKey.getAlgorithm().equals("AES")) {
-				throw new IllegalArgumentException("The algorithm of the content encryption key (CEK) must be AES");
-			} else {
-				this.contentEncryptionKey = contentEncryptionKey;
-			}
-		} else {
-			this.contentEncryptionKey = null;
-		}
 	}
 
 
@@ -204,8 +185,30 @@ public class ECDHEncrypter extends ECDHCryptoProvider implements JWEEncrypter {
 	}
 
 
-	@Override
+	/**
+	 * Encrypts the specified clear text of a {@link JWEObject JWE object}.
+	 *
+	 * @param header    The JSON Web Encryption (JWE) header. Must specify
+	 *                  a supported JWE algorithm and method. Must not be
+	 *                  {@code null}.
+	 * @param clearText The clear text to encrypt. Must not be {@code null}.
+	 *
+	 * @return The resulting JWE crypto parts.
+	 *
+	 * @throws JOSEException If the JWE algorithm or method is not
+	 *                       supported or if encryption failed for some
+	 *                       other internal reason.
+	 */
+	@Deprecated
 	public JWECryptoParts encrypt(final JWEHeader header, final byte[] clearText)
+		throws JOSEException {
+
+		return encrypt(header, clearText, AAD.compute(header));
+	}
+
+
+	@Override
+	public JWECryptoParts encrypt(final JWEHeader header, final byte[] clearText, final byte[] aad)
 		throws JOSEException {
 
 		// Generate ephemeral EC key pair on the same curve as the consumer's public key
@@ -224,7 +227,10 @@ public class ECDHEncrypter extends ECDHCryptoProvider implements JWEEncrypter {
 			ephemeralPrivateKey,
 			getJCAContext().getKeyEncryptionProvider());
 
-		return encryptWithZ(updatedHeader, Z, clearText, contentEncryptionKey);
+		// for JWEObject we need update the AAD as well
+		final byte[] updatedAAD = Arrays.equals(AAD.compute(header), aad) ? AAD.compute(updatedHeader) : aad;
+
+		return encryptWithZ(updatedHeader, Z, clearText, updatedAAD);
 	}
 
 

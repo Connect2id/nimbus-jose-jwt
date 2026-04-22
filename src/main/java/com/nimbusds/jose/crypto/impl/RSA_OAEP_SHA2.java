@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd and contributors.
+ * Copyright 2012-2025, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,22 +18,22 @@
 package com.nimbusds.jose.crypto.impl;
 
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.crypto.opts.CipherMode;
+import net.jcip.annotations.ThreadSafe;
+
+import javax.crypto.Cipher;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.OAEPParameterSpec;
+import javax.crypto.spec.PSource;
+import javax.crypto.spec.SecretKeySpec;
 import java.security.AlgorithmParameters;
+import java.security.InvalidKeyException;
 import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.AlgorithmParameterSpec;
 import java.security.spec.MGF1ParameterSpec;
-import javax.crypto.Cipher;
-import javax.crypto.IllegalBlockSizeException;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.OAEPParameterSpec;
-import javax.crypto.spec.PSource;
-import javax.crypto.spec.SecretKeySpec;
-
-import net.jcip.annotations.ThreadSafe;
-
-import com.nimbusds.jose.JOSEException;
 
 
 /**
@@ -43,7 +43,8 @@ import com.nimbusds.jose.JOSEException;
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
  * @author Peter Laurina
- * @version 2021-09-24
+ * @author Pankaj Yadav
+ * @version 2025-07-19
  */
 @ThreadSafe
 public class RSA_OAEP_SHA2 {
@@ -91,8 +92,9 @@ public class RSA_OAEP_SHA2 {
 	 * @param cek        The Content Encryption Key (CEK) to encrypt. Must
 	 *                   not be {@code null}.
 	 * @param shaBitSize The SHA-2 bit size. Must be 256, 384 or 512.
-	 * @param provider   The JCA provider, or {@code null} to use the
-	 *                   default one.
+	 * @param mode       The cipher mode to use. Must not be {@code null}.
+	 * @param provider   The JCA provider, {@code null} to use the
+	 *                   default.
 	 *
 	 * @return The encrypted Content Encryption Key (CEK).
 	 *
@@ -101,9 +103,12 @@ public class RSA_OAEP_SHA2 {
 	public static byte[] encryptCEK(final RSAPublicKey pub,
 					final SecretKey cek,
 					final int shaBitSize,
+					final CipherMode mode,
 					final Provider provider)
 		throws JOSEException {
-		
+
+		assert mode == CipherMode.WRAP_UNWRAP || mode == CipherMode.ENCRYPT_DECRYPT;
+
 		final String jcaAlgName;
 		final String jcaShaAlgName;
 		final MGF1ParameterSpec mgf1ParameterSpec;
@@ -128,15 +133,21 @@ public class RSA_OAEP_SHA2 {
 			AlgorithmParameterSpec paramSpec = new OAEPParameterSpec(jcaShaAlgName, "MGF1", mgf1ParameterSpec, PSource.PSpecified.DEFAULT);
 			algp.init(paramSpec);
 			Cipher cipher = CipherHelper.getInstance(jcaAlgName, provider);
-			cipher.init(Cipher.ENCRYPT_MODE, pub, algp);
-			return cipher.doFinal(cek.getEncoded());
-			
-		} catch (IllegalBlockSizeException e) {
-			throw new JOSEException("RSA block size exception: The RSA key is too short, use a longer one", e);
+			cipher.init(mode.getForJWEEncrypter(), pub, algp);
+			if (mode == CipherMode.WRAP_UNWRAP) {
+				return cipher.wrap(cek);
+			} else {
+				// CipherMode.ENCRYPT_DECRYPT
+				return cipher.doFinal(cek.getEncoded());
+			}
+
+		} catch (InvalidKeyException e) {
+			throw new JOSEException("Encryption failed due to invalid RSA key for SHA-" + shaBitSize + ": "
+				+ "The RSA key may be too short, use a longer key", e);
 		} catch (Exception e) {
 			// java.security.NoSuchAlgorithmException
 			// java.security.NoSuchPaddingException
-			// java.security.InvalidKeyException
+			// javax.crypto.IllegalBlockSizeException
 			// javax.crypto.BadPaddingException
 			throw new JOSEException(e.getMessage(), e);
 		}
@@ -150,8 +161,10 @@ public class RSA_OAEP_SHA2 {
 	 * @param encryptedCEK The encrypted Content Encryption Key (CEK) to
 	 *                     decrypt. Must not be {@code null}.
 	 * @param shaBitSize   The SHA-2 bit size. Must be 256 or 512.
-	 * @param provider     The JCA provider, or {@code null} to use the
-	 *                     default one.
+	 * @param mode         The cipher mode to use. Must not be
+	 *                     {@code null}.
+	 * @param provider     The JCA provider, {@code null} to use the
+	 *                     default.
 	 *
 	 * @return The decrypted Content Encryption Key (CEK).
 	 *
@@ -160,9 +173,12 @@ public class RSA_OAEP_SHA2 {
 	public static SecretKey decryptCEK(final PrivateKey priv,
 					   final byte[] encryptedCEK,
 					   final int shaBitSize,
+					   final CipherMode mode,
 					   final Provider provider)
 		throws JOSEException {
-		
+
+		assert mode == CipherMode.WRAP_UNWRAP || mode == CipherMode.ENCRYPT_DECRYPT;
+
 		final String jcaAlgName;
 		final String jcaShaAlgName;
 		final MGF1ParameterSpec mgf1ParameterSpec;
@@ -187,8 +203,14 @@ public class RSA_OAEP_SHA2 {
 			AlgorithmParameterSpec paramSpec = new OAEPParameterSpec(jcaShaAlgName, "MGF1", mgf1ParameterSpec, PSource.PSpecified.DEFAULT);
 			algp.init(paramSpec);
 			Cipher cipher = CipherHelper.getInstance(jcaAlgName, provider);
-			cipher.init(Cipher.DECRYPT_MODE, priv, algp);
-			return new SecretKeySpec(cipher.doFinal(encryptedCEK), "AES");
+			cipher.init(mode.getForJWEDecrypter(), priv, algp);
+
+			if (mode == CipherMode.WRAP_UNWRAP) {
+				return (SecretKey) cipher.unwrap(encryptedCEK, "AES", Cipher.SECRET_KEY);
+			} else {
+				// CipherMode.ENCRYPT_DECRYPT
+				return new SecretKeySpec(cipher.doFinal(encryptedCEK), "AES");
+			}
 			
 		} catch (Exception e) {
 			// java.security.NoSuchAlgorithmException

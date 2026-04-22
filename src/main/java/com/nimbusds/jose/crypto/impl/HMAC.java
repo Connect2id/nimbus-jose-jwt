@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd and contributors.
+ * Copyright 2012-2026, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -14,19 +14,19 @@
  * CONDITIONS OF ANY KIND, either express or implied. See the License for the
  * specific language governing permissions and limitations under the License.
  */
-
 package com.nimbusds.jose.crypto.impl;
 
 
-import java.security.InvalidKeyException;
-import java.security.NoSuchAlgorithmException;
-import java.security.Provider;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSInput;
+import net.jcip.annotations.ThreadSafe;
+
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-
-import com.nimbusds.jose.JOSEException;
-import net.jcip.annotations.ThreadSafe;
+import java.security.InvalidKeyException;
+import java.security.NoSuchAlgorithmException;
+import java.security.Provider;
 
 
 /**
@@ -35,33 +35,66 @@ import net.jcip.annotations.ThreadSafe;
  *
  * @author Axel Nennker
  * @author Vladimir Dzhuvinov
- * @version 2015-04-23
+ * @author Ulrich Winter
+ * @version 2026-04-02
  */
 @ThreadSafe
 public class HMAC {
 
 
-	public static Mac getInitMac(final SecretKey secretKey,
+	/**
+	 * Gets an initialised Message Authentication Code (MAC) service
+	 * instance.
+	 *
+	 * @param secretKey The secret key, with the appropriate HMAC
+	 *                  algorithm. Must not be {@code null}.
+	 * @param provider  The JCA provider, {@code null} to use the default.
+	 *
+	 * @return The MAC service instance.
+	 *
+	 * @throws JOSEException If the algorithm is not supported or the
+	 *                       MAC secret key is invalid.
+	 */
+	public static Mac getInitMac(final SecretKey secretKey, final Provider provider)
+		throws JOSEException {
+
+		return getInitMac(secretKey.getAlgorithm(), secretKey, provider);
+	}
+
+
+	/**
+	 * Gets an initialised Message Authentication Code (MAC) service
+	 * instance.
+	 *
+	 * @param alg       The Java Cryptography Architecture (JCA) HMAC
+	 * 	            algorithm name. Must not be {@code null}.
+	 * @param secretKey The secret key. Its algorithm name is ignored.
+	 *                  Must not be {@code null}.
+	 * @param provider  The JCA provider, {@code null} to use the default.
+	 *
+	 * @return The MAC service instance.
+	 *
+	 * @throws JOSEException If the algorithm is not supported or the
+	 *                       MAC secret key is invalid.
+	 */
+	public static Mac getInitMac(final String alg,
+				     final SecretKey secretKey,
 				     final Provider provider)
 		throws JOSEException {
 
 		Mac mac;
-
 		try {
 			if (provider != null) {
-				mac = Mac.getInstance(secretKey.getAlgorithm(), provider);
+				mac = Mac.getInstance(alg, provider);
 			} else {
-				mac = Mac.getInstance(secretKey.getAlgorithm());
+				mac = Mac.getInstance(alg);
 			}
 
 			mac.init(secretKey);
 
 		} catch (NoSuchAlgorithmException e) {
-
 			throw new JOSEException("Unsupported HMAC algorithm: " + e.getMessage(), e);
-
 		} catch (InvalidKeyException e) {
-
 			throw new JOSEException("Invalid HMAC key: " + e.getMessage(), e);
 		}
 
@@ -77,21 +110,77 @@ public class HMAC {
 	 *                 algorithm name. Must not be {@code null}.
 	 * @param secret   The secret. Must not be {@code null}.
 	 * @param message  The message. Must not be {@code null}.
-	 * @param provider The JCA provider, or {@code null} to use the default
-	 *                 one.
+	 * @param provider The JCA provider, {@code null} to use the default.
 	 *
-	 * @return A MAC service instance.
+	 * @return The computed HMAC.
 	 *
 	 * @throws JOSEException If the algorithm is not supported or the
 	 *                       MAC secret key is invalid.
 	 */
+	@Deprecated
 	public static byte[] compute(final String alg,
 				     final byte[] secret,
 				     final byte[] message,
 				     final Provider provider)
 		throws JOSEException {
 
-		return compute(new SecretKeySpec(secret, alg), message, provider);
+		return compute(alg, new SecretKeySpec(secret, alg), message, provider);
+	}
+
+
+	/**
+	 * Computes a Hash-based Message Authentication Code (HMAC) for the
+	 * specified secret key and message.
+	 *
+	 * @param alg       The Java Cryptography Architecture (JCA) HMAC
+	 *                  algorithm name. Must not be {@code null}.
+	 * @param secretKey The secret key. Its algorithm name is ignored.
+	 *                  Must not be {@code null}.
+	 * @param message   The message. Must not be {@code null}.
+	 * @param provider  The JCA provider, {@code null} to use the default.
+	 *
+	 * @return The computed HMAC.
+	 *
+	 * @throws JOSEException If the algorithm is not supported or the MAC
+	 *                       secret key is invalid.
+	 */
+	public static byte[] compute(final String alg,
+				     final SecretKey secretKey,
+				     final byte[] message,
+				     final Provider provider)
+			throws JOSEException {
+
+		Mac mac = getInitMac(alg, secretKey, provider);
+		mac.update(message);
+		return mac.doFinal();
+	}
+
+
+	/**
+	 * Computes a Hash-based Message Authentication Code (HMAC) for the
+	 * specified secret key and message.
+	 *
+	 * @param alg       The Java Cryptography Architecture (JCA) HMAC
+	 *                  algorithm name. Must not be {@code null}.
+	 * @param secretKey The secret key. Its algorithm name is ignored.
+	 *                  Must not be {@code null}.
+	 * @param jwsInput  The message. Must not be {@code null}.
+	 * @param provider  The JCA provider, {@code null} to use the default.
+	 *
+	 * @return The computed HMAC.
+	 *
+	 * @throws JOSEException If the algorithm is not supported or the MAC
+	 *                       secret key is invalid.
+	 */
+	public static byte[] compute(final String alg,
+				     final SecretKey secretKey,
+				     final JWSInput jwsInput,
+				     final Provider provider)
+			throws JOSEException {
+
+		Mac mac = getInitMac(alg, secretKey, provider);
+		jwsInput.apply(mac);
+		return mac.doFinal();
 	}
 
 
@@ -107,16 +196,14 @@ public class HMAC {
 	 *
 	 * @return A MAC service instance.
 	 *
-	 * @throws JOSEException If the algorithm is not supported or the MAC 
+	 * @throws JOSEException If the algorithm is not supported or the MAC
 	 *                       secret key is invalid.
 	 */
 	public static byte[] compute(final SecretKey secretKey,
 				     final byte[] message,
 				     final Provider provider)
-		throws JOSEException {
+			throws JOSEException {
 
-		Mac mac = getInitMac(secretKey, provider);
-		mac.update(message);
-		return mac.doFinal();
+		return compute(secretKey.getAlgorithm(), secretKey, message, provider);
 	}
 }

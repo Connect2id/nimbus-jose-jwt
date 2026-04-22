@@ -18,13 +18,12 @@
 package com.nimbusds.jwt.proc;
 
 
-import java.util.*;
-
-import junit.framework.TestCase;
-
 import com.nimbusds.jose.proc.BadJOSEException;
 import com.nimbusds.jwt.JWTClaimNames;
 import com.nimbusds.jwt.JWTClaimsSet;
+import junit.framework.TestCase;
+
+import java.util.*;
 
 
 public class DefaultJWTClaimsVerifierTest extends TestCase {
@@ -63,7 +62,8 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 	}
 
 
-	public void testExpired() {
+	public void testExpired()
+		throws Exception{
 
 		final Date now = new Date();
 		Date yesterday = new Date(now.getTime() - 24 * 60 * 60 *1000);
@@ -75,7 +75,7 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 		try {
 			verifier.verify(claimsSet, null);
 			fail();
-		} catch (BadJOSEException e) {
+		} catch (ExpiredJWTException e) {
 			assertEquals("Expired JWT", e.getMessage());
 		}
 	}
@@ -220,7 +220,7 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 			verifier.verify(new JWTClaimsSet.Builder().issuer("https://example.com").build(), null);
 			fail();
 		} catch (BadJWTException e) {
-			assertEquals("JWT iss claim has value https://example.com, must be https://c2id.com", e.getMessage());
+			assertEquals("JWT iss claim value rejected", e.getMessage());
 		}
 	}
 
@@ -241,8 +241,41 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 			verifier.verify(new JWTClaimsSet.Builder().audience("456").build(), null);
 			fail();
 		} catch (BadJWTException e) {
-			assertEquals("JWT audience rejected: [456]", e.getMessage());
+			assertEquals("JWT aud claim rejected", e.getMessage());
 		}
+	}
+
+
+	public void testAudienceAcceptJava9SetOf() throws BadJWTException {
+
+                String aud = "123";
+
+                HashSet<String> setToBeDefensivelyCopied = new HashSet<String>() {
+                        @Override
+                        public boolean contains(Object o) {
+                                if (o == null) {
+                                        throw new NullPointerException("Simulate Java 9 Set.of() behaviour");
+                                } else {
+                                        return super.contains(o);
+                                }
+                        }
+                };
+                setToBeDefensivelyCopied.add("123");
+                setToBeDefensivelyCopied.add(null);
+
+		DefaultJWTClaimsVerifier verifier = new DefaultJWTClaimsVerifier(setToBeDefensivelyCopied, null, null, null);
+                assertEquals(2, verifier.getAcceptedAudienceValues().size());
+
+                verifier.verify(new JWTClaimsSet.Builder().build(), null);
+                verifier.verify(new JWTClaimsSet.Builder().audience(aud).build(), null);
+                verifier.verify(new JWTClaimsSet.Builder().audience(Arrays.asList(aud, "456")).build(), null);
+
+                try {
+                        verifier.verify(new JWTClaimsSet.Builder().audience("456").build(), null);
+                        fail();
+                } catch (BadJWTException e) {
+                        assertEquals("JWT aud claim rejected", e.getMessage());
+                }
 	}
 
 
@@ -265,7 +298,7 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 			verifier.verify(new JWTClaimsSet.Builder().audience("456").build(), null);
 			fail();
 		} catch (BadJWTException e) {
-			assertEquals("JWT aud claim has value [456], must be [123]", e.getMessage());
+			assertEquals("JWT aud claim value rejected", e.getMessage());
 		}
 	}
 
@@ -280,7 +313,7 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 			verifier.verify(new JWTClaimsSet.Builder().build(), null);
 			fail();
 		} catch (BadJWTException e) {
-			assertEquals("JWT missing required audience", e.getMessage());
+			assertEquals("JWT missing required aud claim", e.getMessage());
 		}
 	}
 
@@ -295,7 +328,7 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 			verifier.verify(new JWTClaimsSet.Builder().audience("456").build(), null);
 			fail();
 		} catch (BadJWTException e) {
-			assertEquals("JWT audience rejected: [456]", e.getMessage());
+			assertEquals("JWT aud claim rejected", e.getMessage());
 		}
 	}
 
@@ -310,7 +343,7 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 			verifier.verify(new JWTClaimsSet.Builder().audience(Arrays.asList("456", "789")).build(), null);
 			fail();
 		} catch (BadJWTException e) {
-			assertEquals("JWT audience rejected: [456, 789]", e.getMessage());
+			assertEquals("JWT aud claim rejected", e.getMessage());
 		}
 	}
 
@@ -539,7 +572,7 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 				null
 			);
 			fail();
-		} catch (BadJWTException e) {
+		} catch (ExpiredJWTException e) {
 			assertEquals("Expired JWT", e.getMessage());
 		}
 	}
@@ -566,7 +599,7 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 		try {
 			new DefaultJWTClaimsVerifier<>().verify(claimsSet, null);
 			fail();
-		} catch (BadJWTException e) {
+		} catch (ExpiredJWTException e) {
 			assertEquals("Expired JWT", e.getMessage());
 		}
 	}
@@ -598,6 +631,27 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 			fail();
 		} catch (BadJWTException e) {
 			assertEquals("JWT before use time", e.getMessage());
+		}
+	}
+
+
+	public void testExactMatchAgainstNullValueClaim() {
+
+		JWTClaimsSet exactMatches = new JWTClaimsSet.Builder()
+			.issuer("bob")
+			.build();
+
+		DefaultJWTClaimsVerifier verifier = new DefaultJWTClaimsVerifier(exactMatches, Collections.emptySet());
+
+		JWTClaimsSet jwtClaimsSet = new JWTClaimsSet.Builder()
+			.issuer(null)
+			.build();
+
+		try {
+			verifier.verify(jwtClaimsSet, null);
+			fail();
+		} catch (BadJWTException e) {
+			assertEquals("JWT iss claim value rejected", e.getMessage());
 		}
 	}
 }

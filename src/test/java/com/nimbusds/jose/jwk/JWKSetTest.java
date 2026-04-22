@@ -18,6 +18,23 @@
 package com.nimbusds.jose.jwk;
 
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWEAlgorithm;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
+import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.util.*;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.KeyUsage;
+import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.junit.Test;
+
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -38,27 +55,9 @@ import java.security.interfaces.RSAPublicKey;
 import java.security.spec.ECParameterSpec;
 import java.text.ParseException;
 import java.util.*;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
 
 import static net.jadler.Jadler.*;
-import static org.junit.Assert.assertArrayEquals;
-
-import junit.framework.TestCase;
-import org.bouncycastle.asn1.x500.X500Name;
-import org.bouncycastle.asn1.x509.Extension;
-import org.bouncycastle.asn1.x509.KeyUsage;
-import org.bouncycastle.cert.X509CertificateHolder;
-import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
-
-import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.JWEAlgorithm;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
-import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
-import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
-import com.nimbusds.jose.util.*;
+import static org.junit.Assert.*;
 
 
 /**
@@ -66,11 +65,12 @@ import com.nimbusds.jose.util.*;
  *
  * @author Vladimir Dzhuvinov
  * @author Vedran Pavic
- * @version 2022-01-24
+ * @version 2024-03-17
  */
-public class JWKSetTest extends TestCase {
+public class JWKSetTest {
 	
-	
+
+	@Test
 	public void testEmptyConstructor()
 		throws ParseException {
 		
@@ -87,9 +87,23 @@ public class JWKSetTest extends TestCase {
 		
 		assertTrue(jwkSet.getKeys().isEmpty());
 		assertTrue(jwkSet.getAdditionalMembers().isEmpty());
+		assertFalse(jwkSet.containsNonPublicKeys());
 	}
 
 
+	@Test
+	public void testParseNullString() {
+
+		try {
+			JWKSet.parse((String) null);
+			fail();
+		} catch (ParseException e) {
+			assertEquals("The JSON object string must not be null", e.getMessage());
+		}
+	}
+
+
+	@Test
 	public void testParsePublicJWKSet()
 		throws Exception {
 
@@ -155,9 +169,12 @@ public class JWKSetTest extends TestCase {
 		             rsaKey.getModulus().toString());
 		assertEquals("AQAB", rsaKey.getPublicExponent().toString());
 		assertFalse(key.isPrivate());
+
+		assertFalse(keySet.containsNonPublicKeys());
 	}
 
 
+	@Test
 	public void testSerializeAndParsePublicJWKSet()
 		throws Exception {
 		
@@ -220,6 +237,7 @@ public class JWKSetTest extends TestCase {
 	}
 
 
+	@Test
 	public void testParseOctetSequenceJWKSet()
 		throws Exception {
 
@@ -260,9 +278,12 @@ public class JWKSetTest extends TestCase {
 		assertNull(key.getAlgorithm());
 		assertEquals("HMAC key used in JWS A.1 example", key.getKeyID());
 		assertEquals(new Base64URL("AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow"), ((OctetSequenceKey)key).getKeyValue());
+
+		assertTrue(keySet.containsNonPublicKeys());
 	}
 
 
+	@Test
 	public void testParsePrivateJWKSet() {
 
 		// The string is from the JPSK spec
@@ -319,6 +340,8 @@ public class JWKSetTest extends TestCase {
 
 			fail(e.getMessage());
 		}
+
+		assertTrue(keySet.containsNonPublicKeys());
 
 		List<JWK> keyList = keySet.getKeys();
 		assertEquals(2, keyList.size());
@@ -407,6 +430,7 @@ public class JWKSetTest extends TestCase {
 	}
 
 
+	@Test
 	public void testPublicJSONObjectSerialization()
 		throws Exception {
 
@@ -507,7 +531,9 @@ public class JWKSetTest extends TestCase {
 		assertEquals("AQAB", rsaKey.getPublicExponent().toString());
 		assertFalse(key.isPrivate());
 	}
-	
+
+
+	@Test
 	public void testGetByKeyId() throws Exception{
 		// The string is from the JWK spec
 		String s = "{\"keys\":" +
@@ -571,6 +597,7 @@ public class JWKSetTest extends TestCase {
 	}
 
 
+	@Test
 	public void testOctJWKSetPublicExport()
 		throws Exception {
 
@@ -595,6 +622,7 @@ public class JWKSetTest extends TestCase {
 	}
 
 
+	@Test
 	public void testOctJWKSetToPublic() {
 
 		OctetSequenceKey oct1 = new OctetSequenceKey.Builder(new Base64URL("abc")).build();
@@ -615,12 +643,84 @@ public class JWKSetTest extends TestCase {
 	}
 
 
+	@Test
 	public void testMIMEType() {
 
 		assertEquals("application/jwk-set+json; charset=UTF-8", JWKSet.MIME_TYPE);
 	}
 
 
+	@Test (expected = NullPointerException.class)
+	public void testFilter_nullMatcher()
+		throws JOSEException {
+
+		OctetSequenceKey key = new OctetSequenceKeyGenerator(256).generate();
+
+		new JWKSet(key).filter(null);
+	}
+
+
+	@Test
+	public void testFilter_match()
+		throws JOSEException {
+
+		JWK key_1 = new OctetSequenceKeyGenerator(256).keyID("1").generate();
+		JWK key_2 = new OctetSequenceKeyGenerator(256).keyID("2").generate();
+		JWK key_3 = new OctetSequenceKeyGenerator(256).keyID("3").generate();
+
+		JWKSet jwkSet = new JWKSet(Arrays.asList(key_1, key_2, key_3));
+
+		JWKMatcher matcher = new JWKMatcher.Builder().keyID("2").build();
+
+		JWKSet filtered = jwkSet.filter(matcher);
+
+		assertEquals(key_2, filtered.getKeys().get(0));
+		assertEquals(1, filtered.size());
+	}
+
+
+	@Test
+	public void testFilter_match_withCustomMembers()
+		throws JOSEException {
+
+		JWK key_1 = new OctetSequenceKeyGenerator(256).keyID("1").generate();
+		JWK key_2 = new OctetSequenceKeyGenerator(256).keyID("2").generate();
+		JWK key_3 = new OctetSequenceKeyGenerator(256).keyID("3").generate();
+
+		Map<String, Object> customMembers = new HashMap<>();
+		customMembers.put("x-custom", "123");
+		customMembers.put("y-custom", "456");
+
+		JWKSet jwkSet = new JWKSet(Arrays.asList(key_1, key_2, key_3), customMembers);
+
+		JWKMatcher matcher = new JWKMatcher.Builder().keyID("2").build();
+
+		JWKSet filtered = jwkSet.filter(matcher);
+
+		assertEquals(key_2, filtered.getKeys().get(0));
+		assertEquals(1, filtered.size());
+
+		assertEquals(customMembers, filtered.getAdditionalMembers());
+	}
+
+
+	@Test
+	public void testFilter_noMatch()
+		throws JOSEException {
+
+		JWK key_1 = new OctetSequenceKeyGenerator(256).keyID("1").generate();
+		JWK key_2 = new OctetSequenceKeyGenerator(256).keyID("2").generate();
+		JWK key_3 = new OctetSequenceKeyGenerator(256).keyID("3").generate();
+
+		JWKSet jwkSet = new JWKSet(Arrays.asList(key_1, key_2, key_3));
+
+		JWKMatcher matcher = new JWKMatcher.Builder().keyID("xxx").build();
+
+		assertTrue(jwkSet.filter(matcher).isEmpty());
+	}
+
+
+	@Test
 	public void testLoadFromInputStream()
 		throws Exception {
 
@@ -690,6 +790,7 @@ public class JWKSetTest extends TestCase {
 	}
 
 
+	@Test
 	public void testLoadFromFile()
 		throws Exception {
 
@@ -763,7 +864,8 @@ public class JWKSetTest extends TestCase {
 		Files.delete(file.toPath());
 	}
 	
-	
+
+	@Test
 	public void testLoadFromNonExistingFile()
 		throws ParseException {
 		
@@ -776,6 +878,7 @@ public class JWKSetTest extends TestCase {
 	}
 
 
+	@Test
 	public void testLoadFromURL()
 		throws Exception {
 
@@ -854,7 +957,8 @@ public class JWKSetTest extends TestCase {
 		closeJadler();
 	}
 	
-	
+
+	@Test
 	public void testLoadFromKeyStore()
 		throws Exception {
 		
@@ -971,7 +1075,8 @@ public class JWKSetTest extends TestCase {
 		assertEquals(3, jwkSet.getKeys().size());
 	}
 	
-	
+
+	@Test
 	public void testImmutableKeyList() {
 		
 		JWKSet jwkSet = new JWKSet();
@@ -987,7 +1092,8 @@ public class JWKSetTest extends TestCase {
 		}
 	}
 	
-	
+
+	@Test
 	public void testImmutableAdditionalTopLevelParams() {
 		
 		JWKSet jwkSet = new JWKSet();
@@ -999,7 +1105,8 @@ public class JWKSetTest extends TestCase {
 		}
 	}
 	
-	
+
+	@Test
 	public void testParse_missingKeysField() {
 		
 		try {
@@ -1010,7 +1117,8 @@ public class JWKSetTest extends TestCase {
 		}
 	}
 	
-	
+
+	@Test
 	public void testContainsJWK() throws JOSEException {
 		
 		JWK rsaJWK = new RSAKeyGenerator(2048).keyID("1").generate();
@@ -1033,9 +1141,10 @@ public class JWKSetTest extends TestCase {
 	}
 	
 	//https://bitbucket.org/connect2id/nimbus-jose-jwt/issues/358/the-base64-must-not-be-null-message
+	@Test
 	public void testNullJWKSetValues() throws Exception {
 	  
-        String s = "{" +
+        	String s = "{" +
                 "\"keys\": [" +
                          "{" +
                          "\"additionalData\": {}," +
@@ -1103,7 +1212,8 @@ public class JWKSetTest extends TestCase {
 		assertTrue(rsaKey.toPublicKey() instanceof RSAPublicKey);
 	}
 	
-	
+
+	@Test
 	public void testParseJSONObject_illegalKeysType() {
 		
 		List<Object> keys = JSONArrayUtils.newJSONArray();
@@ -1120,7 +1230,8 @@ public class JWKSetTest extends TestCase {
 		}
 	}
 	
-	
+
+	@Test
 	public void testParseJSONObject_emptyKeyJSONObject() {
 		
 		List<Object> keys = JSONArrayUtils.newJSONArray();
@@ -1137,7 +1248,8 @@ public class JWKSetTest extends TestCase {
 		}
 	}
 	
-	
+
+	@Test
 	public void testParse_ignoreUnknownKeyType()
 		throws ParseException, JOSEException {
 		
@@ -1155,7 +1267,8 @@ public class JWKSetTest extends TestCase {
 		JWKSet.parse(input);
 	}
 	
-	
+
+	@Test
 	public void testToString()
 		throws JOSEException, ParseException {
 	
@@ -1178,7 +1291,8 @@ public class JWKSetTest extends TestCase {
 		}
 	}
 	
-	
+
+	@Test
 	public void testEqualityAndHashCode() throws JOSEException, ParseException {
 		
 		RSAKey rsaJWK = new RSAKeyGenerator(2048).generate();
@@ -1190,5 +1304,29 @@ public class JWKSetTest extends TestCase {
 		
 		assertEquals(jwkSet, JWKSet.parse(json));
 		assertEquals(jwkSet.hashCode(), JWKSet.parse(json).hashCode());
+	}
+
+
+	@Test
+	public void testConstructor_singleJWK_null() {
+
+		try {
+			new JWKSet((JWK) null);
+			fail();
+		} catch (NullPointerException e) {
+			assertEquals("The JWK must not be null", e.getMessage());
+		}
+	}
+
+
+	@Test
+	public void testConstructor_jwkList_null() {
+
+		try {
+			new JWKSet((List<JWK>) null);
+			fail();
+		} catch (NullPointerException e) {
+			assertEquals("The JWK list must not be null", e.getMessage());
+		}
 	}
 }

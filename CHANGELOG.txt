@@ -1542,3 +1542,304 @@ version 9.31 (2023-02-21)
       libraries that output JSON numbers in the "sub" claim.
     * JWTClaimsSet.parse must throw ParseException on "sub" and "aud" claims of
       illegal JSON type (iss #511).
+
+version 9.32 (2023-09-13)
+    * Adds JWEObjectJSON class to support general and flattened JSON
+      serialisation.
+    * Adds MultiEncrypter and MultiDecrypter classes for multi-recipient JWE.
+    * Updates JWEHeader to support "enc" header parameter only construction for
+      multi-recipient JWE.
+    * Updates the BaseJWEProvider classes to support multi-recipient JWE.
+    * Updates ContentCryptoProvider to support passing of an optional AAD. If
+      no AAD is specified the JWE header becomes the AAD (default behaviour).
+    * Updates the RSAEncrypter and RSADecrypter to support passing of an
+      optional AAD. If no AAD is specified the JWE header becomes the AAD
+      (default behaviour). Intended to support JWE JSON serialisation to
+      multiple recipients.
+    * Updates the ECDHEncrypter and ECDHDecrypter to support passing of an
+      optional AAD. If no AAD is specified the JWE header becomes the AAD
+      (default behaviour). Intended to support JWE JSON serialisation to
+      multiple recipients.
+    * Adds a getInitializedSignature method to the CompletableJWSObjectSigning
+      interface. Enables the binding of a user verification to a specific
+      instance of a java.security.Signature.
+    * Updates the ECDSASigner for the ESxxx JWS algorithms to support the
+      UserAuthenticationRequired option, originally introduced in the
+      RSASSASigner for the RSxxx and PSxxx JWS algorithms.
+    * Adds a new RSASSASigner(RSAKey, Set<JWSSignerOption>) constructor.
+    * Updates JSONObjectUtils.parse(String,int) to ensure generic types are not
+      erased by obfuscation tools (iss #518).
+    * Updates GSon to 2.10.1.
+    * Updates Google Tink to 1.10.0.
+
+version 9.33 (2023-09-14)
+    * Updates the MACSigner to support JCE providers, such as PKCS#11 providers
+      or Amazon's CloudHSM, that don't expose the underlying SecretKey
+      material (iss #520).
+    * Refactors the HMAC class to support PKCS#11 providers.
+    * Adds new MACProvider.MACProvider(SecretKey,Set<JWSAlgorithm>)
+      constructor.
+    * The MACProvider.getSecret and getSecretString methods will return null
+      when the provider was constructed with a SecretKey that doesn't expose
+      its key material.
+
+version 9.34 (2023-09-14)
+    * Updates the MACVerifier to support JCE providers, such as PKCS#11
+      providers or Amazon's CloudHSM, that don't expose the underlying
+      SecretKey material (iss #520).
+    * Fixes the MACSigner.sign method for SecretKey instances that don't expose
+      their key material (iss #520).
+    * Deprecates HMAC.compute(String,byte[],byte[],Provider), use
+      HMAC.compute(String,SecretKey,byte[],Provider) instead.
+
+version 9.35 (2023-09-18)
+    * Makes the abstract class BaseJWEProvider public (iss #521).
+
+version 9.36 (2023-10-07)
+    * Adds new JWKSet.filter method.
+
+version 9.37 (2023-10-16)
+    * Adds JWTClaimsSet.getListClaim method.
+
+version 9.37.1 (2023-11-08)
+    * The module-info.java from the shaded Gson dependency must not be packed
+      into the published JAR (iss #496).
+
+version 9.37.2 (2023-12-04)
+    * The PasswordBasedDecrypter (PBKDF2) must enforce a limit on the maximum
+      allowed JWE "p2c" header value to prevent DoS attacks. This limit is now
+      set to 1 million, taking into account that OWASP recommends 600 thousand
+      iterations for PBKDF2-HMAC-SHA256 (iss #526). Allocated CVE-2023-52428.
+
+version 9.37.3 (2023-12-08)
+    * Updates to com.google.crypto.tink:tink:1.12.0
+    * Updates to BouncyCastle 1.77 (JDK 1.8 on)
+
+version 9.38 (2024-05-08)
+    * Creates two build profiles, a "default" profile and a "fips" profile
+      depending on the BouncyCastle FIPS JCA provider and the BouncyCastle FIPS
+      PKIX.
+    * Adds a modular Java 9 build.
+    * Makes the JCIP annotation dependency optional and shades it.
+    * Adds support for the Ed25519 and Ed448 JWS algorithm identifiers
+      (draft-ietf-jose-fully-specified-algorithms-02).
+    * Adds KeyRevocation class to support OpenID Federation 1.0.
+    * Adds Payload.toPayload(boolean) with argument controlling the inclusion
+      of claims with null values.
+    * Exposes the DefaultJWTProcessor extractJWTClaimsSet, verifyJWTClaimsSet
+      and selectKeys as protected.
+    * Adds JWKSet.containsNonPublicKeys helper method.
+    * Makes package private ForceRefreshJWKSetCacheEvaluator and
+      NoRefreshJWKSetCacheEvaluator singleton classes.
+    * Switches to Object.requireNonNull where appropriate to reduce code and
+      use of exception message strings.
+    * Removes the LegacyAESGCM which was intended for Java 6 runtimes without a
+      JCA GCMParameterSpec (iss #529).
+    * Adds Android "SHA{256|384|512}withRSA/PSS" JCA algorithm support (iss
+      #541).
+    * The RSAKey and ECKey.Builder.privateKey methods must accept and correctly
+      apply null arguments (iss #543).
+    * SignedJWT, EncryptedJWT and PlainJWT must serialise JWTClaimsSet claims
+      with null values (iss #519).
+    * JWEObject.decrypt must reject cipher texts of compressed plain text that
+      are too large to conserve resources. A limit of 100K cipher text
+      characters is enforced (iss #545).
+    * Updates to BouncyCastle 1.78 (JDK 1.8 on)
+    * Updates to BouncyCastle FIPS 1.0.2.4
+    * Updates to com.google.crypto.tink:tink:1.13.0
+
+version 9.39 (2024-05-10)
+    * Adds JSONObjectUtils.getEpochSecondAsDate static method.
+    * JWTClaimsSet.parse must handle null "nbf", "iat" and "exp" claims (iss
+      #547).
+
+version 9.39.1 (2024-05-14)
+    * Adds a multi-release declaration to pom.xml (iss #548).
+    * Sets the Java source to 7 in the maven-javadoc-plugin configuration.
+
+version 9.39.2 (2024-05-29)
+    * Fixes NPE in DefaultJWTClaimsVerifier.verify when checking an exact match
+      claim with a null value (iss #522).
+
+version 9.39.3 (2024-05-30)
+    * Bumps GSon to 2.11.0, addressing Number parsing performance issue (#546).
+
+version 9.40 (2024-06-06)
+    * New JWTClaimsSet.Builder.serializeNullClaims(boolean) method to control
+      the serialisation of claims with null values when
+      JWTClaimsSet.toPayload(), JWTClaimsSet.toJSONObject() or
+      JWTClaimsSet.toString() is called. The serialisation to claims with null
+      values is disabled by default. Note that with serializeNullClaims(true)
+      the previous behaviour of JWTClaimsSet.toPayload(),
+      JWTClaimsSet.toJSONObject() and JWTClaimsSet.toString() will no longer
+      apply and claims will null values will be serialised.
+    * Fixes regression, JWTClaimsSet.Builder.build() must not by default
+      serialise claims with null values (iss #549).
+
+9.41 (2024-09-10)
+    * JWEHeader receives typed support for the "iss" (issuer), "sub" (subject)
+      and "aud" (audience) claims as replicated JWE header parameters.
+    * Updates the JWE encryption with "PBES2-HS256+A128KW",
+      "PBES2-HS384+A192KW" and "PBES2-HS512+A256KW" to use a JCA provider
+      instead of a local PBKDF2 implementation. "PBKDF2WithHmacSHA256" support
+      is available since Java 8 and Android API level 26 (iss #561).
+    * For "RSA-OAEP" and "RSA-OAEP-256" the cipher mode should be either WRAP
+      or UNWRAP, not ENCRYPT or DECRYPT. Otherwise it will throw an exception
+      when used with a FIPS provider (iss #564).
+
+9.41.1 (2024-09-12)
+    * Fixes JSONObjectUtils.parse((String)null) regression, must throw
+      ParseException, not NullPointerException. Regression introduced in 9.24
+      after dependency switch from JSON Smart to Gson (iss #557).
+    * Fixes JWKSet.parse((String)null) regression, must throw ParseException,
+      not NullPointerException (iss #557).
+    * The ParseException thrown by X509CertChainUtils.parse(List<Base64>) must
+      include the message from the underlying
+      java.security.cert.CertificateException (iss #565).
+
+9.41.2 (2024-10-01)
+    * JWEHeader must support the special case of an "aud" header value of type
+      string (iss #569).
+
+9.42 (2024-10-28)
+    * Promotes getCompatibleAlgorithms from MACSigner to MACProvider.
+    * Promotes getMinRequiredSecretLength from MACSigner to MACProvider.
+    * Removes the Set<JWSAlgorithm> argument from the protected MACProvider
+      constructors, the compatible HSxxx algorithms are now determined within
+      the constructor.
+    * MACVerifier must enforce a minimum secret key length of 384 bits for
+      HS384 and of 512 bits for HS512 (iss #563).
+    * OctetSequenceKeyGenerator must support "exp", "nbf" and "iat" (iss #575).
+    * Updates to com.google.crypto.tink:tink:1.15.0
+
+9.43 (2024-10-31)
+    * Adds JWK.toRevokedJWK(KeyRevocation) method.
+
+9.44 (2024-11-01)
+    * JWKMatcher receives a capability to match non-revoked and revoked keys
+      only, with JWKMatcher.Builder.nonRevokedOnly and revokedOnly.
+    * Adds JWKMatcher.Builder.withKeyUseOnly, deprecating hasKeyUse.
+    * Adds JWKMatcher.Builder.withKeyIDOnly, deprecating hasKeyID.
+    * Adds JWKMatcher.Builder.withX509CertChainOnly, deprecating
+      hasX509CertChain.
+
+9.45 (2024-11-01)
+    * New JWKMatcher.Builder(JWKMatcher) constructor.
+
+9.46 (2024-11-08)
+    * Adds JWKParameterNames.PUBLIC constant Set with the standard public JWK
+      parameter names.
+
+9.47 (2024-11-14)
+    * Adds static JSONArrayUtils.parse(String).
+    * Adds static JSONArrayUtils.toJSONString(List<?>).
+    * JSONObjectUtils.toJSONString must throw NPE on null String (iss #577).
+    * Fixes regression: Invalid JSON was accepted in versions 9.24+ (iss #574).
+
+9.48 (2024-12-20)
+    * Adds static JWTClaimsSet.getClaimAsString(String) to get the specified
+      JWT claim (registered or custom) as String, with primitive or Wrapper
+      types converted to String.
+
+10.0 (2025-01-02)
+    * Removes the "fips" build profile, it was breaking the Gson dependency
+      shading (iss #550).
+    * Removes the optional BouncyCastle FIPS JCA provider and PKIX
+      dependencies, not required in tests.
+    * Updates to optional BouncyCastle 1.79 (JDK 1.8 on).
+    * Updates pom.xml, bumps Maven plugins.
+
+10.0.1 (2025-01-03)
+    * Adds "Automatic-Module-Name: com.nimbusds.jose.jwt" to restore
+      established module name (iss #550).
+    * Cleans up unused "Multi-Release: true" (iss #550).
+    * Updates Tink dependency to 1.16.0 (iss #571).
+
+10.0.2 (2025-02-25)
+    * Updates JSONObjectUtils.parse and JSONArrayUtils.parse to reject JSON
+      strings with object and array nesting deeper than 255. This is intended
+      to prevent StackOverflowError's in Gson when a parsed JSON string with
+      excessive nesting is serialised, for example to log the claims of a
+      parsed JWT. Note that in Gson the JSON reader is not susceptible to
+      StackOverflowError's, only the serialisation. The nesting limit of depth
+      255 is introduced in Gson 2.12.0 (iss #583).
+    * Updates GSon to 2.12.1.
+
+10.1 (2025-04-03)
+    * Restores module-info.java.
+    * Adds ExpiredJWTException extends BadJWTException to enable easy
+      programmatic detection whether a JWT has expired (iss #585).
+    * Adds URLBasedJWKSetSource getJWKSetURL and getResourceRetriever methods
+      to ease class extension.
+
+10.2 (2025-04-07)
+    * Gson is made a direct instead of a shaded dependency to address module
+      issues introduced in 10.1 (iss #550).
+
+10.3 (2025-05-09)
+    * Restores the Gson shading, adding placeholder interfaces to prevent
+      NoClassDefFoundError occurrences at runtime when the JAR is used on a
+      module path (iss #550).
+
+10.3.1 (2025-07-01)
+    * OctetKeyPairGenerator with Curve.Ed25519 should use the provided
+      SecureRandom (iss #590).
+
+10.4 (2025-07-19)
+    * Creates a hierarchy of Option interfaces, extended by JWSSignerOption,
+      JWEEncrypterOption and JWEDecrypterOption. Intended to provide optional
+      configuration parameters to RSASSASigner, ECDSASigner, RSADecrypter, etc.
+    * Introduces CipherMode implementing JWEEncrypterOption and
+      JWEDecrypterOption, to specify a preferred JCA Cipher mode, such as
+      MODE_ENCRYPT / MODE_DECRYPT when the default MODE_WRAP / MODE_UNWRAP is
+      not supported by the JCA provider (iss #576).
+    * Updates RSAEncrypter and RSADecrypter to support the JWEEncrypterOption
+      CipherMode.ENCRYPT_DECRYPT (iss #576).
+    * Factors out OptionUtils.ensureMinRSAPrivateKeySize.
+    * Deprecates OptionUtils.optionIsPresent.
+
+10.4.1 (2025-08-05)
+    * Adds "requires java.sql" to module com.nimbusds.jose.jwt (iss #595).
+
+10.4.2 (2025-08-14)
+    * Updates GSon to 2.13.1.
+    * Updates BouncyCastle to 1.81.
+
+10.5 (2025-09-05)
+    * Support for specifying a ScheduledExecutorService instance in
+      RefreshAheadCachingJWKSetSource and JWKSourceBuilder (iss #592).
+
+10.6 (2025-11-06)
+    * Adds static CollectionUtils.containsNull(Set) method.
+    * DefaultJWTClaimsVerifier accepted "aud" (audience) argument must be
+      compatible with Set.of (iss #499).
+    * The DefaultJWTClaimsVerifier must not include JWT claim values in
+      BadJWTException messages (iss #605).
+
+10.7 (2026-01-08)
+    * Adds MaxCompressedCipherTextLength that implements JWEDecrypterOption, to
+      to configure the maximum allowed length of compressed cipher text.
+    * Adds JWEObject.decrypt(JWEDecrypter, Set<JWEDecrypterOption>) method to
+      support the MaxCompressedCipherTextLength option.
+
+10.8 (2026-02-19)
+    * Adds a PasswordBasedDecrypter(byte[], Set<String>) constructor to specify
+      names of the critical header parameters that are deferred to the
+      application for processing. Aligns with other JWEDecrypter and
+      CriticalHeaderParamsAware implementations (iss #610).
+    * Fixes getDeferredCriticalHeaderParams() in AESDecrypter, DirectDecrypter,
+      RSADecrypter, ECDHDecrypter, X25519Decrypter, ECDH1PUDecrypter,
+      ECDH1PUX25519Decrypter, MultiDecrypter, MACVerifier, ECDSAVerifier and
+      Ed25519Verifier. Must internally call
+      critPolicy.getDeferredCriticalHeaderParams(), not
+      critPolicy.getProcessedCriticalHeaderParams() (iss #612).
+
+11.0 (2026-03-01)
+    * Compile source and target bumped from Java 7 to Java 8.
+    * Adds JWTClaimsSet.getInstantClaims, getExpirationInstant,
+      getNotBeforeInstant and getIssueInstant methods. Adds
+      JWTClaimsSet.Builder.expirationInstant, notBeforeInstant and issueInstant
+      methods.
+    * Adds JWKSet.getKeysByAlgorithm(JWSAlgorithm) method.
+    * Adds JWKSet.getKeysByAlgorithm(JWSAlgorithm,)
+    * Adds JSONObjectUtils.getEpochSecondAsInstant static method.

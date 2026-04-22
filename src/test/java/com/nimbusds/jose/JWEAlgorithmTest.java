@@ -24,7 +24,7 @@ import junit.framework.TestCase;
  * Tests the JWS Algorithm class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2021-09-24
+ * @version 2023-09-13
  */
 public class JWEAlgorithmTest extends TestCase {
 

@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,24 +18,25 @@
 package com.nimbusds.jose;
 
 
-import java.text.ParseException;
-import java.util.concurrent.atomic.AtomicReference;
-
+import com.nimbusds.jose.util.Base64URL;
 import net.jcip.annotations.ThreadSafe;
 
-import com.nimbusds.jose.util.Base64URL;
-import com.nimbusds.jose.util.StandardCharset;
+import java.security.Signature;
+import java.text.ParseException;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 
 /**
- * JSON Web Signature (JWS) secured object serialisable to
+ * JSON Web Signature (JWS) secured object with
  * <a href="https://datatracker.ietf.org/doc/html/rfc7515#section-7.1">compact
- * encoding</a>.
+ * serialisation</a>.
  *
  * <p>This class is thread-safe.
  *
  * @author Vladimir Dzhuvinov
- * @version 2022-09-27
+ * @author Joost Koehoorn
+ * @version 2026-04-02
  */
 @ThreadSafe
 public class JWSObject extends JOSEObject {
@@ -79,9 +80,9 @@ public class JWSObject extends JOSEObject {
 
 
 	/**
-	 * The signing input for this JWS object.
+	 * The JWS input.
 	 */
-	private final String signingInputString;
+	private final JWSInput jwsInput;
 
 
 	/**
@@ -106,17 +107,9 @@ public class JWSObject extends JOSEObject {
 	 */
 	public JWSObject(final JWSHeader header, final Payload payload) {
 
-		if (header == null) {
-			throw new IllegalArgumentException("The JWS header must not be null");
-		}
-		this.header = header;
-
-		if (payload == null) {
-			throw new IllegalArgumentException("The payload must not be null");
-		}
-		setPayload(payload);
-		
-		signingInputString = composeSigningInput();
+		this.header = Objects.requireNonNull(header);
+		setPayload(Objects.requireNonNull(payload));
+		jwsInput = composeJWSInput();
 		signature = null;
 		state.set(State.UNSIGNED);
 	}
@@ -158,31 +151,22 @@ public class JWSObject extends JOSEObject {
 	public JWSObject(final Base64URL firstPart, final Payload payload, final Base64URL thirdPart)
 		throws ParseException {
 
-		if (firstPart == null) {
-			throw new IllegalArgumentException("The first part must not be null");
-		}
 		try {
 			this.header = JWSHeader.parse(firstPart);
 		} catch (ParseException e) {
 			throw new ParseException("Invalid JWS header: " + e.getMessage(), 0);
 		}
 
-		if (payload == null) {
-			throw new IllegalArgumentException("The payload (second part) must not be null");
-		}
-		setPayload(payload);
+		setPayload(Objects.requireNonNull(payload));
 		
-		signingInputString = composeSigningInput();
+		jwsInput = composeJWSInput();
 
-		if (thirdPart == null) {
-			throw new IllegalArgumentException("The third part must not be null");
-		}
 		if (thirdPart.toString().trim().isEmpty()) {
 			throw new ParseException("The signature must not be empty", 0);
 		}
 		
 		signature = thirdPart;
-		state.set(State.SIGNED); // but signature not verified yet!
+		state.set(State.SIGNED); // The signature is not verified yet!
 
 		if (getHeader().isBase64URLEncodePayload()) {
 			setParsedParts(firstPart, payload.toBase64URL(), thirdPart);
@@ -190,6 +174,7 @@ public class JWSObject extends JOSEObject {
 			setParsedParts(firstPart, new Base64URL(""), thirdPart);
 		}
 	}
+
 
 	@Override
 	public JWSHeader getHeader() {
@@ -199,17 +184,13 @@ public class JWSObject extends JOSEObject {
 
 
 	/**
-	 * Composes the signing input string from the header and payload.
+	 * Composes the JWS input from the header and payload.
 	 *
-	 * @return The signing input string.
+	 * @return The JWS input.
 	 */
-	private String composeSigningInput() {
-		
-		if (header.isBase64URLEncodePayload()) {
-			return getHeader().toBase64URL().toString() + '.' + getPayload().toBase64URL().toString();
-		} else {
-			return getHeader().toBase64URL().toString() + '.' + getPayload().toString();
-		}
+	private JWSInput composeJWSInput() {
+
+		return new ComposedJWSInput(getHeader(), getPayload());
 	}
 
 
@@ -220,7 +201,7 @@ public class JWSObject extends JOSEObject {
 	 */
 	public byte[] getSigningInput() {
 		
-		return signingInputString.getBytes(StandardCharset.UTF_8);
+		return jwsInput.toByteArray();
 	}
 
 
@@ -312,7 +293,7 @@ public class JWSObject extends JOSEObject {
 		ensureJWSSignerSupport(signer);
 
 		try {
-			signature = signer.sign(getHeader(), getSigningInput());
+			signature = signer.sign(getHeader(), jwsInput);
 			
 		} catch (final ActionRequiredForJWSCompletionException e) {
 			// Catch to enable state SIGNED update
@@ -320,6 +301,12 @@ public class JWSObject extends JOSEObject {
 				e.getMessage(),
 				e.getTriggeringOption(),
 				new CompletableJWSObjectSigning() {
+
+					@Override
+					public Signature getInitializedSignature() {
+						return e.getCompletableJWSObjectSigning().getInitializedSignature();
+					}
+
 					@Override
 					public Base64URL complete() throws JOSEException {
 						signature = e.getCompletableJWSObjectSigning().complete();
@@ -367,8 +354,7 @@ public class JWSObject extends JOSEObject {
 		boolean verified;
 
 		try {
-			verified = verifier.verify(getHeader(), getSigningInput(), getSignature());
-
+			verified = verifier.verify(getHeader(), jwsInput, getSignature());
 		} catch (JOSEException e) {
 
 			throw e;
@@ -434,7 +420,7 @@ public class JWSObject extends JOSEObject {
 			return header.toBase64URL().toString() + '.' + '.' + signature.toString();
 		}
 
-		return signingInputString + '.' + signature.toString();
+		return jwsInput.toString() + '.' + signature.toString();
 	}
 
 	

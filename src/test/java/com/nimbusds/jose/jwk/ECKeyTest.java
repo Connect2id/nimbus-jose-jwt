@@ -18,10 +18,24 @@
 package com.nimbusds.jose.jwk;
 
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
+import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
+import com.nimbusds.jose.util.Base64;
+import com.nimbusds.jose.util.*;
+import com.nimbusds.jwt.util.DateUtils;
+import junit.framework.TestCase;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.KeyUsage;
+import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+
 import java.io.File;
 import java.math.BigInteger;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPrivateKey;
@@ -35,27 +49,12 @@ import java.util.*;
 
 import static org.junit.Assert.assertNotEquals;
 
-import junit.framework.TestCase;
-import org.bouncycastle.asn1.x500.X500Name;
-import org.bouncycastle.asn1.x509.Extension;
-import org.bouncycastle.asn1.x509.KeyUsage;
-import org.bouncycastle.cert.X509CertificateHolder;
-import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
-
-import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
-import com.nimbusds.jose.util.Base64;
-import com.nimbusds.jose.util.*;
-import com.nimbusds.jwt.util.DateUtils;
-
 
 /**
  * Tests the EC JWK class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2022-12-26
+ * @version 2025-01-02
  */
 public class ECKeyTest extends TestCase {
 
@@ -122,6 +121,7 @@ public class ECKeyTest extends TestCase {
 	private static final Date EXP = DateUtils.fromSecondsSinceEpoch(13_000_000L);
 	private static final Date NBF = DateUtils.fromSecondsSinceEpoch(12_000_000L);
 	private static final Date IAT = DateUtils.fromSecondsSinceEpoch(11_000_000L);
+	private static final KeyRevocation KEY_REVOCATION = new KeyRevocation(DateUtils.fromSecondsSinceEpoch(13_500_000L), KeyRevocation.Reason.UNSPECIFIED);
 	
 
 
@@ -198,7 +198,7 @@ public class ECKeyTest extends TestCase {
 		KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
 
 		ECKey key = new ECKey(ExampleKeyP256.CRV, ExampleKeyP256.X, ExampleKeyP256.Y, ExampleKeyP256.D,
-			KeyUse.SIGNATURE, ops, JWSAlgorithm.ES256, "1", x5u, x5t, x5t256, x5c, EXP, NBF, IAT, keyStore);
+			KeyUse.SIGNATURE, ops, JWSAlgorithm.ES256, "1", x5u, x5t, x5t256, x5c, EXP, NBF, IAT, KEY_REVOCATION, keyStore);
 
 		assertTrue(key instanceof AsymmetricJWK);
 		assertTrue(key instanceof CurveBasedJWK);
@@ -216,6 +216,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertEquals(keyStore, key.getKeyStore());
 
 		assertEquals(Curve.P_256, key.getCurve());
@@ -238,6 +239,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertNull(key.getKeyStore());
 
 		assertEquals(Curve.P_256, key.getCurve());
@@ -264,6 +266,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertNull(key.getKeyStore());
 
 		assertEquals(Curve.P_256, key.getCurve());
@@ -287,7 +290,7 @@ public class ECKeyTest extends TestCase {
 		Set<KeyOperation> ops = new LinkedHashSet<>(Arrays.asList(KeyOperation.SIGN, KeyOperation.VERIFY));
 
 		ECKey key = new ECKey(ExampleKeyP256.CRV, ExampleKeyP256.X, ExampleKeyP256.Y, ExampleKeyP256.D,
-			use, ops, JWSAlgorithm.ES256, "1", x5u, x5t, x5t256, x5c, EXP, NBF, IAT, null);
+			use, ops, JWSAlgorithm.ES256, "1", x5u, x5t, x5t256, x5c, EXP, NBF, IAT, KEY_REVOCATION, null);
 
 		// Test getters
 		assertNull(key.getKeyUse());
@@ -304,6 +307,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertNull(key.getKeyStore());
 
 		assertEquals(Curve.P_256, key.getCurve());
@@ -328,6 +332,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertNull(key.getKeyStore());
 
 		assertEquals(Curve.P_256, key.getCurve());
@@ -356,6 +361,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertNull(key.getKeyStore());
 
 		assertEquals(Curve.P_256, key.getCurve());
@@ -387,6 +393,7 @@ public class ECKeyTest extends TestCase {
 			.expirationTime(EXP)
 			.notBeforeTime(NBF)
 			.issueTime(IAT)
+			.keyRevocation(KEY_REVOCATION)
 			.keyStore(keyStore)
 			.build();
 
@@ -401,6 +408,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertEquals(keyStore, key.getKeyStore());
 
 		assertEquals(Curve.P_256, key.getCurve());
@@ -422,6 +430,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertNull(key.getKeyStore());
 
 		assertEquals(Curve.P_256, key.getCurve());
@@ -446,6 +455,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertNull(key.getKeyStore());
 
 		assertEquals(Curve.P_256, key.getCurve());
@@ -477,6 +487,7 @@ public class ECKeyTest extends TestCase {
 			.expirationTime(EXP)
 			.notBeforeTime(NBF)
 			.issueTime(IAT)
+			.keyRevocation(KEY_REVOCATION)
 			.keyStore(keyStore)
 			.build();
 		
@@ -494,6 +505,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertEquals(keyStore, key.getKeyStore());
 
 		assertEquals(Curve.P_256, key.getCurve());
@@ -502,6 +514,113 @@ public class ECKeyTest extends TestCase {
 		assertEquals(ExampleKeyP256.D, key.getD());
 
 		assertTrue(key.isPrivate());
+	}
+
+
+	public void testBuilder_ecPrivateKeyNull()
+		throws JOSEException {
+
+		ECKey ecJWK = new ECKeyGenerator(Curve.P_256).generate();
+
+		ECKey out = new ECKey.Builder(Curve.P_256, ecJWK.toECPublicKey())
+			.privateKey((ECPrivateKey) null)
+			.build();
+
+		assertFalse(out.isPrivate());
+		assertNull(out.getD());
+		assertNull(out.toECPrivateKey());
+	}
+
+
+	public void testBuilder_ecPrivateKey_setThenClear()
+		throws JOSEException {
+
+		ECKey ecJWK = new ECKeyGenerator(Curve.P_256).generate();
+
+		ECKey out = new ECKey.Builder(Curve.P_256, ecJWK.toECPublicKey())
+			.privateKey(ecJWK.toECPrivateKey())
+			.privateKey((ECPrivateKey) null)
+			.build();
+
+		assertFalse(out.isPrivate());
+		assertNull(out.getD());
+		assertNull(out.toECPrivateKey());
+	}
+
+
+	public void testBuilder_privateKeyNull()
+		throws JOSEException {
+
+		ECKey ecJWK = new ECKeyGenerator(Curve.P_256).generate();
+
+		ECKey out = new ECKey.Builder(Curve.P_256, ecJWK.toECPublicKey())
+			.privateKey((PrivateKey) null)
+			.build();
+
+		assertFalse(out.isPrivate());
+		assertNull(out.getD());
+		assertNull(out.toECPrivateKey());
+	}
+
+
+	public void testBuilder_privateKey_setThenClear()
+		throws JOSEException {
+
+		ECKey ecJWK = new ECKeyGenerator(Curve.P_256).generate();
+
+		ECKey out = new ECKey.Builder(Curve.P_256, ecJWK.toECPublicKey())
+			.privateKey(new PrivateKey() {
+				@Override
+				public String getAlgorithm() {
+					return "EC";
+				}
+
+				@Override
+				public String getFormat() {
+					return "";
+				}
+
+				@Override
+				public byte[] getEncoded() {
+					return new byte[0];
+				}
+			})
+			.privateKey((PrivateKey) null)
+			.build();
+
+		assertFalse(out.isPrivate());
+		assertNull(out.getD());
+		assertNull(out.toECPrivateKey());
+	}
+
+
+	public void testBuilder_privateKey_illegalAlgorithm()
+		throws JOSEException {
+
+		ECKey ecJWK = new ECKeyGenerator(Curve.P_256).generate();
+
+		try {
+			new ECKey.Builder(Curve.P_256, ecJWK.toECPublicKey())
+				.privateKey(new PrivateKey() {
+					@Override
+					public String getAlgorithm() {
+						return "RSA";
+					}
+
+					@Override
+					public String getFormat() {
+						return "";
+					}
+
+					@Override
+					public byte[] getEncoded() {
+						return new byte[0];
+					}
+				});
+			fail();
+		} catch (IllegalArgumentException e) {
+			assertEquals("The private key algorithm must be EC", e.getMessage());
+		}
 	}
 
 
@@ -871,7 +990,7 @@ public class ECKeyTest extends TestCase {
 	}
 	
 	
-	public void testX509CertificateChain_algDoesntMatch() {
+	public void testX509CertificateChain_algDoesNotMatch() {
 		try {
 			new ECKey.Builder(
 				ExampleKeyP256.CRV,
@@ -886,7 +1005,7 @@ public class ECKeyTest extends TestCase {
 	}
 	
 	
-	public void testX509CertificateChain_xAndYdontMatch()
+	public void testX509CertificateChain_xAndYdoNotMatch()
 		throws Exception {
 		
 		List<X509Certificate> chain = X509CertChainUtils.parse(SampleCertificates.SAMPLE_X5C_EC);
@@ -926,6 +1045,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(1511337599L, DateUtils.toSecondsSinceEpoch(ecKey.getExpirationTime()));
 		assertEquals(1479715200L, DateUtils.toSecondsSinceEpoch(ecKey.getNotBeforeTime()));
 		assertNull(ecKey.getIssueTime());
+		assertNull(ecKey.getKeyRevocation());
 	}
 	
 	
@@ -995,6 +1115,7 @@ public class ECKeyTest extends TestCase {
 		assertEquals(DateUtils.toSecondsSinceEpoch(exp), DateUtils.toSecondsSinceEpoch(ecKey.getExpirationTime()));
 		assertEquals(DateUtils.toSecondsSinceEpoch(nbf), DateUtils.toSecondsSinceEpoch(ecKey.getNotBeforeTime()));
 		assertNull(ecKey.getIssueTime());
+		assertNull(ecKey.getKeyRevocation());
 		assertTrue(ecKey.isPrivate());
 		assertEquals(keyStore, ecKey.getKeyStore());
 		
@@ -1116,7 +1237,7 @@ public class ECKeyTest extends TestCase {
 	// iss #217
 	public void testCurveMismatch()
 		throws Exception {
-		
+
 		// EC key on P_256
 		ECParameterSpec ecParameterSpec = Curve.P_256.toECParameterSpec();
 		KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
@@ -1249,7 +1370,7 @@ public class ECKeyTest extends TestCase {
 			ECKey.parse(jsonObject);
 			fail();
 		} catch (ParseException e) {
-			assertEquals("The 'x' coordinate must not be null", e.getMessage());
+			assertEquals("The x coordinate must not be null", e.getMessage());
 		}
 	}
 	
@@ -1264,7 +1385,96 @@ public class ECKeyTest extends TestCase {
 			ECKey.parse(jsonObject);
 			fail();
 		} catch (ParseException e) {
-			assertEquals("The 'y' coordinate must not be null", e.getMessage());
+			assertEquals("The y coordinate must not be null", e.getMessage());
+		}
+	}
+
+
+	public void testToRevokedJWK() throws JOSEException {
+
+		ECKey jwk = new ECKeyGenerator(Curve.P_256).generate();
+
+		jwk = jwk.toRevokedJWK(KEY_REVOCATION);
+
+		assertEquals(KEY_REVOCATION, jwk.getKeyRevocation());
+	}
+
+
+	public void testToRevokedJWK_fullySpecced() throws Exception {
+
+		URI x5u = new URI("http://example.com/jwk.json");
+		Base64URL x5t = new Base64URL("abc");
+		List<Base64> x5c = null;
+
+		KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+
+		ECKey jwk = new ECKey.Builder(Curve.P_256, ExampleKeyP256.X, ExampleKeyP256.Y)
+			.d(ExampleKeyP256.D)
+			.keyUse(KeyUse.SIGNATURE)
+			.algorithm(JWSAlgorithm.ES256)
+			.keyID("1")
+			.x509CertURL(x5u)
+			.x509CertThumbprint(x5t)
+			.x509CertChain(x5c)
+			.expirationTime(EXP)
+			.notBeforeTime(NBF)
+			.issueTime(IAT)
+			.keyStore(keyStore)
+			.build();
+
+		jwk = jwk.toRevokedJWK(KEY_REVOCATION);
+
+		// Test getters
+		assertEquals(KeyUse.SIGNATURE, jwk.getKeyUse());
+		assertEquals(JWSAlgorithm.ES256, jwk.getAlgorithm());
+		assertEquals("1", jwk.getKeyID());
+		assertEquals(x5u.toString(), jwk.getX509CertURL().toString());
+		assertEquals(x5t.toString(), jwk.getX509CertThumbprint().toString());
+		assertNull(jwk.getX509CertChain());
+		assertNull(jwk.getParsedX509CertChain());
+		assertEquals(EXP, jwk.getExpirationTime());
+		assertEquals(NBF, jwk.getNotBeforeTime());
+		assertEquals(IAT, jwk.getIssueTime());
+		assertEquals(KEY_REVOCATION, jwk.getKeyRevocation());
+		assertEquals(keyStore, jwk.getKeyStore());
+
+		assertEquals(Curve.P_256, jwk.getCurve());
+		assertEquals(ExampleKeyP256.X, jwk.getX());
+		assertEquals(ExampleKeyP256.Y, jwk.getY());
+		assertEquals(ExampleKeyP256.D, jwk.getD());
+
+		assertTrue(jwk.isPrivate());
+	}
+
+
+	public void testToRevokedJWK_alreadyRevoked() throws JOSEException {
+
+		ECKey jwk = new ECKeyGenerator(Curve.P_256).generate();
+
+		jwk = new ECKey.Builder(jwk)
+			.keyRevocation(KEY_REVOCATION)
+			.build();
+
+		assertEquals(KEY_REVOCATION, jwk.getKeyRevocation());
+
+		try {
+			jwk.toRevokedJWK(KEY_REVOCATION);
+			fail();
+		} catch (IllegalStateException e) {
+			assertEquals("Already revoked", e.getMessage());
+		}
+	}
+
+
+	public void testToRevokedJWK_nullKeyRevocation() throws JOSEException {
+
+		ECKey jwk = new ECKeyGenerator(Curve.P_256).generate();
+
+		try {
+			jwk.toRevokedJWK(null);
+			fail();
+		} catch (NullPointerException e) {
+			assertNull(e.getMessage());
 		}
 	}
 }

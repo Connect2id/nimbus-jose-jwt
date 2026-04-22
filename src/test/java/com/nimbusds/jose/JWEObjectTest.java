@@ -18,27 +18,34 @@
 package com.nimbusds.jose;
 
 
-import java.text.ParseException;
-import java.util.Collections;
-import java.util.Set;
-
-import junit.framework.TestCase;
-
 import com.nimbusds.jose.crypto.DirectDecrypter;
 import com.nimbusds.jose.crypto.DirectEncrypter;
+import com.nimbusds.jose.crypto.opts.MaxCompressedCipherTextLength;
 import com.nimbusds.jose.jca.JWEJCAContext;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
 import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
+import junit.framework.TestCase;
+
+import java.text.ParseException;
+import java.util.Collections;
+import java.util.Set;
 
 
 /**
  * Tests JWE object methods.
  *
  * @author Vladimir Dzhuvinov
- * @version 2021-06-05
+ * @author Egor Puzanov
+ * @version 2024-05-08
  */
 public class JWEObjectTest extends TestCase {
+
+
+	public void testConstants() {
+
+		assertEquals(100_000, JWEObject.MAX_COMPRESSED_CIPHER_TEXT_LENGTH);
+	}
 
 
 	public void testBase64URLConstructor()
@@ -77,7 +84,7 @@ public class JWEObjectTest extends TestCase {
 		try {
 			jwe.encrypt(new JWEEncrypter() {
 				@Override
-				public JWECryptoParts encrypt(JWEHeader header, byte[] clearText) throws JOSEException {
+				public JWECryptoParts encrypt(JWEHeader header, byte[] clearText, byte[] aad) throws JOSEException {
 					return null;
 				}
 				@Override
@@ -107,7 +114,7 @@ public class JWEObjectTest extends TestCase {
 		try {
 			jwe.encrypt(new JWEEncrypter() {
 				@Override
-				public JWECryptoParts encrypt(JWEHeader header, byte[] clearText) throws JOSEException {
+				public JWECryptoParts encrypt(JWEHeader header, byte[] clearText, byte[] aad) throws JOSEException {
 					return null;
 				}
 				@Override
@@ -215,5 +222,163 @@ public class JWEObjectTest extends TestCase {
 				e.getMessage()
 			);
 		}
+	}
+
+
+	public void testPreventCompressedCipherTextAboveLengthLimit()
+		throws Exception{
+
+		assertEquals(100_000, JWEObject.MAX_COMPRESSED_CIPHER_TEXT_LENGTH);
+
+		OctetSequenceKey aesKey = new OctetSequenceKeyGenerator(128).generate();
+
+		JWEHeader header = new JWEHeader.Builder(JWEAlgorithm.DIR, EncryptionMethod.A128GCM)
+			.compressionAlgorithm(CompressionAlgorithm.DEF)
+			.build();
+
+		StringBuilder veryLongString = new StringBuilder();
+		for (int i=0; i<100_000_000; i++) {
+			veryLongString.append('a');
+		}
+
+		Payload payload = new Payload(veryLongString.toString());
+
+		JWEObject jweObject = new JWEObject(header, payload);
+		jweObject.encrypt(new DirectEncrypter(aesKey));
+		String jweString = jweObject.serialize();
+
+		JWEObject parse = JWEObject.parse(jweString);
+
+		try {
+			parse.decrypt(new DirectDecrypter(aesKey));
+		} catch (JOSEException e) {
+			assertEquals("The JWE compressed cipher text exceeds the maximum allowed length of 100000 characters", e.getMessage());
+		}
+	}
+
+
+	public void testDecryptWithCustomMaxCompressedCipherTextLength()
+		throws Exception {
+
+		OctetSequenceKey aesKey = new OctetSequenceKeyGenerator(128).generate();
+
+		JWEHeader header = new JWEHeader.Builder(JWEAlgorithm.DIR, EncryptionMethod.A128GCM)
+			.compressionAlgorithm(CompressionAlgorithm.DEF)
+			.build();
+
+		// Create a payload that compresses to more than 100K but less than 500K
+		StringBuilder veryLongString = new StringBuilder();
+		for (int i = 0; i < 100_000_000; i++) {
+			veryLongString.append('a');
+		}
+
+		Payload payload = new Payload(veryLongString.toString());
+
+		JWEObject jweObject = new JWEObject(header, payload);
+		jweObject.encrypt(new DirectEncrypter(aesKey));
+		String jweString = jweObject.serialize();
+
+		JWEObject parse = JWEObject.parse(jweString);
+
+		// Verify it fails with default limit
+		try {
+			parse.decrypt(new DirectDecrypter(aesKey));
+			fail();
+		} catch (JOSEException e) {
+			assertEquals("The JWE compressed cipher text exceeds the maximum allowed length of 100000 characters", e.getMessage());
+		}
+
+		// Parse again and decrypt with increased limit
+		parse = JWEObject.parse(jweString);
+		Set<JWEDecrypterOption> opts = Collections.singleton(
+                        (JWEDecrypterOption) new MaxCompressedCipherTextLength(500_000)
+		);
+		parse.decrypt(new DirectDecrypter(aesKey), opts);
+
+		assertEquals(JWEObject.State.DECRYPTED, parse.getState());
+		assertEquals(veryLongString.toString(), parse.getPayload().toString());
+	}
+
+
+	public void testDecryptWithReducedMaxCompressedCipherTextLength()
+		throws Exception {
+
+		OctetSequenceKey aesKey = new OctetSequenceKeyGenerator(128).generate();
+
+		JWEHeader header = new JWEHeader.Builder(JWEAlgorithm.DIR, EncryptionMethod.A128GCM)
+			.compressionAlgorithm(CompressionAlgorithm.DEF)
+			.build();
+
+		// Create a payload that compresses to a small size
+		StringBuilder payload = new StringBuilder();
+		for (int i = 0; i < 10_000; i++) {
+			payload.append('a');
+		}
+
+		JWEObject jweObject = new JWEObject(header, new Payload(payload.toString()));
+		jweObject.encrypt(new DirectEncrypter(aesKey));
+		String jweString = jweObject.serialize();
+
+		JWEObject parse = JWEObject.parse(jweString);
+
+		// Get cipher text length
+		int cipherTextLength = parse.getCipherText().toString().length();
+		assertTrue(cipherTextLength < 1000); // Compressed should be small
+
+		// Decrypt with a limit smaller than cipher text length
+		Set<JWEDecrypterOption> opts = Collections.singleton(
+                        (JWEDecrypterOption) new MaxCompressedCipherTextLength(cipherTextLength - 1)
+		);
+
+		try {
+			parse.decrypt(new DirectDecrypter(aesKey), opts);
+			fail();
+		} catch (JOSEException e) {
+			assertEquals(
+				"The JWE compressed cipher text exceeds the maximum allowed length of " +
+					(cipherTextLength - 1) + " characters",
+				e.getMessage()
+			);
+		}
+	}
+
+
+	public void testDecryptWithNullOptions()
+		throws Exception {
+
+		OctetSequenceKey aesKey = new OctetSequenceKeyGenerator(128).generate();
+
+		JWEHeader header = new JWEHeader.Builder(JWEAlgorithm.DIR, EncryptionMethod.A128GCM)
+			.build();
+
+		JWEObject jweObject = new JWEObject(header, new Payload("Hello, World!"));
+		jweObject.encrypt(new DirectEncrypter(aesKey));
+		String jweString = jweObject.serialize();
+
+		JWEObject parse = JWEObject.parse(jweString);
+		parse.decrypt(new DirectDecrypter(aesKey), null);
+
+		assertEquals(JWEObject.State.DECRYPTED, parse.getState());
+		assertEquals("Hello, World!", parse.getPayload().toString());
+	}
+
+
+	public void testDecryptWithEmptyOptions()
+		throws Exception {
+
+		OctetSequenceKey aesKey = new OctetSequenceKeyGenerator(128).generate();
+
+		JWEHeader header = new JWEHeader.Builder(JWEAlgorithm.DIR, EncryptionMethod.A128GCM)
+			.build();
+
+		JWEObject jweObject = new JWEObject(header, new Payload("Hello, World!"));
+		jweObject.encrypt(new DirectEncrypter(aesKey));
+		String jweString = jweObject.serialize();
+
+		JWEObject parse = JWEObject.parse(jweString);
+		parse.decrypt(new DirectDecrypter(aesKey), Collections.<JWEDecrypterOption>emptySet());
+
+		assertEquals(JWEObject.State.DECRYPTED, parse.getState());
+		assertEquals("Hello, World!", parse.getPayload().toString());
 	}
 }

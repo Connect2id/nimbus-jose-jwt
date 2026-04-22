@@ -18,28 +18,38 @@
 package com.nimbusds.jose;
 
 
-import java.text.ParseException;
-
+import com.nimbusds.jose.crypto.impl.AAD;
+import com.nimbusds.jose.crypto.opts.MaxCompressedCipherTextLength;
+import com.nimbusds.jose.util.Base64URL;
 import net.jcip.annotations.ThreadSafe;
 
-import com.nimbusds.jose.util.Base64URL;
+import java.text.ParseException;
+import java.util.Objects;
+import java.util.Set;
 
 
 /**
- * JSON Web Encryption (JWE) secured object serialisable to
+ * JSON Web Encryption (JWE) secured object with
  * <a href="https://datatracker.ietf.org/doc/html/rfc7516#section-7.1">compact
- * encoding</a>.
+ * serialisation</a>.
  *
  * <p>This class is thread-safe.
  *
  * @author Vladimir Dzhuvinov
- * @version 2022-01-24
+ * @author Egor Puzanov
+ * @version 2026-01-04
  */
 @ThreadSafe
 public class JWEObject extends JOSEObject {
 
 
 	private static final long serialVersionUID = 1L;
+
+
+	/**
+	 * The maximum allowed character length of compressed cipher text.
+	 */
+	public static final int MAX_COMPRESSED_CIPHER_TEXT_LENGTH = 100_000;
 	
 	
 	/**
@@ -115,24 +125,10 @@ public class JWEObject extends JOSEObject {
 	 */
 	public JWEObject(final JWEHeader header, final Payload payload) {
 
-		if (header == null) {
-
-			throw new IllegalArgumentException("The JWE header must not be null");
-		}
-
-		this.header = header;
-
-		if (payload == null) {
-
-			throw new IllegalArgumentException("The payload must not be null");
-		}
-
-		setPayload(payload);
-
+		this.header = Objects.requireNonNull(header);
+		setPayload(Objects.requireNonNull(payload));
 		encryptedKey = null;
-
 		cipherText = null;
-
 		state = State.UNENCRYPTED;
 	}
 
@@ -163,16 +159,9 @@ public class JWEObject extends JOSEObject {
 		         final Base64URL fifthPart)
 		throws ParseException {
 
-		if (firstPart == null) {
-
-			throw new IllegalArgumentException("The first part must not be null");
-		}
-
 		try {
-			this.header = JWEHeader.parse(firstPart);
-
+			this.header = JWEHeader.parse(Objects.requireNonNull(firstPart));
 		} catch (ParseException e) {
-
 			throw new ParseException("Invalid JWE header: " + e.getMessage(), 0);
 		}
 
@@ -194,12 +183,7 @@ public class JWEObject extends JOSEObject {
 			iv = thirdPart;
 		}
 
-		if (fourthPart == null) {
-
-			throw new IllegalArgumentException("The fourth part must not be null");
-		}
-
-		cipherText = fourthPart;
+		cipherText = Objects.requireNonNull(fourthPart);
 
 		if (fifthPart == null || fifthPart.toString().isEmpty()) {
 
@@ -372,7 +356,7 @@ public class JWEObject extends JOSEObject {
 		JWECryptoParts parts;
 
 		try {
-			parts = encrypter.encrypt(getHeader(), getPayload().toBytes());
+			parts = encrypter.encrypt(getHeader(), getPayload().toBytes(), AAD.compute(getHeader()));
 
 		} catch (JOSEException e) {
 
@@ -414,14 +398,50 @@ public class JWEObject extends JOSEObject {
 	public synchronized void decrypt(final JWEDecrypter decrypter)
 		throws JOSEException {
 
+		decrypt(decrypter, null);
+	}
+
+
+	/**
+	 * Decrypts this JWE object with the specified decrypter and options.
+	 * The JWE object must be in a {@link State#ENCRYPTED encrypted} state.
+	 *
+	 * @param decrypter The JWE decrypter. Must not be {@code null}.
+	 * @param opts      The JWE decrypter options, {@code null} if none.
+	 *
+	 * @throws IllegalStateException If the JWE object is not in an 
+	 *                               {@link State#ENCRYPTED encrypted
+	 *                               state}.
+	 * @throws JOSEException         If the JWE object couldn't be 
+	 *                               decrypted.
+	 */
+	public synchronized void decrypt(final JWEDecrypter decrypter,
+					 final Set<JWEDecrypterOption> opts)
+		throws JOSEException {
+
 		ensureEncryptedState();
+
+		if (getHeader().getCompressionAlgorithm() != null) {
+
+			int maxLength = resolveMaxCompressedCipherTextLength(opts);
+
+			if (getCipherText().toString().length() > maxLength) {
+
+				throw new JOSEException(
+					"The JWE compressed cipher text exceeds the " +
+					"maximum allowed length of " +
+					maxLength +
+					" characters");
+			}
+		}
 
 		try {
 			setPayload(new Payload(decrypter.decrypt(getHeader(), 
 					       getEncryptedKey(), 
 					       getIV(),
 					       getCipherText(), 
-					       getAuthTag())));
+					       getAuthTag(),
+					       AAD.compute(getHeader()))));
 
 		} catch (JOSEException e) {
 
@@ -435,6 +455,27 @@ public class JWEObject extends JOSEObject {
 		}
 
 		state = State.DECRYPTED;
+	}
+
+
+	/**
+	 * Resolves the maximum compressed cipher text length from the
+	 * specified options.
+	 *
+	 * @param opts The options, {@code null} if none.
+	 *
+	 * @return The maximum compressed cipher text length.
+	 */
+	private static int resolveMaxCompressedCipherTextLength(final Set<JWEDecrypterOption> opts) {
+
+		if (opts != null) {
+			for (JWEDecrypterOption opt : opts) {
+				if (opt instanceof MaxCompressedCipherTextLength) {
+					return ((MaxCompressedCipherTextLength) opt).getMaxLength();
+				}
+			}
+		}
+		return MAX_COMPRESSED_CIPHER_TEXT_LENGTH;
 	}
 
 

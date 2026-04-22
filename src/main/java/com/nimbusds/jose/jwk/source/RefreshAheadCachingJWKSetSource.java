@@ -18,18 +18,17 @@
 package com.nimbusds.jose.jwk.source;
 
 
-import java.io.IOException;
-import java.util.Objects;
-import java.util.concurrent.*;
-import java.util.concurrent.locks.ReentrantLock;
-
-import net.jcip.annotations.ThreadSafe;
-
 import com.nimbusds.jose.KeySourceException;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.cache.CachedObject;
 import com.nimbusds.jose.util.events.EventListener;
+import net.jcip.annotations.ThreadSafe;
+
+import java.io.IOException;
+import java.util.Objects;
+import java.util.concurrent.*;
+import java.util.concurrent.locks.ReentrantLock;
 
 
 /**
@@ -44,7 +43,7 @@ import com.nimbusds.jose.util.events.EventListener;
  *
  * @author Thomas Rørvik Skjølberg
  * @author Vladimir Dzhuvinov
- * @version 2022-11-22
+ * @version 2025-06-24
  */
 @ThreadSafe
 public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends CachingJWKSetSource<C> {
@@ -142,7 +141,25 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 			super(source, context);
 		}
 	}
-	
+
+
+	/**
+	 * Creates a new instance of the default {@link ExecutorService}
+	 * implementation to refresh the cache.
+	 */
+	public static ExecutorService createDefaultExecutorService() {
+		return Executors.newSingleThreadExecutor();
+	}
+
+
+	/**
+	 * Creates a new instance of the default
+	 * {@link ScheduledExecutorService} implementation to perform scheduled
+	 * cache refreshes in the background.
+	 */
+	public static ScheduledExecutorService createDefaultScheduledExecutorService() {
+		return Executors.newSingleThreadScheduledExecutor();
+	}
 	
 	
 	// refresh ahead of expiration should execute when
@@ -154,7 +171,8 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 	private final ExecutorService executorService;
 	private final boolean shutdownExecutorOnClose;
 	private final ScheduledExecutorService scheduledExecutorService;
-	
+	private final boolean shutdownScheduledExecutorOnClose;
+
 	// cache expiration time (in milliseconds) used as fingerprint
 	private volatile long cacheExpiration;
 	
@@ -186,8 +204,8 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 					       final EventListener<CachingJWKSetSource<C>, C> eventListener) {
 		
 		this(source, timeToLive, cacheRefreshTimeout, refreshAheadTime,
-			scheduled, Executors.newSingleThreadExecutor(), true,
-			eventListener);
+			createDefaultExecutorService(), true,
+			eventListener, scheduled ? createDefaultScheduledExecutorService() : null, scheduled);
 	}
 	
 
@@ -222,7 +240,62 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 					       final ExecutorService executorService,
 					       final boolean shutdownExecutorOnClose,
 					       final EventListener<CachingJWKSetSource<C>, C> eventListener) {
-		
+		this(source, timeToLive, cacheRefreshTimeout, refreshAheadTime, executorService, shutdownExecutorOnClose, eventListener, scheduled ? createDefaultScheduledExecutorService() : null, scheduled);
+	}
+
+
+	/**
+	 * Creates a new refresh-ahead caching JWK set source with the
+	 * specified {@link ExecutorService} to run the updates in the
+	 * background. The parameters include an optional
+	 * {@link ScheduledExecutorService} to schedule the updates in the
+	 * background.
+	 * <p>
+	 * Note about the {@link ScheduledExecutorService}: It is assumed
+	 * that a thread will be available to schedule the update of the cache
+	 * when needed. If this is not the case then the updates will not be
+	 * scheduled on-time. This could, in the worst-case scenario, lead to
+	 * the cache being expired when
+	 * {@link #getJWKSet(JWKSetCacheRefreshEvaluator, long, SecurityContext)}
+	 * is called.
+	 *
+	 * @param source                           The JWK set source to
+	 *                                         decorate. Must not be
+	 *                                         {@code null}.
+	 * @param timeToLive                       The time to live of the
+	 *                                         cached JWK set, in
+	 *                                         milliseconds.
+	 * @param cacheRefreshTimeout              The cache refresh timeout,
+	 *                                         in milliseconds.
+	 * @param refreshAheadTime                 The refresh ahead time, in
+	 *                                         milliseconds.
+	 * @param executorService                  The executor service to run
+	 *                                         the updates in the
+	 *                                         background.
+	 * @param shutdownExecutorOnClose          If {@code true} the executor
+	 *                                         service will be shut down
+	 *                                         upon closing the source.
+	 * @param eventListener                    The event listener,
+	 *                                         {@code null} if not specified.
+	 * @param scheduledExecutorService         The {@link ScheduledExecutorService}
+	 *                                         to schedule the updates in
+	 *                                         the background. If {@code null}
+	 *                                         no updates will be scheduled.
+	 * @param shutdownScheduledExecutorOnClose If {@code true} then the
+	 *                                         {@link ScheduledExecutorService}
+	 *                                         will be shut down upon
+	 *                                         closing the source.
+	 */
+	public RefreshAheadCachingJWKSetSource(final JWKSetSource<C> source,
+				               final long timeToLive,
+				               final long cacheRefreshTimeout,
+				               final long refreshAheadTime,
+				               final ExecutorService executorService,
+				               final boolean shutdownExecutorOnClose,
+				               final EventListener<CachingJWKSetSource<C>, C> eventListener,
+				               final ScheduledExecutorService scheduledExecutorService,
+				               final boolean shutdownScheduledExecutorOnClose) {
+
 		super(source, timeToLive, cacheRefreshTimeout, eventListener);
 
 		if (refreshAheadTime + cacheRefreshTimeout > timeToLive) {
@@ -235,15 +308,12 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 		
 		Objects.requireNonNull(executorService, "The executor service must not be null");
 		this.executorService = executorService;
-		
-		this.shutdownExecutorOnClose = shutdownExecutorOnClose;
 
-		if (scheduled) {
-			scheduledExecutorService = Executors.newSingleThreadScheduledExecutor();
-		} else {
-			scheduledExecutorService = null;
-		}
-		
+		this.shutdownExecutorOnClose = shutdownExecutorOnClose;
+		this.shutdownScheduledExecutorOnClose = shutdownScheduledExecutorOnClose;
+
+		this.scheduledExecutorService = scheduledExecutorService;
+
 		this.eventListener = eventListener;
 	}
 
@@ -297,30 +367,26 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 		long delay = cache.getExpirationTime() - currentTime - refreshAheadTime - getCacheRefreshTimeout();
 		if (delay > 0) {
 			final RefreshAheadCachingJWKSetSource<C> that = this;
-			Runnable command = new Runnable() {
-
-				@Override
-				public void run() {
-					try {
-						// so will only refresh if this specific cache entry still is the current one
-						refreshAheadOfExpiration(cache, true, System.currentTimeMillis(), context);
-					} catch (Exception e) {
-						if (eventListener != null) {
-							eventListener.notify(new ScheduledRefreshFailed<C>(that, e, context));
-						}
-						// ignore
-					}
-				}
-			};
+			Runnable command = () -> {
+                                try {
+                                        // so will only refresh if this specific cache entry still is the current one
+                                        refreshAheadOfExpiration(cache, true, System.currentTimeMillis(), context);
+                                } catch (Exception e) {
+                                        if (eventListener != null) {
+                                                eventListener.notify(new ScheduledRefreshFailed<>(that, e, context));
+                                        }
+                                        // ignore
+                                }
+                        };
 			this.scheduledRefreshFuture = scheduledExecutorService.schedule(command, delay, TimeUnit.MILLISECONDS);
 			
 			if (eventListener != null) {
-				eventListener.notify(new RefreshScheduledEvent<C>(this, context));
+				eventListener.notify(new RefreshScheduledEvent<>(this, context));
 			}
 		} else {
 			// cache refresh not scheduled
 			if (eventListener != null) {
-				eventListener.notify(new RefreshNotScheduledEvent<C>(this, context));
+				eventListener.notify(new RefreshNotScheduledEvent<>(this, context));
 			}
 		}
 	}
@@ -371,33 +437,29 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 			
 			final RefreshAheadCachingJWKSetSource<C> that = this;
 
-			Runnable runnable = new Runnable() {
+			Runnable runnable = () -> {
+                                try {
+                                        if (eventListener != null) {
+                                                eventListener.notify(new ScheduledRefreshInitiatedEvent<>(that, context));
+                                        }
 
-				@Override
-				public void run() {
-					try {
-						if (eventListener != null) {
-							eventListener.notify(new ScheduledRefreshInitiatedEvent<>(that, context));
-						}
-						
-						JWKSet jwkSet = RefreshAheadCachingJWKSetSource.this.loadJWKSetBlocking(JWKSetCacheRefreshEvaluator.forceRefresh(), currentTime, context);
-						
-						if (eventListener != null) {
-							eventListener.notify(new ScheduledRefreshCompletedEvent<>(that, jwkSet, context));
-						}
+                                        JWKSet jwkSet = RefreshAheadCachingJWKSetSource.this.loadJWKSetBlocking(JWKSetCacheRefreshEvaluator.forceRefresh(), currentTime, context);
 
-						// so next time this method is invoked, it'll be with the updated cache item expiry time
-					} catch (Throwable e) {
-						// update failed, but another thread can retry
-						cacheExpiration = -1L;
-						// ignore, unable to update
-						// another thread will attempt the same
-						if (eventListener != null) {
-							eventListener.notify(new UnableToRefreshAheadOfExpirationEvent<C>(that, context));
-						}
-					}
-				}
-			};
+                                        if (eventListener != null) {
+                                                eventListener.notify(new ScheduledRefreshCompletedEvent<>(that, jwkSet, context));
+                                        }
+
+                                        // so next time this method is invoked, it'll be with the updated cache item expiry time
+                                } catch (Throwable e) {
+                                        // update failed, but another thread can retry
+                                        cacheExpiration = -1L;
+                                        // ignore, unable to update
+                                        // another thread will attempt the same
+                                        if (eventListener != null) {
+                                                eventListener.notify(new UnableToRefreshAheadOfExpirationEvent<>(that, context));
+                                        }
+                                }
+                        };
 			// run update in the background
 			executorService.execute(runnable);
 		}
@@ -411,6 +473,16 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 	 */
 	public ExecutorService getExecutorService() {
 		return executorService;
+	}
+
+
+	/**
+	 * Returns the scheduled executor service scheduling the updates.
+	 *
+	 * @return The scheduled executor service.
+	 */
+	public ScheduledExecutorService getScheduledExecutorService() {
+		return scheduledExecutorService;
 	}
 
 	
@@ -448,7 +520,7 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 				Thread.currentThread().interrupt();
 			}
 		}
-		if (scheduledExecutorService != null) {
+		if (scheduledExecutorService != null && shutdownScheduledExecutorOnClose) {
 			scheduledExecutorService.shutdownNow();
 			try {
 				scheduledExecutorService.awaitTermination(getCacheRefreshTimeout(), TimeUnit.MILLISECONDS);
@@ -456,6 +528,6 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 				// ignore
 				Thread.currentThread().interrupt();
 			}
-		}		
+		}
 	}
 }

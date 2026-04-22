@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2021, Connect2id Ltd and contributors.
+ * Copyright 2012-2023, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,27 +18,27 @@
 package com.nimbusds.jose;
 
 
+import com.nimbusds.jose.util.Base64URL;
+import com.nimbusds.jose.util.JSONArrayUtils;
+import com.nimbusds.jose.util.JSONObjectUtils;
+import net.jcip.annotations.Immutable;
+import net.jcip.annotations.ThreadSafe;
+
 import java.text.ParseException;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import net.jcip.annotations.Immutable;
-import net.jcip.annotations.ThreadSafe;
-
-import com.nimbusds.jose.util.Base64URL;
-import com.nimbusds.jose.util.JSONArrayUtils;
-import com.nimbusds.jose.util.JSONObjectUtils;
-
 
 /**
- * JSON Web Signature (JWS) secured object serialisable to
- * <a href="https://datatracker.ietf.org/doc/html/rfc7515#section-3.2">JSON</a>.
+ * JSON Web Signature (JWS) secured object with
+ * <a href="https://datatracker.ietf.org/doc/html/rfc7515#section-3.2">JSON
+ * serialisation</a>.
  *
  * <p>This class is thread-safe.
  *
  * @author Alexander Martynov
  * @author Vladimir Dzhuvinov
- * @version 2021-10-09
+ * @version 2024-04-20
  */
 @ThreadSafe
 public class JWSObjectJSON extends JOSEObjectJSON {
@@ -115,7 +115,7 @@ public class JWSObjectJSON extends JOSEObjectJSON {
 		/**
 		 * Returns the JWS protected header.
 		 *
-		 * @return The JWS protected, {@code null} if none.
+		 * @return The JWS protected header, {@code null} if none.
 		 */
 		public JWSHeader getHeader() {
 			return header;
@@ -279,9 +279,7 @@ public class JWSObjectJSON extends JOSEObjectJSON {
 	private JWSObjectJSON(final Payload payload,
 			      final List<Signature> signatures) {
 		
-		super(payload);
-		
-		Objects.requireNonNull(payload, "The payload must not be null");
+		super(Objects.requireNonNull(payload, "The payload must not be null"));
 		
 		if (signatures.isEmpty()) {
 			throw new IllegalArgumentException("At least one signature required");

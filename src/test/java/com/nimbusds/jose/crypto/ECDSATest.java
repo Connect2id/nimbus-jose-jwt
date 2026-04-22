@@ -47,7 +47,7 @@ import com.nimbusds.jose.util.StandardCharset;
 /**
  * Tests the static ECDSA utilities.
  *
- * @version 2023-01-29
+ * @version 2024-05-08
  */
 public class ECDSATest extends TestCase {
 

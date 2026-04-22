@@ -20,6 +20,8 @@ package com.nimbusds.jose.jwk.source;
 
 import java.net.URL;
 import java.util.Objects;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledExecutorService;
 
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
@@ -46,7 +48,7 @@ import com.nimbusds.jose.util.health.HealthReportListener;
  *
  * @author Thomas Rørvik Skjølberg
  * @author Vladimir Dzhuvinov
- * @version 2022-08-30
+ * @version 2025-09-05
  */
 public class JWKSourceBuilder<C extends SecurityContext> {
 	
@@ -76,28 +78,28 @@ public class JWKSourceBuilder<C extends SecurityContext> {
 	 * The default time to live of cached JWK sets, in milliseconds. Set to
 	 * 5 minutes.
 	 */
-	public static final long DEFAULT_CACHE_TIME_TO_LIVE = 5 * 60 * 1000;
+	public static final long DEFAULT_CACHE_TIME_TO_LIVE = 5 * 60 * 1000L;
 	
 	
 	/**
 	 * The default refresh timeout of cached JWK sets, in milliseconds. Set
 	 * to 15 seconds.
 	 */
-	public static final long DEFAULT_CACHE_REFRESH_TIMEOUT = 15 * 1000;
+	public static final long DEFAULT_CACHE_REFRESH_TIMEOUT = 15 * 1000L;
 	
 	
 	/**
 	 * The default afresh-ahead time of cached JWK sets, in milliseconds.
 	 * Set to 30 seconds.
 	 */
-	public static final long DEFAULT_REFRESH_AHEAD_TIME = 30_000;
+	public static final long DEFAULT_REFRESH_AHEAD_TIME = 30_000L;
 	
 	
 	/**
 	 * The default rate limiting minimum allowed time interval between two
 	 * JWK set retrievals, in milliseconds.
 	 */
-	public static final long DEFAULT_RATE_LIMIT_MIN_INTERVAL = 30_000;
+	public static final long DEFAULT_RATE_LIMIT_MIN_INTERVAL = 30_000L;
 	
 	
 	/**
@@ -127,7 +129,7 @@ public class JWKSourceBuilder<C extends SecurityContext> {
 	 * @param retriever The resource retriever. Must not be {@code null}.
 	 */
 	public static <C extends SecurityContext> JWKSourceBuilder<C> create(final URL jwkSetURL, final ResourceRetriever retriever) {
-		return new JWKSourceBuilder<>(new URLBasedJWKSetSource<C>(jwkSetURL, retriever));
+		return new JWKSourceBuilder<>(new URLBasedJWKSetSource<>(jwkSetURL, retriever));
 	}
 	
 	
@@ -152,6 +154,10 @@ public class JWKSourceBuilder<C extends SecurityContext> {
 	private boolean refreshAhead = true;
 	private long refreshAheadTime = DEFAULT_REFRESH_AHEAD_TIME;
 	private boolean refreshAheadScheduled = false;
+	private ExecutorService executorService;
+	private boolean shutdownExecutorOnClose = true;
+	private ScheduledExecutorService scheduledExecutorService;
+	private boolean shutdownScheduledExecutorOnClose = true;
 
 	// rate limiting (retry on network error will not count against this)
 	private boolean rateLimited = true;
@@ -307,6 +313,48 @@ public class JWKSourceBuilder<C extends SecurityContext> {
 		this.refreshAheadTime = refreshAheadTime;
 		this.refreshAheadScheduled = scheduled;
 		this.cachingEventListener = eventListener;
+		return this;
+	}
+
+
+	/**
+	 * Enables refresh-ahead caching of the JWK set.
+	 *
+	 * @param refreshAheadTime                 The refresh ahead time, in
+	 *                                         milliseconds.
+	 * @param eventListener                    The event listener,
+	 *                                         {@code null} if not
+	 *                                         specified.
+	 * @param executorService                  The executor service to use
+	 *                                         for the cache refresh.
+	 * @param shutdownExecutorOnClose          If {@code true} the executor
+	 *                                         service will be shut down
+	 *                                         upon closing the source.
+	 * @param scheduledExecutorService         The {@link ScheduledExecutorService}
+	 *                                         to schedule the updates in
+	 *                                         the background. If
+	 *                                         {@code null} no updates will
+	 *                                         be scheduled
+	 * @param shutdownScheduledExecutorOnClose If {@code true} then the {@code ScheduledExecutorService}
+	 *                                         will be shut down upon closing the source.
+	 *
+	 * @return This builder.
+	 */
+	public JWKSourceBuilder<C> refreshAheadCache(final long refreshAheadTime,
+						     final EventListener<CachingJWKSetSource<C>, C> eventListener,
+						     final ExecutorService executorService,
+						     final boolean shutdownExecutorOnClose,
+						     final ScheduledExecutorService scheduledExecutorService,
+						     final boolean shutdownScheduledExecutorOnClose){
+		this.caching = true;
+		this.refreshAhead = true;
+		this.refreshAheadTime = refreshAheadTime;
+		this.refreshAheadScheduled = scheduledExecutorService != null;
+		this.cachingEventListener = eventListener;
+		this.executorService = executorService;
+		this.shutdownExecutorOnClose = shutdownExecutorOnClose;
+		this.scheduledExecutorService = scheduledExecutorService;
+		this.shutdownScheduledExecutorOnClose = shutdownScheduledExecutorOnClose;
 		return this;
 	}
 
@@ -531,7 +579,15 @@ public class JWKSourceBuilder<C extends SecurityContext> {
 		}
 		
 		if (refreshAhead) {
-			source = new RefreshAheadCachingJWKSetSource<>(source, cacheTimeToLive, cacheRefreshTimeout, refreshAheadTime, refreshAheadScheduled, cachingEventListener);
+			if (refreshAheadScheduled){
+				if (scheduledExecutorService == null){
+					scheduledExecutorService = RefreshAheadCachingJWKSetSource.createDefaultScheduledExecutorService();
+				}
+			}
+			if (executorService == null){
+				executorService = RefreshAheadCachingJWKSetSource.createDefaultExecutorService();
+			}
+			source = new RefreshAheadCachingJWKSetSource<>(source, cacheTimeToLive, cacheRefreshTimeout, refreshAheadTime, executorService, shutdownExecutorOnClose, cachingEventListener, scheduledExecutorService, shutdownScheduledExecutorOnClose);
 		} else if (caching) {
 			source = new CachingJWKSetSource<>(source, cacheTimeToLive, cacheRefreshTimeout, cachingEventListener);
 		}

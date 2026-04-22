@@ -18,19 +18,19 @@
 package com.nimbusds.jose.jwk.gen;
 
 
-import java.security.GeneralSecurityException;
-import java.security.InvalidKeyException;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Set;
-
 import com.google.crypto.tink.subtle.Ed25519Sign;
 import com.google.crypto.tink.subtle.X25519;
-
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.OctetKeyPair;
 import com.nimbusds.jose.util.Base64URL;
+
+import java.security.GeneralSecurityException;
+import java.security.InvalidKeyException;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Set;
 
 
 /**
@@ -44,7 +44,8 @@ import com.nimbusds.jose.util.Base64URL;
  * </ul>
  *
  * @author Tim McLean
- * @version 2023-01-02
+ * @author Vladimir Dzhuvinov
+ * @version 2025-05-27
  */
 public class OctetKeyPairGenerator extends JWKGenerator<OctetKeyPair> {
 
@@ -76,14 +77,9 @@ public class OctetKeyPairGenerator extends JWKGenerator<OctetKeyPair> {
 	 */
 	public OctetKeyPairGenerator(final Curve crv) {
 
-		if (crv == null) {
-			throw new IllegalArgumentException("The curve must not be null");
-		}
-
-		if (! SUPPORTED_CURVES.contains(crv)) {
+		if (! SUPPORTED_CURVES.contains(Objects.requireNonNull(crv))) {
 			throw new IllegalArgumentException("Curve not supported for OKP generation");
 		}
-
 		this.crv = crv;
 	}
 	
@@ -119,9 +115,15 @@ public class OctetKeyPairGenerator extends JWKGenerator<OctetKeyPair> {
 			final Ed25519Sign.KeyPair tinkKeyPair;
 
 			try {
-				// TODO Use super.secureRandom if it is set
-
-				tinkKeyPair = Ed25519Sign.KeyPair.newKeyPair();
+				if (secureRandom != null) {
+					// Use the provided JCA SecureRandom
+					byte[] seed = new byte[32];
+					secureRandom.nextBytes(seed);
+					tinkKeyPair = Ed25519Sign.KeyPair.newKeyPairFromSeed(seed);
+				} else {
+					// Use the Tink internal secure random generation
+					tinkKeyPair = Ed25519Sign.KeyPair.newKeyPair();
+				}
 
 			} catch (GeneralSecurityException e) {
 				// internal Tink error, should not happen
@@ -145,7 +147,7 @@ public class OctetKeyPairGenerator extends JWKGenerator<OctetKeyPair> {
 			.notBeforeTime(nbf)
 			.issueTime(iat);
 
-		if (x5tKid) {
+		if (tprKid) {
 			builder.keyIDFromThumbprint();
 		} else {
 			builder.keyID(kid);

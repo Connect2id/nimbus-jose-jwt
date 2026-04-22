@@ -18,22 +18,19 @@
 package com.nimbusds.jose.util;
 
 
+import com.nimbusds.jose.jwk.SampleCertificates;
+import junit.framework.TestCase;
+
 import java.io.File;
 import java.io.IOException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.text.ParseException;
-import java.util.Enumeration;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.UUID;
-
-import junit.framework.TestCase;
-
-import com.nimbusds.jose.jwk.SampleCertificates;
+import java.util.*;
 
 
 public class X509CertChainUtilsTest extends TestCase {
@@ -44,6 +41,25 @@ public class X509CertChainUtilsTest extends TestCase {
 		
 		assertNull(X509CertChainUtils.toBase64List(null));
 	}
+
+
+	public void testParse_includeUnderlyingCertificateException() {
+
+		byte[] randomBytes = new byte[1024];
+		new SecureRandom().nextBytes(randomBytes);
+
+		List<Base64> certChain = Collections.singletonList(Base64.encode(randomBytes));
+
+                try {
+                        X509CertChainUtils.parse(certChain);
+			fail();
+                } catch (ParseException e) {
+			String ownExceptionMsg = "Invalid X.509 certificate at position 0: ";
+			assertTrue(e.getMessage().startsWith(ownExceptionMsg));
+			assertTrue(e.getMessage().length() > ownExceptionMsg.length());
+			assertNull(e.getCause());
+		}
+        }
 	
 	
 	public void testParseSample()

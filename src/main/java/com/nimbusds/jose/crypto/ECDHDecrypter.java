@@ -18,18 +18,8 @@
 package com.nimbusds.jose.crypto;
 
 
-import java.security.PrivateKey;
-import java.security.interfaces.ECPrivateKey;
-import java.security.interfaces.ECPublicKey;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Set;
-import javax.crypto.SecretKey;
-
-import com.nimbusds.jose.CriticalHeaderParamsAware;
-import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.JWEDecrypter;
-import com.nimbusds.jose.JWEHeader;
+import com.nimbusds.jose.*;
+import com.nimbusds.jose.crypto.impl.AAD;
 import com.nimbusds.jose.crypto.impl.CriticalHeaderParamsDeferral;
 import com.nimbusds.jose.crypto.impl.ECDH;
 import com.nimbusds.jose.crypto.impl.ECDHCryptoProvider;
@@ -37,6 +27,14 @@ import com.nimbusds.jose.crypto.utils.ECChecks;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.util.Base64URL;
+
+import javax.crypto.SecretKey;
+import java.security.PrivateKey;
+import java.security.interfaces.ECPrivateKey;
+import java.security.interfaces.ECPublicKey;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 
 /**
@@ -84,7 +82,8 @@ import com.nimbusds.jose.util.Base64URL;
  * </ul>
  *
  * @author Vladimir Dzhuvinov
- * @version 2018-12-12
+ * @author Egor Puzanov
+ * @version 2026-02-19
  */
 public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
 
@@ -141,7 +140,7 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 	public ECDHDecrypter(final ECKey ecJWK)
 		throws JOSEException {
 
-		super(ecJWK.getCurve());
+		super(ecJWK.getCurve(), null);
 
 		if (! ecJWK.isPrivate()) {
 			throw new JOSEException("The EC JWK doesn't contain a private part");
@@ -187,7 +186,7 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 			     final Curve curve)
 		throws JOSEException {
 
-		super(curve);
+		super(curve, null);
 
 		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
 
@@ -226,7 +225,43 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 	@Override
 	public Set<String> getDeferredCriticalHeaderParams() {
 
-		return critPolicy.getProcessedCriticalHeaderParams();
+		return critPolicy.getDeferredCriticalHeaderParams();
+	}
+
+
+	/**
+	 * Decrypts the specified cipher text of a {@link JWEObject JWE
+	 * Object}.
+	 *
+	 * @param header       The JSON Web Encryption (JWE) header. Must
+	 *                     specify a supported JWE algorithm and method.
+	 *                     Must not be {@code null}.
+	 * @param encryptedKey The encrypted key, {@code null} if not required
+	 *                     by the JWE algorithm.
+	 * @param iv           The initialisation vector, {@code null} if not
+	 *                     required by the JWE algorithm.
+	 * @param cipherText   The cipher text to decrypt. Must not be
+	 *                     {@code null}.
+	 * @param authTag      The authentication tag, {@code null} if not
+	 *                     required.
+	 *
+	 * @return The clear text.
+	 *
+	 * @throws JOSEException If the JWE algorithm or method is not
+	 *                       supported, if a critical header parameter is
+	 *                       not supported or marked for deferral to the
+	 *                       application, or if decryption failed for some
+	 *                       other reason.
+	 */
+	@Deprecated
+	public byte[] decrypt(final JWEHeader header,
+		       final Base64URL encryptedKey,
+		       final Base64URL iv,
+		       final Base64URL cipherText,
+		       final Base64URL authTag)
+		throws JOSEException {
+
+		return decrypt(header, encryptedKey, iv, cipherText, authTag, AAD.compute(header));
 	}
 
 
@@ -235,7 +270,8 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 			      final Base64URL encryptedKey,
 			      final Base64URL iv,
 			      final Base64URL cipherText,
-			      final Base64URL authTag)
+			      final Base64URL authTag,
+			      final byte[] aad)
 		throws JOSEException {
 
 		critPolicy.ensureHeaderPasses(header);
@@ -267,6 +303,6 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 			privateKey,
 			getJCAContext().getKeyEncryptionProvider());
 
-		return decryptWithZ(header, Z, encryptedKey, iv, cipherText, authTag);
+		return decryptWithZ(header, aad, Z, encryptedKey, iv, cipherText, authTag);
 	}
 }

@@ -53,7 +53,7 @@ import com.nimbusds.jwt.util.DateUtils;
  * Tests the RSA JWK class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2023-01-31
+ * @version 2024-10-31
  */
 public class RSAKeyTest extends TestCase {
 
@@ -115,6 +115,7 @@ public class RSAKeyTest extends TestCase {
 	private static final Date EXP = DateUtils.fromSecondsSinceEpoch(13_000_000L);
 	private static final Date NBF = DateUtils.fromSecondsSinceEpoch(12_000_000L);
 	private static final Date IAT = DateUtils.fromSecondsSinceEpoch(11_000_000L);
+	private static final KeyRevocation KEY_REVOCATION = new KeyRevocation(DateUtils.fromSecondsSinceEpoch(13_500_000L), KeyRevocation.Reason.SUPERSEDED);
 	
 
 	public void testConstructAndSerialize()
@@ -138,7 +139,7 @@ public class RSAKeyTest extends TestCase {
 			privateKey,
 			KeyUse.SIGNATURE, null, JWSAlgorithm.RS256, "1",
 			x5u, x5t, x5t256, x5c,
-			EXP, NBF, IAT,
+			EXP, NBF, IAT, KEY_REVOCATION,
 			keyStore);
 
 		// Test getters
@@ -154,6 +155,7 @@ public class RSAKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertEquals(keyStore, key.getKeyStore());
 
 		assertEquals(new Base64URL(n), key.getModulus());
@@ -194,6 +196,7 @@ public class RSAKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 
 		assertEquals(new Base64URL(n), key.getModulus());
 		assertEquals(new Base64URL(e), key.getPublicExponent());
@@ -223,6 +226,7 @@ public class RSAKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 
 		assertEquals(new Base64URL(n), key.getModulus());
 		assertEquals(new Base64URL(e), key.getPublicExponent());
@@ -271,6 +275,7 @@ public class RSAKeyTest extends TestCase {
 		assertNull(key.getExpirationTime());
 		assertNull(key.getNotBeforeTime());
 		assertNull(key.getIssueTime());
+		assertNull(key.getKeyRevocation());
 
 		assertEquals(new Base64URL(n), key.getModulus());
 		assertEquals(new Base64URL(e), key.getPublicExponent());
@@ -307,6 +312,7 @@ public class RSAKeyTest extends TestCase {
 		assertNull(key.getExpirationTime());
 		assertNull(key.getNotBeforeTime());
 		assertNull(key.getIssueTime());
+		assertNull(key.getKeyRevocation());
 
 		assertEquals(new Base64URL(n), key.getModulus());
 		assertEquals(new Base64URL(e), key.getPublicExponent());
@@ -336,6 +342,7 @@ public class RSAKeyTest extends TestCase {
 		assertNull(key.getExpirationTime());
 		assertNull(key.getNotBeforeTime());
 		assertNull(key.getIssueTime());
+		assertNull(key.getKeyRevocation());
 
 		assertEquals(new Base64URL(n), key.getModulus());
 		assertEquals(new Base64URL(e), key.getPublicExponent());
@@ -381,6 +388,7 @@ public class RSAKeyTest extends TestCase {
 			.expirationTime(EXP)
 			.notBeforeTime(NBF)
 			.issueTime(IAT)
+			.keyRevocation(KEY_REVOCATION)
 			.build();
 
 		// Test getters
@@ -396,6 +404,7 @@ public class RSAKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertNull(key.getKeyStore());
 
 		assertEquals(new Base64URL(n), key.getModulus());
@@ -433,6 +442,7 @@ public class RSAKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 
 		assertEquals(new Base64URL(n), key.getModulus());
 		assertEquals(new Base64URL(e), key.getPublicExponent());
@@ -484,6 +494,7 @@ public class RSAKeyTest extends TestCase {
 			.expirationTime(EXP)
 			.notBeforeTime(NBF)
 			.issueTime(IAT)
+			.keyRevocation(KEY_REVOCATION)
 			.keyStore(keyStore)
 			.build();
 
@@ -502,6 +513,7 @@ public class RSAKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertEquals(keyStore, key.getKeyStore());
 		
 		assertEquals(publicKey.getModulus(), key.getModulus().decodeToBigInteger());
@@ -533,6 +545,7 @@ public class RSAKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertNull(key.getKeyStore());
 		
 		assertEquals(publicKey.getModulus(), key.getModulus().decodeToBigInteger());
@@ -573,6 +586,7 @@ public class RSAKeyTest extends TestCase {
 			.expirationTime(EXP)
 			.notBeforeTime(NBF)
 			.issueTime(IAT)
+			.keyRevocation(KEY_REVOCATION)
 			.keyStore(keyStore)
 			.build();
 		
@@ -592,6 +606,7 @@ public class RSAKeyTest extends TestCase {
 		assertEquals(EXP, key.getExpirationTime());
 		assertEquals(NBF, key.getNotBeforeTime());
 		assertEquals(IAT, key.getIssueTime());
+		assertEquals(KEY_REVOCATION, key.getKeyRevocation());
 		assertEquals(keyStore, key.getKeyStore());
 		
 		assertEquals(new Base64URL(n), key.getModulus());
@@ -610,6 +625,159 @@ public class RSAKeyTest extends TestCase {
 		assertTrue(key.getOtherPrimes().isEmpty());
 		
 		assertTrue(key.isPrivate());
+	}
+
+
+	public void testBuilder_rsaPrivateKeyNull()
+		throws JOSEException {
+
+		RSAKey rsaJWK = new RSAKeyGenerator(2048).generate();
+
+		RSAKey out = new RSAKey.Builder(rsaJWK.toRSAPublicKey())
+			.privateKey((RSAPrivateKey) null)
+			.build();
+
+		assertFalse(out.isPrivate());
+		assertNull(out.getPrivateExponent());
+		assertNull(out.toRSAPrivateKey());
+	}
+
+
+	public void testBuilder_rsaPrivateKey_setThenClear()
+		throws JOSEException {
+
+		RSAKey rsaJWK = new RSAKeyGenerator(2048).generate();
+
+		final RSAPrivateKey exported = rsaJWK.toRSAPrivateKey();
+
+		RSAPrivateKey rsaPrivateKey = new RSAPrivateKey() {
+			@Override
+			public BigInteger getPrivateExponent() {
+				return exported.getPrivateExponent();
+			}
+
+			@Override
+			public String getAlgorithm() {
+				return exported.getAlgorithm();
+			}
+
+			@Override
+			public String getFormat() {
+				return exported.getFormat();
+			}
+
+			@Override
+			public byte[] getEncoded() {
+				return exported.getEncoded();
+			}
+
+			@Override
+			public BigInteger getModulus() {
+				return exported.getModulus();
+			}
+		};
+
+		RSAKey out = new RSAKey.Builder(rsaJWK.toRSAPublicKey())
+			.privateKey(rsaPrivateKey)
+			.privateKey((RSAPrivateKey) null)
+			.build();
+
+		assertFalse(out.isPrivate());
+		assertNull(out.getPrivateExponent());
+		assertNull(out.toRSAPrivateKey());
+	}
+
+
+	public void testBuilder_rsaPrivateCrtKey_setThenClear()
+		throws JOSEException {
+
+		RSAKey rsaJWK = new RSAKeyGenerator(2048).generate();
+
+		RSAPrivateCrtKey rsaPrivateKeyCrt = (RSAPrivateCrtKey) rsaJWK.toRSAPrivateKey();
+
+		RSAKey out = new RSAKey.Builder(rsaJWK.toRSAPublicKey())
+			.privateKey(rsaPrivateKeyCrt)
+			.privateKey((RSAPrivateCrtKey) null)
+			.build();
+
+		assertFalse(out.isPrivate());
+		assertNull(out.getPrivateExponent());
+		assertNull(out.toRSAPrivateKey());
+	}
+
+
+	public void testBuilder_privateKeyNull()
+		throws JOSEException {
+
+		RSAKey rsaJWK = new RSAKeyGenerator(2048).generate();
+
+		RSAKey out = new RSAKey.Builder(rsaJWK.toRSAPublicKey())
+			.privateKey((PrivateKey) null)
+			.build();
+
+		assertFalse(out.isPrivate());
+		assertNull(out.getPrivateExponent());
+		assertNull(out.toRSAPrivateKey());
+	}
+
+
+	public void testBuilder_privateKeyNull_setThenClear()
+		throws JOSEException {
+
+		RSAKey rsaJWK = new RSAKeyGenerator(2048).generate();
+
+		RSAKey out = new RSAKey.Builder(rsaJWK.toRSAPublicKey())
+			.privateKey(new PrivateKey() {
+				@Override
+				public String getAlgorithm() {
+					return "RSA";
+				}
+
+				@Override
+				public String getFormat() {
+					return "";
+				}
+
+				@Override
+				public byte[] getEncoded() {
+					return new byte[0];
+				}
+			})
+			.privateKey((PrivateKey) null)
+			.build();
+
+		assertFalse(out.isPrivate());
+		assertNull(out.getPrivateExponent());
+		assertNull(out.toRSAPrivateKey());
+	}
+
+
+	public void testBuilder_privateKey_illegalArgument()
+		throws JOSEException {
+
+		RSAKey rsaJWK = new RSAKeyGenerator(2048).generate();
+
+		try {
+			new RSAKey.Builder(rsaJWK.toRSAPublicKey())
+				.privateKey(new PrivateKey() {
+					@Override
+					public String getAlgorithm() {
+						return "EC";
+					}
+
+					@Override
+					public String getFormat() {
+						return "";
+					}
+
+					@Override
+					public byte[] getEncoded() {
+						return new byte[0];
+					}
+				});
+		} catch (IllegalArgumentException e) {
+			assertEquals("The private key algorithm must be RSA", e.getMessage());
+		}
 	}
 
 
@@ -1361,6 +1529,7 @@ public class RSAKeyTest extends TestCase {
 		assertNull(rsaKey.getKeyOperations());
 		assertEquals(DateUtils.toSecondsSinceEpoch(cert.getNotAfter()), DateUtils.toSecondsSinceEpoch(rsaKey.getExpirationTime()));
 		assertEquals(DateUtils.toSecondsSinceEpoch(cert.getNotBefore()), DateUtils.toSecondsSinceEpoch(rsaKey.getNotBeforeTime()));
+		assertNull(rsaKey.getKeyRevocation());
 		assertNull(rsaKey.getIssueTime());
 	}
 	
@@ -1407,7 +1576,7 @@ public class RSAKeyTest extends TestCase {
 	}
 	
 	
-	public void testX509CertificateChain_algDoesntMatch() {
+	public void testX509CertificateChain_algDoesNotMatch() {
 		try {
 			new RSAKey.Builder(
 				new Base64URL(n),
@@ -1421,7 +1590,7 @@ public class RSAKeyTest extends TestCase {
 	}
 	
 	
-	public void testX509CertificateChain_modulusDoesntMatch()
+	public void testX509CertificateChain_modulusDoesNotMatch()
 		throws Exception {
 		
 		List<X509Certificate> chain = X509CertChainUtils.parse(SampleCertificates.SAMPLE_X5C_RSA);
@@ -1441,7 +1610,7 @@ public class RSAKeyTest extends TestCase {
 	}
 	
 	
-	public void testX509CertificateChain_exponentDoesntMatch()
+	public void testX509CertificateChain_exponentDoesNotMatch()
 		throws Exception {
 		
 		List<X509Certificate> chain = X509CertChainUtils.parse(SampleCertificates.SAMPLE_X5C_RSA);
@@ -1511,6 +1680,7 @@ public class RSAKeyTest extends TestCase {
 		assertEquals(DateUtils.toSecondsSinceEpoch(exp), DateUtils.toSecondsSinceEpoch(rsaKey.getExpirationTime()));
 		assertEquals(DateUtils.toSecondsSinceEpoch(nbf), DateUtils.toSecondsSinceEpoch(rsaKey.getNotBeforeTime()));
 		assertNull(rsaKey.getIssueTime());
+		assertNull(rsaKey.getKeyRevocation());
 		assertTrue(rsaKey.isPrivate());
 		assertEquals(keyStore, rsaKey.getKeyStore());
 		
@@ -1549,6 +1719,7 @@ public class RSAKeyTest extends TestCase {
 		assertEquals(1512084859L, DateUtils.toSecondsSinceEpoch(rsaKey.getExpirationTime()));
 		assertEquals(1475331698L, DateUtils.toSecondsSinceEpoch(rsaKey.getNotBeforeTime()));
 		assertNull(rsaKey.getIssueTime());
+		assertNull(rsaKey.getKeyRevocation());
 		assertFalse(rsaKey.isPrivate());
 		assertEquals(keyStore, rsaKey.getKeyStore());
 	}
@@ -1607,37 +1778,37 @@ public class RSAKeyTest extends TestCase {
 			throws Exception {
 
 		//Given
-		String json = "{   \"kty\" : \"RSA\",\n" +
-				"   \"n\"   : \"0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx\n" +
-				"            4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMs\n" +
-				"            tn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2\n" +
-				"            QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbI\n" +
-				"            SD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqb\n" +
-				"            w0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw\",\n" +
-				"   \"e\"   : \"AQAB\",\n" +
-				"   \"d\"   : \"X4cTteJY_gn4FYPsXB8rdXix5vwsg1FLN5E3EaG6RJoVH-HLLKD9\n" +
-				"            M7dx5oo7GURknchnrRweUkC7hT5fJLM0WbFAKNLWY2vv7B6NqXSzUvxT0_YSfqij\n" +
-				"            wp3RTzlBaCxWp4doFk5N2o8Gy_nHNKroADIkJ46pRUohsXywbReAdYaMwFs9tv8d\n" +
-				"            _cPVY3i07a3t8MN6TNwm0dSawm9v47UiCl3Sk5ZiG7xojPLu4sbg1U2jx4IBTNBz\n" +
-				"            nbJSzFHK66jT8bgkuqsk0GjskDJk19Z4qwjwbsnn4j2WBii3RL-Us2lGVkY8fkFz\n" +
-				"            me1z0HbIkfz0Y6mqnOYtqc0X4jfcKoAC8Q\",\n" +
-				"   \"p\"   : \"83i-7IvMGXoMXCskv73TKr8637FiO7Z27zv8oj6pbWUQyLPQBQxtPV\n" +
-				"            nwD20R-60eTDmD2ujnMt5PoqMrm8RfmNhVWDtjjMmCMjOpSXicFHj7XOuVIYQyqV\n" +
-				"            WlWEh6dN36GVZYk93N8Bc9vY41xy8B9RzzOGVQzXvNEvn7O0nVbfs\",\n" +
-				"   \"q\"   : \"3dfOR9cuYq-0S-mkFLzgItgMEfFzB2q3hWehMuG0oCuqnb3vobLyum\n" +
-				"            qjVZQO1dIrdwgTnCdpYzBcOfW5r370AFXjiWft_NGEiovonizhKpo9VVS78TzFgx\n" +
-				"            kIdrecRezsZ-1kYd_s1qDbxtkDEgfAITAG9LUnADun4vIcb6yelxk\",\n" +
-				"   \"dp\"  : \"G4sPXkc6Ya9y8oJW9_ILj4xuppu0lzi_H7VTkS8xj5SdX3coE0oim\n" +
-				"            YwxIi2emTAue0UOa5dpgFGyBJ4c8tQ2VF402XRugKDTP8akYhFo5tAA77Qe_Nmtu\n" +
-				"            YZc3C3m3I24G2GvR5sSDxUyAN2zq8Lfn9EUms6rY3Ob8YeiKkTiBj0\",\n" +
-				"   \"dq\"  : \"s9lAH9fggBsoFR8Oac2R_E2gw282rT2kGOAhvIllETE1efrA6huUU\n" +
-				"            vMfBcMpn8lqeW6vzznYY5SSQF7pMdC_agI3nG8Ibp1BUb0JUiraRNqUfLhcQb_d9\n" +
-				"            GF4Dh7e74WbRsobRonujTYN1xCaP6TO61jvWrX-L18txXw494Q_cgk\",\n" +
-				"   \"qi\"  : \"GyM_p6JrXySiz1toFgKbWV-JdI3jQ4ypu9rbMWx3rQJBfmt0FoYzg\n" +
-				"            UIZEVFEcOqwemRN81zoDAaa-Bk0KWNGDjJHZDdDmFhW3AN7lI-puxk_mHZGJ11rx\n" +
-				"            yR8O55XLSe3SPmRfKwZI6yU24ZxvQKFYItdldUKGzO6Ia6zTKhAVRU\",\n" +
-				"   \"alg\" : \"RS256\",\n" +
-				"   \"kid\" : \"2011-04-29\"\n" +
+		String json = "{   \"kty\" : \"RSA\"," +
+				"   \"n\"   : \"0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx" +
+				"            4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMs" +
+				"            tn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2" +
+				"            QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbI" +
+				"            SD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqb" +
+				"            w0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw\"," +
+				"   \"e\"   : \"AQAB\"," +
+				"   \"d\"   : \"X4cTteJY_gn4FYPsXB8rdXix5vwsg1FLN5E3EaG6RJoVH-HLLKD9" +
+				"            M7dx5oo7GURknchnrRweUkC7hT5fJLM0WbFAKNLWY2vv7B6NqXSzUvxT0_YSfqij" +
+				"            wp3RTzlBaCxWp4doFk5N2o8Gy_nHNKroADIkJ46pRUohsXywbReAdYaMwFs9tv8d" +
+				"            _cPVY3i07a3t8MN6TNwm0dSawm9v47UiCl3Sk5ZiG7xojPLu4sbg1U2jx4IBTNBz" +
+				"            nbJSzFHK66jT8bgkuqsk0GjskDJk19Z4qwjwbsnn4j2WBii3RL-Us2lGVkY8fkFz" +
+				"            me1z0HbIkfz0Y6mqnOYtqc0X4jfcKoAC8Q\"," +
+				"   \"p\"   : \"83i-7IvMGXoMXCskv73TKr8637FiO7Z27zv8oj6pbWUQyLPQBQxtPV" +
+				"            nwD20R-60eTDmD2ujnMt5PoqMrm8RfmNhVWDtjjMmCMjOpSXicFHj7XOuVIYQyqV" +
+				"            WlWEh6dN36GVZYk93N8Bc9vY41xy8B9RzzOGVQzXvNEvn7O0nVbfs\"," +
+				"   \"q\"   : \"3dfOR9cuYq-0S-mkFLzgItgMEfFzB2q3hWehMuG0oCuqnb3vobLyum" +
+				"            qjVZQO1dIrdwgTnCdpYzBcOfW5r370AFXjiWft_NGEiovonizhKpo9VVS78TzFgx" +
+				"            kIdrecRezsZ-1kYd_s1qDbxtkDEgfAITAG9LUnADun4vIcb6yelxk\"," +
+				"   \"dp\"  : \"G4sPXkc6Ya9y8oJW9_ILj4xuppu0lzi_H7VTkS8xj5SdX3coE0oim" +
+				"            YwxIi2emTAue0UOa5dpgFGyBJ4c8tQ2VF402XRugKDTP8akYhFo5tAA77Qe_Nmtu" +
+				"            YZc3C3m3I24G2GvR5sSDxUyAN2zq8Lfn9EUms6rY3Ob8YeiKkTiBj0\"," +
+				"   \"dq\"  : \"s9lAH9fggBsoFR8Oac2R_E2gw282rT2kGOAhvIllETE1efrA6huUU" +
+				"            vMfBcMpn8lqeW6vzznYY5SSQF7pMdC_agI3nG8Ibp1BUb0JUiraRNqUfLhcQb_d9" +
+				"            GF4Dh7e74WbRsobRonujTYN1xCaP6TO61jvWrX-L18txXw494Q_cgk\"," +
+				"   \"qi\"  : \"GyM_p6JrXySiz1toFgKbWV-JdI3jQ4ypu9rbMWx3rQJBfmt0FoYzg" +
+				"            UIZEVFEcOqwemRN81zoDAaa-Bk0KWNGDjJHZDdDmFhW3AN7lI-puxk_mHZGJ11rx" +
+				"            yR8O55XLSe3SPmRfKwZI6yU24ZxvQKFYItdldUKGzO6Ia6zTKhAVRU\"," +
+				"   \"alg\" : \"RS256\"," +
+				"   \"kid\" : \"2011-04-29\"" +
 				" }";
 		RSAKey keyA = RSAKey.parse(json.replaceAll("\n", ""));
 		RSAKey keyB = RSAKey.parse(json.replaceAll("\n", ""));
@@ -1770,6 +1941,117 @@ public class RSAKeyTest extends TestCase {
 			fail();
 		} catch (ParseException e) {
 			assertEquals("The public exponent value must not be null", e.getMessage());
+		}
+	}
+
+
+	public void testToRevokedJWK() throws JOSEException {
+
+		RSAKey jwk = new RSAKeyGenerator(2048).generate();
+
+		jwk = jwk.toRevokedJWK(KEY_REVOCATION);
+
+		assertEquals(KEY_REVOCATION, jwk.getKeyRevocation());
+	}
+
+
+	public void testToRevokedJWK_fullySpecified()
+		throws Exception {
+
+		URI x5u = new URI("http://example.com/jwk.json");
+		Base64URL x5t = new Base64URL("abc");
+		Base64URL x5t256 = new Base64URL("abc256");
+		List<Base64> x5c = null; // not specified here
+
+		KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+
+		RSAKey jwk = new RSAKey.Builder(new Base64URL(n), new Base64URL(e))
+			.privateExponent(new Base64URL(d))
+			.firstPrimeFactor(new Base64URL(p))
+			.secondPrimeFactor(new Base64URL(q))
+			.firstFactorCRTExponent(new Base64URL(dp))
+			.secondFactorCRTExponent(new Base64URL(dq))
+			.firstCRTCoefficient(new Base64URL(qi))
+			.keyUse(KeyUse.SIGNATURE)
+			.algorithm(JWSAlgorithm.RS256)
+			.keyID("1")
+			.x509CertURL(x5u)
+			.x509CertThumbprint(x5t)
+			.x509CertSHA256Thumbprint(x5t256)
+			.x509CertChain(x5c)
+			.expirationTime(EXP)
+			.notBeforeTime(NBF)
+			.issueTime(IAT)
+			.keyStore(keyStore)
+			.build();
+
+
+		jwk = jwk.toRevokedJWK(KEY_REVOCATION);
+
+		assertEquals(KeyUse.SIGNATURE, jwk.getKeyUse());
+		assertNull(jwk.getKeyOperations());
+		assertEquals(JWSAlgorithm.RS256, jwk.getAlgorithm());
+		assertEquals("1", jwk.getKeyID());
+		assertEquals(x5u.toString(), jwk.getX509CertURL().toString());
+		assertEquals(x5t.toString(), jwk.getX509CertThumbprint().toString());
+		assertEquals(x5t256.toString(), jwk.getX509CertSHA256Thumbprint().toString());
+		assertNull(jwk.getX509CertChain());
+		assertNull(jwk.getParsedX509CertChain());
+		assertEquals(EXP, jwk.getExpirationTime());
+		assertEquals(NBF, jwk.getNotBeforeTime());
+		assertEquals(IAT, jwk.getIssueTime());
+		assertEquals(KEY_REVOCATION, jwk.getKeyRevocation());
+		assertEquals(keyStore, jwk.getKeyStore());
+
+		assertEquals(new Base64URL(n), jwk.getModulus());
+		assertEquals(new Base64URL(e), jwk.getPublicExponent());
+
+		assertEquals(new Base64URL(d), jwk.getPrivateExponent());
+
+		assertEquals(new Base64URL(p), jwk.getFirstPrimeFactor());
+		assertEquals(new Base64URL(q), jwk.getSecondPrimeFactor());
+
+		assertEquals(new Base64URL(dp), jwk.getFirstFactorCRTExponent());
+		assertEquals(new Base64URL(dq), jwk.getSecondFactorCRTExponent());
+
+		assertEquals(new Base64URL(qi), jwk.getFirstCRTCoefficient());
+
+		assertTrue(jwk.getOtherPrimes().isEmpty());
+
+		assertTrue(jwk.isPrivate());
+	}
+
+
+	public void testToRevokedJWK_alreadyRevoked() throws JOSEException {
+
+		RSAKey jwk = new RSAKeyGenerator(2048).generate();
+
+		KeyRevocation revocation = new KeyRevocation(DateUtils.nowWithSecondsPrecision(), KeyRevocation.Reason.SUPERSEDED);
+
+		jwk = new RSAKey.Builder(jwk)
+			.keyRevocation(KEY_REVOCATION)
+			.build();
+
+		assertEquals(KEY_REVOCATION, jwk.getKeyRevocation());
+
+		try {
+			jwk.toRevokedJWK(revocation);
+			fail();
+		} catch (IllegalStateException e) {
+			assertEquals("Already revoked", e.getMessage());
+		}
+	}
+
+
+	public void testToRevokedJWK_nullKeyRevocation() throws JOSEException {
+
+		RSAKey jwk = new RSAKeyGenerator(2048).generate();
+
+		try {
+			jwk.toRevokedJWK(null);
+			fail();
+		} catch (NullPointerException e) {
+			assertNull(e.getMessage());
 		}
 	}
 

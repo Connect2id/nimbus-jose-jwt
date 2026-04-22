@@ -35,7 +35,7 @@ import com.nimbusds.jose.util.IntegerOverflowException;
  * JWE content encryption / decryption provider.
  *
  * @author Vladimir Dzhuvinov
- * @version 2022-09-20
+ * @version 2023-03-21
  */
 public class ContentCryptoProvider {
 
@@ -171,13 +171,46 @@ public class ContentCryptoProvider {
 					     final JWEJCAContext jcaProvider)
 		throws JOSEException {
 
+		return encrypt(header, clearText, null, cek, encryptedKey, jcaProvider);
+	}
+
+
+	/**
+	 * Encrypts the specified clear text (content).
+	 *
+	 * @param header       The final JWE header. Must not be {@code null}.
+	 * @param clearText    The clear text to encrypt and optionally
+	 *                     compress. Must not be {@code null}.
+	 * @param aad          The Additional Authenticated Data (AAD), if
+	 *                     {@code null} the JWE header becomes the AAD.
+	 * @param cek          The Content Encryption Key (CEK). Must not be
+	 *                     {@code null}.
+	 * @param encryptedKey The encrypted CEK, {@code null} if not required.
+	 * @param jcaProvider  The JWE JCA provider specification. Must not be
+	 *                     {@code null}.
+	 *
+	 * @return The JWE crypto parts.
+	 *
+	 * @throws JOSEException If encryption failed.
+	 */
+	public static JWECryptoParts encrypt(final JWEHeader header,
+					     final byte[] clearText,
+					     final byte[] aad,
+					     final SecretKey cek,
+					     final Base64URL encryptedKey,
+					     final JWEJCAContext jcaProvider)
+		throws JOSEException {
+
+		
+		if (aad == null) {
+			// The AAD is the JWE header
+			return encrypt(header, clearText, AAD.compute(header), cek, encryptedKey, jcaProvider);
+		}
+
 		checkCEKLength(cek, header.getEncryptionMethod());
 
 		// Apply compression if instructed
 		final byte[] plainText = DeflateHelper.applyCompression(header, clearText);
-
-		// Compose the AAD
-		final byte[] aad = AAD.compute(header);
 
 		// Encrypt the plain text according to the JWE enc
 		final byte[] iv;
@@ -269,10 +302,48 @@ public class ContentCryptoProvider {
 				     final JWEJCAContext jcaProvider)
 		throws JOSEException {
 
-		checkCEKLength(cek, header.getEncryptionMethod());
+		return decrypt(header, null, encryptedKey, iv, cipherText, authTag, cek, jcaProvider);
+	}
 
-		// Compose the AAD
-		byte[] aad = AAD.compute(header);
+
+	/**
+	 * Decrypts the specified cipher text.
+	 *
+	 * @param header       The JWE header. Must not be {@code null}.
+	 * @param aad          The Additional Authenticated Data (AAD), if
+	 *                     {@code null} the JWE header becomes the AAD.
+	 * @param encryptedKey The encrypted key, {@code null} if not
+	 *                     specified.
+	 * @param iv           The initialisation vector (IV). Must not be
+	 *                     {@code null}.
+	 * @param cipherText   The cipher text. Must not be {@code null}.
+	 * @param authTag      The authentication tag. Must not be
+	 *                     {@code null}.
+	 * @param cek          The Content Encryption Key (CEK). Must not be
+	 *                     {@code null}.
+	 * @param jcaProvider  The JWE JCA provider specification. Must not be
+	 *                     {@code null}.
+	 *
+	 * @return The clear text.
+	 *
+	 * @throws JOSEException If decryption failed.
+	 */
+	public static byte[] decrypt(final JWEHeader header,
+				     final byte[] aad,
+				     final Base64URL encryptedKey,
+				     final Base64URL iv,
+				     final Base64URL cipherText,
+				     final Base64URL authTag,
+				     final SecretKey cek,
+				     final JWEJCAContext jcaProvider)
+		throws JOSEException {
+		
+		if (aad == null) {
+			// The AAD is the JWE header
+			return decrypt(header, AAD.compute(header), encryptedKey, iv, cipherText, authTag, cek, jcaProvider);
+		}
+
+		checkCEKLength(cek, header.getEncryptionMethod());
 
 		// Decrypt the cipher text according to the JWE enc
 

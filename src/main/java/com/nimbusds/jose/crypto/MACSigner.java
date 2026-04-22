@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -14,24 +14,23 @@
  * CONDITIONS OF ANY KIND, either express or implied. See the License for the
  * specific language governing permissions and limitations under the License.
  */
-
 package com.nimbusds.jose.crypto;
 
 
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Set;
-import javax.crypto.SecretKey;
-
-import com.nimbusds.jose.*;
-import com.nimbusds.jose.crypto.impl.AlgorithmSupportMessage;
+import com.nimbusds.jose.ByteArrayJWSInput;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSSigner;
+import com.nimbusds.jose.KeyLengthException;
+import com.nimbusds.jose.JWSInput;
 import com.nimbusds.jose.crypto.impl.HMAC;
 import com.nimbusds.jose.crypto.impl.MACProvider;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
 import com.nimbusds.jose.util.Base64URL;
-import com.nimbusds.jose.util.ByteUtils;
 import com.nimbusds.jose.util.StandardCharset;
 import net.jcip.annotations.ThreadSafe;
+
+import javax.crypto.SecretKey;
 
 
 
@@ -52,67 +51,16 @@ import net.jcip.annotations.ThreadSafe;
  *     <li>{@link com.nimbusds.jose.JWSAlgorithm#HS384}
  *     <li>{@link com.nimbusds.jose.JWSAlgorithm#HS512}
  * </ul>
+ *
+ * <p>Tested with the AWS CloudHSM JCE provider.
  * 
  * @author Vladimir Dzhuvinov
- * @version 2016-07-27
+ * @author Ulrich Winter
+ * @author Joost Koehoorn
+ * @version 2026-04-02
  */
 @ThreadSafe
 public class MACSigner extends MACProvider implements JWSSigner {
-
-
-	/**
-	 * Returns the minimal required secret length for the specified HMAC
-	 * JWS algorithm.
-	 *
-	 * @param alg The HMAC JWS algorithm. Must be
-	 *            {@link #SUPPORTED_ALGORITHMS supported} and not
-	 *            {@code null}.
-	 *
-	 * @return The minimal required secret length, in bits.
-	 *
-	 * @throws JOSEException If the algorithm is not supported.
-	 */
-	public static int getMinRequiredSecretLength(final JWSAlgorithm alg)
-		throws JOSEException {
-
-		if (JWSAlgorithm.HS256.equals(alg)) {
-			return 256;
-		} else if (JWSAlgorithm.HS384.equals(alg)) {
-			return 384;
-		} else if (JWSAlgorithm.HS512.equals(alg)) {
-			return 512;
-		} else {
-			throw new JOSEException(AlgorithmSupportMessage.unsupportedJWSAlgorithm(
-				alg,
-				SUPPORTED_ALGORITHMS));
-		}
-	}
-
-
-	/**
-	 * Returns the compatible JWS HMAC algorithms for the specified secret
-	 * length.
-	 *
-	 * @param secretLength The secret length in bits. Must not be negative.
-	 *
-	 * @return The compatible HMAC algorithms, empty set if the secret
-	 *         length is too short for any algorithm.
-	 */
-	public static Set<JWSAlgorithm> getCompatibleAlgorithms(final int secretLength) {
-
-		Set<JWSAlgorithm> hmacAlgs = new LinkedHashSet<>();
-
-		if (secretLength >= 256)
-			hmacAlgs.add(JWSAlgorithm.HS256);
-
-		if (secretLength >= 384)
-			hmacAlgs.add(JWSAlgorithm.HS384);
-
-		if (secretLength >= 512)
-			hmacAlgs.add(JWSAlgorithm.HS512);
-
-		return Collections.unmodifiableSet(hmacAlgs);
-	}
 
 
 	/**
@@ -127,7 +75,7 @@ public class MACSigner extends MACProvider implements JWSSigner {
 	public MACSigner(final byte[] secret)
 		throws KeyLengthException {
 
-		super(secret, getCompatibleAlgorithms(ByteUtils.bitLength(secret.length)));
+		super(secret);
 	}
 
 
@@ -159,7 +107,7 @@ public class MACSigner extends MACProvider implements JWSSigner {
 	public MACSigner(final SecretKey secretKey)
 		throws KeyLengthException {
 
-		this(secretKey.getEncoded());
+		super(secretKey);
 	}
 
 
@@ -183,14 +131,18 @@ public class MACSigner extends MACProvider implements JWSSigner {
 	public Base64URL sign(final JWSHeader header, final byte[] signingInput)
 		throws JOSEException {
 
-		final int minRequiredLength = getMinRequiredSecretLength(header.getAlgorithm());
+		return sign(header, new ByteArrayJWSInput(signingInput));
+	}
 
-		if (getSecret().length < ByteUtils.byteLength(minRequiredLength)) {
-			throw new KeyLengthException("The secret length for " + header.getAlgorithm() + " must be at least " + minRequiredLength + " bits");
-		}
+
+	@Override
+	public Base64URL sign(final JWSHeader header, final JWSInput jwtInput)
+		throws JOSEException {
+
+		ensureSecretLengthSatisfiesAlgorithm(header.getAlgorithm());
 
 		String jcaAlg = getJCAAlgorithmName(header.getAlgorithm());
-		byte[] hmac = HMAC.compute(jcaAlg, getSecret(), signingInput, getJCAContext().getProvider());
+		byte[] hmac = HMAC.compute(jcaAlg, getSecretKey(), jwtInput, getJCAContext().getProvider());
 		return Base64URL.encode(hmac);
 	}
 }

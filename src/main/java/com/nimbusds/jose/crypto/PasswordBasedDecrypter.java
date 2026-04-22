@@ -18,14 +18,14 @@
 package com.nimbusds.jose.crypto;
 
 
-import java.util.Set;
-import javax.crypto.SecretKey;
-
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.impl.*;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.StandardCharset;
 import net.jcip.annotations.ThreadSafe;
+
+import javax.crypto.SecretKey;
+import java.util.Set;
 
 
 /**
@@ -61,10 +61,17 @@ import net.jcip.annotations.ThreadSafe;
  * </ul>
  *
  * @author Vladimir Dzhuvinov
- * @version 2016-07-26
+ * @author Egor Puzanov
+ * @version 2026-02-19
  */
 @ThreadSafe
 public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
+
+
+	/**
+	 * The maximum allowed iteration count (1 million).
+	 */
+	public static final int MAX_ALLOWED_ITERATION_COUNT = 1_000_000;
 
 
 	/**
@@ -81,7 +88,7 @@ public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implemen
 	 */
 	public PasswordBasedDecrypter(final byte[] password) {
 
-		super(password);
+		this(password, null);
 	}
 
 
@@ -93,7 +100,24 @@ public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implemen
 	 */
 	public PasswordBasedDecrypter(final String password) {
 
-		super(password.getBytes(StandardCharset.UTF_8));
+		this(password.getBytes(StandardCharset.UTF_8), null);
+	}
+
+
+	/**
+	 * Creates a new password-based decrypter.
+	 *
+	 * @param password       The password bytes. Must not be empty or
+	 *                       {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 */
+	public PasswordBasedDecrypter(final byte[] password,
+				      final Set<String> defCritHeaders) {
+
+		super(password);
+		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
 	}
 
 
@@ -107,7 +131,42 @@ public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implemen
 	@Override
 	public Set<String> getDeferredCriticalHeaderParams() {
 
-		return critPolicy.getProcessedCriticalHeaderParams();
+		return critPolicy.getDeferredCriticalHeaderParams();
+	}
+
+
+	/**
+	 * Decrypts the specified cipher text of a {@link JWEObject JWE Object}.
+	 *
+	 * @param header       The JSON Web Encryption (JWE) header. Must
+	 *                     specify a supported JWE algorithm and method.
+	 *                     Must not be {@code null}.
+	 * @param encryptedKey The encrypted key, {@code null} if not required
+	 *                     by the JWE algorithm.
+	 * @param iv           The initialisation vector, {@code null} if not
+	 *                     required by the JWE algorithm.
+	 * @param cipherText   The cipher text to decrypt. Must not be
+	 *                     {@code null}.
+	 * @param authTag      The authentication tag, {@code null} if not
+	 *                     required.
+	 *
+	 * @return The clear text.
+	 *
+	 * @throws JOSEException If the JWE algorithm or method is not
+	 *                       supported, if a critical header parameter is
+	 *                       not supported or marked for deferral to the
+	 *                       application, or if decryption failed for some
+	 *                       other reason.
+	 */
+	@Deprecated
+	public byte[] decrypt(final JWEHeader header,
+		       final Base64URL encryptedKey,
+		       final Base64URL iv,
+		       final Base64URL cipherText,
+		       final Base64URL authTag)
+		throws JOSEException {
+
+		return decrypt(header, encryptedKey, iv, cipherText, authTag, AAD.compute(header));
 	}
 
 
@@ -116,7 +175,8 @@ public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implemen
 			      final Base64URL encryptedKey,
 			      final Base64URL iv,
 			      final Base64URL cipherText,
-			      final Base64URL authTag)
+			      final Base64URL authTag,
+			      final byte[] aad)
 		throws JOSEException {
 
 		// Validate required JWE parts
@@ -144,15 +204,19 @@ public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implemen
 
 		final int iterationCount = header.getPBES2Count();
 
+		if (iterationCount > MAX_ALLOWED_ITERATION_COUNT) {
+			throw new JOSEException("The JWE p2c header exceeds the maximum allowed " + MAX_ALLOWED_ITERATION_COUNT + " count");
+		}
+
 		critPolicy.ensureHeaderPasses(header);
 
-		final JWEAlgorithm alg = header.getAlgorithm();
+		final JWEAlgorithm alg = JWEHeaderValidation.getAlgorithmAndEnsureNotNull(header);
 		final byte[] formattedSalt = PBKDF2.formatSalt(alg, salt);
 		final PRFParams prfParams = PRFParams.resolve(alg, getJCAContext().getMACProvider());
-		final SecretKey psKey = PBKDF2.deriveKey(getPassword(), formattedSalt, iterationCount, prfParams);
+		final SecretKey psKey = PBKDF2.deriveKey(getPassword(), formattedSalt, iterationCount, prfParams, getJCAContext().getProvider());
 
 		final SecretKey cek = AESKW.unwrapCEK(psKey, encryptedKey.decode(), getJCAContext().getKeyEncryptionProvider());
 
-		return ContentCryptoProvider.decrypt(header, encryptedKey, iv, cipherText, authTag, cek, getJCAContext());
+		return ContentCryptoProvider.decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, getJCAContext());
 	}
 }

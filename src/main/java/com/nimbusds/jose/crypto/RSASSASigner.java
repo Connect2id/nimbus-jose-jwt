@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -14,21 +14,8 @@
  * CONDITIONS OF ANY KIND, either express or implied. See the License for the
  * specific language governing permissions and limitations under the License.
  */
-
 package com.nimbusds.jose.crypto;
 
-
-import java.security.InvalidKeyException;
-import java.security.PrivateKey;
-import java.security.Signature;
-import java.security.SignatureException;
-import java.security.interfaces.RSAPrivateKey;
-import java.util.Collections;
-import java.util.Set;
-
-import static com.nimbusds.jose.jwk.gen.RSAKeyGenerator.MIN_KEY_SIZE_BITS;
-
-import net.jcip.annotations.ThreadSafe;
 
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.impl.RSAKeyUtils;
@@ -39,6 +26,15 @@ import com.nimbusds.jose.crypto.opts.OptionUtils;
 import com.nimbusds.jose.crypto.opts.UserAuthenticationRequired;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.util.Base64URL;
+import net.jcip.annotations.ThreadSafe;
+
+import java.security.InvalidKeyException;
+import java.security.PrivateKey;
+import java.security.Signature;
+import java.security.SignatureException;
+import java.security.interfaces.RSAPrivateKey;
+import java.util.Collections;
+import java.util.Set;
 
 
 
@@ -77,13 +73,13 @@ import com.nimbusds.jose.util.Base64URL;
  *         2048 bits}
  * </ul>
  *
- * <p>Supports the
- * {@link com.nimbusds.jose.crypto.bc.BouncyCastleFIPSProviderSingleton
- * BouncyCastle FIPS provider} for the PSxxx family of JWS algorithms.
+ * <p>Supports the BouncyCastle FIPS provider for the PSxxx family of JWS
+ * algorithms.
  * 
  * @author Vladimir Dzhuvinov
  * @author Omer Levi Hevroni
- * @version 2023-01-31
+ * @author Joost Koehoorn
+ * @version 2026-04-02
  */
 @ThreadSafe
 public class RSASSASigner extends RSASSAProvider implements JWSSigner {
@@ -94,8 +90,6 @@ public class RSASSASigner extends RSASSAProvider implements JWSSigner {
 	 * support key stores that prevent exposure of the private key
 	 * parameters via the {@link java.security.interfaces.RSAPrivateKey}
 	 * API.
-	 *
-	 * See https://bitbucket.org/connect2id/nimbus-jose-jwt/issues/169
 	 */
 	private final PrivateKey privateKey;
 	
@@ -139,7 +133,10 @@ public class RSASSASigner extends RSASSAProvider implements JWSSigner {
 	@Deprecated
 	public RSASSASigner(final PrivateKey privateKey, final boolean allowWeakKey) {
 
-		this(privateKey, allowWeakKey ? Collections.singleton((JWSSignerOption) AllowWeakRSAKey.getInstance()) : Collections.<JWSSignerOption>emptySet());
+		this(
+			privateKey,
+			allowWeakKey ? Collections.<JWSSignerOption>singleton(AllowWeakRSAKey.getInstance()) : Collections.<JWSSignerOption>emptySet()
+		);
 	}
 
 
@@ -163,17 +160,10 @@ public class RSASSASigner extends RSASSAProvider implements JWSSigner {
 		    	this.privateKey = privateKey;
 		} else {
 			throw new IllegalArgumentException("The private key algorithm must be RSA");
-		} 
+		}
 		
 		this.opts = opts != null ? opts : Collections.<JWSSignerOption>emptySet();
-		
-		if (! OptionUtils.optionIsPresent(this.opts, AllowWeakRSAKey.class)) {
-			int keyBitLength = RSAKeyUtils.keyBitLength(privateKey);
-			
-			if (keyBitLength > 0 && keyBitLength < MIN_KEY_SIZE_BITS) {
-				throw new IllegalArgumentException("The RSA key size must be at least " + MIN_KEY_SIZE_BITS + " bits");
-			}
-		}
+		OptionUtils.ensureMinRSAPrivateKeySize(privateKey, this.opts);
 	}
 
 
@@ -191,7 +181,7 @@ public class RSASSASigner extends RSASSAProvider implements JWSSigner {
 	public RSASSASigner(final RSAKey rsaJWK)
 		throws JOSEException {
 
-		this(RSAKeyUtils.toRSAPrivateKey(rsaJWK));
+		this(rsaJWK, Collections.<JWSSignerOption>emptySet());
 	}
 
 
@@ -215,6 +205,26 @@ public class RSASSASigner extends RSASSAProvider implements JWSSigner {
 
 		this(RSAKeyUtils.toRSAPrivateKey(rsaJWK), allowWeakKey);
 	}
+	
+	
+	/**
+	 * Creates a new RSA Signature-Scheme-with-Appendix (RSASSA) signer.
+	 *
+	 * @param rsaJWK The RSA JSON Web Key (JWK). Must contain or reference
+	 *               a private part. Its length must be at least 2048 bits.
+	 *               Note that the length of an RSA key in a PKCS#11 store
+	 *               cannot be checked. Must not be {@code null}.
+	 * @param opts   The signing options, empty or {@code null} if
+	 *               none.
+	 *
+	 * @throws JOSEException If the RSA JWK doesn't contain a private part
+	 *                       or its extraction failed.
+	 */
+	public RSASSASigner(final RSAKey rsaJWK, final Set<JWSSignerOption> opts)
+		throws JOSEException {
+		
+		this(RSAKeyUtils.toRSAPrivateKey(rsaJWK), opts);
+	}
 
 
 	/**
@@ -235,23 +245,36 @@ public class RSASSASigner extends RSASSAProvider implements JWSSigner {
 	public Base64URL sign(final JWSHeader header, final byte[] signingInput)
 		throws JOSEException {
 
+		return sign(header, new ByteArrayJWSInput(signingInput));
+	}
+
+
+	@Override
+	public Base64URL sign(final JWSHeader header, final JWSInput jwtInput) throws JOSEException {
+
 		final Signature signer = getInitiatedSignature(header);
 		
-		if (OptionUtils.optionIsPresent(opts, UserAuthenticationRequired.class)) {
+		if (opts.contains(UserAuthenticationRequired.getInstance())) {
 			
 			throw new ActionRequiredForJWSCompletionException(
 				"Authenticate user to complete signing",
 				UserAuthenticationRequired.getInstance(),
 				new CompletableJWSObjectSigning() {
+
+					@Override
+					public Signature getInitializedSignature() {
+						return signer;
+					}
+
 					@Override
 					public Base64URL complete() throws JOSEException {
-						return sign(signingInput, signer);
+						return sign(jwtInput, signer);
 					}
 				}
 			);
 		}
 		
-		return sign(signingInput, signer);
+		return sign(jwtInput, signer);
 	}
 	
 	
@@ -269,11 +292,11 @@ public class RSASSASigner extends RSASSAProvider implements JWSSigner {
 	}
 	
 	
-	private Base64URL sign(final byte[] signingInput, final Signature signer)
+	private Base64URL sign(final JWSInput jwsInput, final Signature signer)
 		throws JOSEException {
 		
 		try {
-			signer.update(signingInput);
+			jwsInput.apply(signer);
 			return Base64URL.encode(signer.sign());
 		} catch (SignatureException e) {
 			throw new JOSEException("RSA signature exception: " + e.getMessage(), e);

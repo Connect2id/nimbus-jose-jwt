@@ -18,14 +18,14 @@
 package com.nimbusds.jwt.proc;
 
 
-import java.util.*;
-
-import com.nimbusds.jwt.JWTClaimNames;
-import net.jcip.annotations.ThreadSafe;
-
 import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jose.util.CollectionUtils;
+import com.nimbusds.jwt.JWTClaimNames;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.util.DateUtils;
+import net.jcip.annotations.ThreadSafe;
+
+import java.util.*;
 
 
 /**
@@ -82,7 +82,7 @@ import com.nimbusds.jwt.util.DateUtils;
  *
  * @author Vladimir Dzhuvinov
  * @author Eugene Kuleshov
- * @version 2021-09-28
+ * @version 2025-11-06
  */
 @ThreadSafe
 public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWTClaimsSetVerifier<C>, ClockSkewAware {
@@ -211,7 +211,7 @@ public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWT
 		this.exactMatchClaims = exactMatchClaims != null ? exactMatchClaims : new JWTClaimsSet.Builder().build();
 		
 		Set<String> requiredClaimsCopy = new HashSet<>(this.exactMatchClaims.getClaims().keySet());
-		if (acceptedAudienceValues != null && ! acceptedAudienceValues.contains(null)) {
+		if (acceptedAudienceValues != null && ! CollectionUtils.containsNull(acceptedAudienceValues)) {
 			// check if an explicit aud is required
 			requiredClaimsCopy.add(JWTClaimNames.AUDIENCE);
 		}
@@ -279,9 +279,9 @@ public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWT
 	public void setMaxClockSkew(final int maxClockSkewSeconds) {
 		maxClockSkew = maxClockSkewSeconds;
 	}
-	
-	
-	@Override
+
+
+        @Override
 	public void verify(final JWTClaimsSet claimsSet, final C context)
 		throws BadJWTException {
 		
@@ -297,10 +297,10 @@ public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWT
 					}
 				}
 				if (! audMatch) {
-					throw new BadJWTException("JWT audience rejected: " + audList);
+					throw new BadJWTException("JWT aud claim rejected");
 				}
-			} else if (! acceptedAudienceValues.contains(null)) {
-				throw new BadJWTException("JWT missing required audience");
+			} else if (! CollectionUtils.containsNull(acceptedAudienceValues)) {
+				throw new BadJWTException("JWT missing required aud claim");
 			}
 		}
 		
@@ -326,8 +326,8 @@ public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWT
 		for (String exactMatch: exactMatchClaims.getClaims().keySet()) {
 			Object actualClaim = claimsSet.getClaim(exactMatch);
 			Object expectedClaim = exactMatchClaims.getClaim(exactMatch);
-			if (! actualClaim.equals(expectedClaim)) {
-				throw new BadJWTException("JWT " + exactMatch + " claim has value " + actualClaim + ", must be " + expectedClaim);
+			if (! Objects.equals(expectedClaim, actualClaim)) {
+				throw new BadJWTException("JWT " + exactMatch + " claim value rejected");
 			}
 		}
 		
@@ -339,7 +339,7 @@ public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWT
 			if (exp != null) {
 
 				if (! DateUtils.isAfter(exp, now, maxClockSkew)) {
-					throw new BadJWTException("Expired JWT");
+					throw new ExpiredJWTException("Expired JWT");
 				}
 			}
 

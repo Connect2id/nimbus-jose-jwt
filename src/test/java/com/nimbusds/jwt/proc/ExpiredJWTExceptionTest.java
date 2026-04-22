@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2021, Connect2id Ltd.
+ * Copyright 2012-2025, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -15,7 +15,21 @@
  * specific language governing permissions and limitations under the License.
  */
 
-/**
- * BouncyCastle JCA provider singletons.
- */
-package com.nimbusds.jose.crypto.bc;
+package com.nimbusds.jwt.proc;
+
+import org.junit.Test;
+
+import static org.junit.Assert.*;
+
+
+public class ExpiredJWTExceptionTest {
+
+
+        @Test
+        public void constructor() {
+
+                String msg = "Expired JWT";
+                ExpiredJWTException ex = new ExpiredJWTException(msg);
+                assertEquals(msg, ex.getMessage());
+        }
+}

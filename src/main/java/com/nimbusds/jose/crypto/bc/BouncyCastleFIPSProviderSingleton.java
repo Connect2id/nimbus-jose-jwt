@@ -18,7 +18,8 @@
 package com.nimbusds.jose.crypto.bc;
 
 
-import org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider;
+import java.security.Provider;
+import java.security.Security;
 
 
 /**
@@ -42,6 +43,7 @@ import org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider;
  * dependency must not be present to prevent class conflicts!
  *
  * @author Vladimir Dzhuvinov
+ * @version 2025-01-02
  */
 public final class BouncyCastleFIPSProviderSingleton {
 
@@ -49,7 +51,7 @@ public final class BouncyCastleFIPSProviderSingleton {
 	/**
 	 * The BouncyCastle FIPS provider, lazily instantiated.
 	 */
-	private static BouncyCastleFipsProvider bouncyCastleFIPSProvider;
+	private static Provider bouncyCastleFIPSProvider;
 
 
 	/**
@@ -63,10 +65,10 @@ public final class BouncyCastleFIPSProviderSingleton {
 	 *
 	 * @return The BouncyCastle FIPS JCA provider instance.
 	 */
-	public static BouncyCastleFipsProvider getInstance() {
-		
+	public static Provider getInstance() {
+
 		if (bouncyCastleFIPSProvider == null) {
-			bouncyCastleFIPSProvider = new BouncyCastleFipsProvider();
+			bouncyCastleFIPSProvider = Security.getProvider("BCFIPS");
 		}
 		return bouncyCastleFIPSProvider;
 	}
