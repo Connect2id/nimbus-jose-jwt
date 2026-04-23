@@ -484,7 +484,9 @@ public class JWKSourceBuilderIntegrationTest {
 
 			final List<Event<CachingJWKSetSource<SecurityContext>, SecurityContext>> cacheEvents = new LinkedList<>();
 
-			final List<HealthReport<JWKSetSourceWithHealthStatusReporting<SecurityContext>, SecurityContext>> healthReports = new ArrayList<>();
+			final List<HealthReport<JWKSetSourceWithHealthStatusReporting<SecurityContext>, SecurityContext>> healthReports = new LinkedList<>();
+
+			final List<Event<OutageTolerantJWKSetSource<SecurityContext>, SecurityContext>> outageEvents = new LinkedList<>();
 
 			JWKSource<SecurityContext> source = JWKSourceBuilder.create(jwkSetURL)
 					.rateLimited(false)
@@ -496,25 +498,26 @@ public class JWKSourceBuilderIntegrationTest {
 					.healthReporting(new HealthReportListener<JWKSetSourceWithHealthStatusReporting<SecurityContext>, SecurityContext>() {
 						@Override
 						public void notify(HealthReport<JWKSetSourceWithHealthStatusReporting<SecurityContext>, SecurityContext> healthReport) {
-							synchronized (healthReports) {
-								healthReports.add(healthReport);
-							}
+							healthReports.add(healthReport);
 						}
 					})
 					.refreshAheadCache(JWKSourceBuilder.DEFAULT_REFRESH_AHEAD_TIME,
 						new EventListener<CachingJWKSetSource<SecurityContext>, SecurityContext>() {
 							@Override
 							public void notify(Event<CachingJWKSetSource<SecurityContext>, SecurityContext> event) {
-								synchronized (cacheEvents) {
-									cacheEvents.add(event);
-								}
+								cacheEvents.add(event);
 							}
 						},
 						threadPoolExecutor,
 						false,
 						null,
 						false)
-					.outageTolerant(true)
+					.outageTolerant(-1L, new EventListener<OutageTolerantJWKSetSource<SecurityContext>, SecurityContext>() {
+						@Override
+						public void notify(Event<OutageTolerantJWKSetSource<SecurityContext>, SecurityContext> event) {
+							outageEvents.add(event);
+						}
+					})
 					.build();
 
 			assertTrue(healthReports.isEmpty());
@@ -537,6 +540,7 @@ public class JWKSourceBuilderIntegrationTest {
 			assertAllHealthy(healthReports);
 
 			assertEquals(2, cacheEvents.size());
+			assertEquals(0, outageEvents.size());
 
 			// Start of outage.
 
@@ -558,6 +562,7 @@ public class JWKSourceBuilderIntegrationTest {
 			assertTrue(cacheEvents.get(4) instanceof CachingJWKSetSource.RefreshCompletedEvent);
 			assertTrue(cacheEvents.get(5) instanceof RefreshAheadCachingJWKSetSource.ScheduledRefreshCompletedEvent);
 			assertEquals(6, cacheEvents.size());
+			assertEquals(1, outageEvents.size());
 
 			// Still returns from cache
 			List<JWK> jwksFromFallback = source.get(new JWKSelector(new JWKMatcher.Builder().keyID(EC_JWK_1.getKeyID()).build()), CONTEXT);
@@ -590,6 +595,7 @@ public class JWKSourceBuilderIntegrationTest {
 			assertEquals(Collections.singletonList(EC_JWK_2), jwks);
 
 			assertEquals(10, cacheEvents.size());
+			assertEquals(1, outageEvents.size());
 
 			assertAllHealthy(healthReports);
 		} finally {
@@ -654,7 +660,9 @@ public class JWKSourceBuilderIntegrationTest {
 
 			final List<Event<CachingJWKSetSource<SecurityContext>, SecurityContext>> cacheEvents = new LinkedList<>();
 
-			final List<HealthReport<JWKSetSourceWithHealthStatusReporting<SecurityContext>, SecurityContext>> healthReports = new ArrayList<>();
+			final List<HealthReport<JWKSetSourceWithHealthStatusReporting<SecurityContext>, SecurityContext>> healthReports = new LinkedList<>();
+
+			final List<Event<OutageTolerantJWKSetSource<SecurityContext>, SecurityContext>> outageEvents = new LinkedList<>();
 
 			long delayBetweenBackgroundRefreshes = 100;
 
@@ -668,9 +676,7 @@ public class JWKSourceBuilderIntegrationTest {
 					.healthReporting(new HealthReportListener<JWKSetSourceWithHealthStatusReporting<SecurityContext>, SecurityContext>() {
 						@Override
 						public void notify(HealthReport<JWKSetSourceWithHealthStatusReporting<SecurityContext>, SecurityContext> healthReport) {
-							synchronized (healthReports) {
-								healthReports.add(healthReport);
-							}
+							healthReports.add(healthReport);
 						}
 					})
 					// how can we set the refreshAheadTime so that it triggers (almost) right away?
@@ -681,21 +687,24 @@ public class JWKSourceBuilderIntegrationTest {
 							new EventListener<CachingJWKSetSource<SecurityContext>, SecurityContext>() {
 								@Override
 								public void notify(Event<CachingJWKSetSource<SecurityContext>, SecurityContext> event) {
-									synchronized (cacheEvents) {
-										cacheEvents.add(event);
-									}
+									cacheEvents.add(event);
 								}
 							},
 							threadPoolExecutor,
 							false,
 							scheduledExecutorService,
 							false)
-					.outageTolerant(true)
+					.outageTolerant(-1L, new EventListener<OutageTolerantJWKSetSource<SecurityContext>, SecurityContext>() {
+						@Override
+						public void notify(Event<OutageTolerantJWKSetSource<SecurityContext>, SecurityContext> event) {
+							outageEvents.add(event);
+						}
+					})
 					.build();
 
 			assertTrue(healthReports.isEmpty());
 
-			// Retrieve and cache
+			// Retrieve and cache (1st request - 200 OK)
 			List<JWK> jwks = source.get(new JWKSelector(new JWKMatcher.Builder().keyID(EC_JWK_1.getKeyID()).build()), CONTEXT);
 			assertEquals(Collections.singletonList(EC_JWK_1), jwks);
 
@@ -703,8 +712,10 @@ public class JWKSourceBuilderIntegrationTest {
 			assertTrue(cacheEvents.get(1) instanceof RefreshAheadCachingJWKSetSource.RefreshScheduledEvent);
 			assertTrue(cacheEvents.get(2) instanceof CachingJWKSetSource.RefreshCompletedEvent);
 			assertEquals(3, cacheEvents.size());
+			assertEquals(0, outageEvents.size());
 
-			// wait for scheduled job to fire + resulting executor job
+			// Start of outage.
+			// wait for scheduled job to fire + resulting executor job (2nd request - 404 Not Found)
 			int scheduledExecutorJobCountBeforeWait = scheduledExecutorJobCount.get();
 			int executorJobCountBeforeWait = executorJobCount.get();
 			synchronized(scheduledExecutorSynchronizationLock) {
@@ -731,35 +742,11 @@ public class JWKSourceBuilderIntegrationTest {
 			assertTrue(cacheEvents.get(7) instanceof RefreshAheadCachingJWKSetSource.ScheduledRefreshCompletedEvent);
 
 			assertEquals(8, cacheEvents.size());
-
-			// Start of outage.
-
-			// Wait for the next refresh-ahead background job.
-			scheduledExecutorJobCountBeforeWait = scheduledExecutorJobCount.get();
-			executorJobCountBeforeWait = executorJobCount.get();
-			synchronized(scheduledExecutorSynchronizationLock) {
-				scheduledExecutorSynchronizationLock.wait(delayBetweenBackgroundRefreshes * 10);
-			}
-			synchronized(executorSynchronizationLock) {
-				executorSynchronizationLock.wait(delayBetweenBackgroundRefreshes * 10);
-			}
-			assertTrue(executorJobCountBeforeWait < executorJobCount.get());
-			assertTrue(scheduledExecutorJobCountBeforeWait < scheduledExecutorJobCount.get());
-
-			// Still returns from cache
-			List<JWK> jwksFromFallback = source.get(new JWKSelector(new JWKMatcher.Builder().keyID(EC_JWK_1.getKeyID()).build()), CONTEXT);
-			assertEquals(Collections.singletonList(EC_JWK_1), jwksFromFallback);
-			assertNotSame(jwks, jwksFromFallback);
-
-			assertTrue(cacheEvents.get(8) instanceof RefreshAheadCachingJWKSetSource.ScheduledRefreshInitiatedEvent);
-			assertTrue(cacheEvents.get(9) instanceof CachingJWKSetSource.RefreshInitiatedEvent);
-			assertTrue(cacheEvents.get(10) instanceof RefreshAheadCachingJWKSetSource.RefreshScheduledEvent);
-			assertTrue(cacheEvents.get(11) instanceof CachingJWKSetSource.RefreshCompletedEvent);
-			assertTrue(cacheEvents.get(12) instanceof RefreshAheadCachingJWKSetSource.ScheduledRefreshCompletedEvent);
+			assertEquals(1, outageEvents.size());
 
 			// End of outage.
 
-			// Wait for the next refresh-ahead background job.
+			// Wait for the next refresh-ahead background job. (3rd request - 200 OK)
 			scheduledExecutorJobCountBeforeWait = scheduledExecutorJobCount.get();
 			executorJobCountBeforeWait = executorJobCount.get();
 			synchronized(scheduledExecutorSynchronizationLock) {
@@ -777,12 +764,13 @@ public class JWKSourceBuilderIntegrationTest {
 			jwks = source.get(new JWKSelector(new JWKMatcher.Builder().keyID(EC_JWK_2.getKeyID()).build()), CONTEXT);
 			assertEquals(Collections.singletonList(EC_JWK_2), jwks);
 
-			assertTrue(cacheEvents.get(13) instanceof RefreshAheadCachingJWKSetSource.ScheduledRefreshInitiatedEvent);
-			assertTrue(cacheEvents.get(14) instanceof CachingJWKSetSource.RefreshInitiatedEvent);
-			assertTrue(cacheEvents.get(15) instanceof RefreshAheadCachingJWKSetSource.RefreshScheduledEvent);
-			assertTrue(cacheEvents.get(16) instanceof CachingJWKSetSource.RefreshCompletedEvent);
-			assertTrue(cacheEvents.get(17) instanceof RefreshAheadCachingJWKSetSource.ScheduledRefreshCompletedEvent);
-			assertEquals(18, cacheEvents.size());
+			assertTrue(cacheEvents.get(8) instanceof RefreshAheadCachingJWKSetSource.ScheduledRefreshInitiatedEvent);
+			assertTrue(cacheEvents.get(9) instanceof CachingJWKSetSource.RefreshInitiatedEvent);
+			assertTrue(cacheEvents.get(10) instanceof RefreshAheadCachingJWKSetSource.RefreshScheduledEvent);
+			assertTrue(cacheEvents.get(11) instanceof CachingJWKSetSource.RefreshCompletedEvent);
+			assertTrue(cacheEvents.get(12) instanceof RefreshAheadCachingJWKSetSource.ScheduledRefreshCompletedEvent);
+			assertEquals(13, cacheEvents.size());
+			assertEquals(1, outageEvents.size());
 
 			assertAllHealthy(healthReports);
 		} finally {
