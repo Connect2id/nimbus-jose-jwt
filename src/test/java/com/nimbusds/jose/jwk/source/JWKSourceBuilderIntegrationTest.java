@@ -730,8 +730,9 @@ public class JWKSourceBuilderIntegrationTest {
 			assertAllHealthy(healthReports);
 
 			// Return from cache
-			jwks = source.get(new JWKSelector(new JWKMatcher.Builder().keyID(EC_JWK_1.getKeyID()).build()), CONTEXT);
-			assertEquals(Collections.singletonList(EC_JWK_1), jwks);
+			List<JWK> jwksFromFallback = source.get(new JWKSelector(new JWKMatcher.Builder().keyID(EC_JWK_1.getKeyID()).build()), CONTEXT);
+			assertEquals(Collections.singletonList(EC_JWK_1), jwksFromFallback);
+			assertNotSame(jwks, jwksFromFallback);
 
 			assertAllHealthy(healthReports);
 
