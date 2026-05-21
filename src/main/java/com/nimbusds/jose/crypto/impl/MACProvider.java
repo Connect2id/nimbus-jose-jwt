@@ -190,8 +190,7 @@ public abstract class MACProvider extends BaseJWSProvider {
 	 * Creates a new Message Authentication (MAC) provider.
 	 *
 	 * @param secretKey The secret key. Must be at least 256 bits long and
-	 *                  not {@code null}.S algorithms. Must not be
-	 *                  {@code null}.
+	 *                  not {@code null}. Must not be {@code null}.
 	 *
 	 * @throws KeyLengthException If the secret length is shorter than the
 	 *                            minimum 256-bit requirement.
