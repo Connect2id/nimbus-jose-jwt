@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,19 +18,6 @@
 package com.nimbusds.jose.crypto;
 
 
-import java.math.BigInteger;
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.Signature;
-import java.security.interfaces.ECPrivateKey;
-import java.security.interfaces.ECPublicKey;
-import java.text.ParseException;
-import java.util.Arrays;
-import java.util.LinkedList;
-import java.util.List;
-
-import junit.framework.TestCase;
-
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.crypto.impl.ECDSA;
@@ -42,17 +29,34 @@ import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.BigIntegerUtils;
 import com.nimbusds.jose.util.ByteUtils;
 import com.nimbusds.jose.util.StandardCharset;
+import com.nimbusds.jwt.JWTClaimNames;
+import com.nimbusds.jwt.util.DateUtils;
+import junit.framework.TestCase;
+import org.junit.Assert;
+import org.junit.Test;
+
+import java.math.BigInteger;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
+import java.security.interfaces.ECPrivateKey;
+import java.security.interfaces.ECPublicKey;
+import java.text.ParseException;
+import java.util.*;
+
+import static org.junit.Assert.*;
 
 
 /**
  * Tests the static ECDSA utilities.
  *
- * @version 2024-05-08
+ * @version 2026-05-21
  */
-public class ECDSATest extends TestCase {
+public class ECDSATest {
 
 
-	public void testResolveAlgFromCurve()
+        @Test
+        public void testResolveAlgFromCurve()
 		throws JOSEException {
 
 		assertEquals(JWSAlgorithm.ES256, ECDSA.resolveAlgorithm(Curve.P_256));
@@ -69,7 +73,8 @@ public class ECDSATest extends TestCase {
 	}
 
 
-	public void testResolveAlgFromECKey_P256()
+        @Test
+        public void testResolveAlgFromECKey_P256()
 		throws Exception {
 
 		KeyPair keyPair = ECDSARoundTripTest.createECKeyPair(ECDSARoundTripTest.EC256SPEC);
@@ -81,7 +86,8 @@ public class ECDSATest extends TestCase {
 	}
 
 
-	public void testResolveAlgFromECKey_P256K()
+        @Test
+        public void testResolveAlgFromECKey_P256K()
 		throws Exception {
 
 		KeyPair keyPair = ECDSARoundTripTest.createECKeyPair(ECDSARoundTripTest.EC256KSPEC, BouncyCastleProviderSingleton.getInstance());
@@ -93,7 +99,8 @@ public class ECDSATest extends TestCase {
 	}
 
 
-	public void testResolveAlgFromECKey_P384()
+        @Test
+        public void testResolveAlgFromECKey_P384()
 		throws Exception {
 
 		KeyPair keyPair = ECDSARoundTripTest.createECKeyPair(ECDSARoundTripTest.EC384SPEC);
@@ -105,7 +112,8 @@ public class ECDSATest extends TestCase {
 	}
 
 
-	public void testResolveAlgFromECKey_P521()
+        @Test
+        public void testResolveAlgFromECKey_P521()
 		throws Exception {
 
 		KeyPair keyPair = ECDSARoundTripTest.createECKeyPair(ECDSARoundTripTest.EC512SPEC);
@@ -115,9 +123,10 @@ public class ECDSATest extends TestCase {
 		assertEquals(JWSAlgorithm.ES512, ECDSA.resolveAlgorithm(publicKey));
 		assertEquals(JWSAlgorithm.ES512, ECDSA.resolveAlgorithm(privateKey));
 	}
-	
-	
-	public void test_default_JCE_for_CVE_2022_21449__zeroSignature() throws Exception {
+
+
+        @Test
+        public void test_default_JCE_for_CVE_2022_21449__zeroSignature() throws Exception {
 		
 		KeyPair keyPair = KeyPairGenerator.getInstance("EC").generateKeyPair();
 		
@@ -130,9 +139,10 @@ public class ECDSATest extends TestCase {
 		boolean verify = signature.verify(blankSignature);
 		assertFalse("Your Java runtime is vulnerable to CVE-2022-21449 - Upgrade to a patched Java version!!!", verify);
 	}
-	
-	
-	public void test_CVE_2022_21449__zeroSignature() throws ParseException, JOSEException {
+
+
+        @Test
+        public void test_CVE_2022_21449__zeroSignature() throws ParseException, JOSEException {
 		
 		for (JWSAlgorithm jwsAlg: Arrays.asList(JWSAlgorithm.ES256, JWSAlgorithm.ES384, JWSAlgorithm.ES512)) {
 			
@@ -147,9 +157,10 @@ public class ECDSATest extends TestCase {
 			assertFalse(JWSObject.parse(jwsString).verify(new ECDSAVerifier(new ECKeyGenerator(curve).generate().toPublicJWK())));
 		}
 	}
-	
-	
-	public void test_CVE_2022_21449__r_and_s_equal_N() throws ParseException, JOSEException {
+
+
+        @Test
+        public void test_CVE_2022_21449__r_and_s_equal_N() throws ParseException, JOSEException {
 		
 		for (JWSAlgorithm jwsAlg: Arrays.asList(JWSAlgorithm.ES256, JWSAlgorithm.ES384, JWSAlgorithm.ES512)) {
 			
@@ -176,9 +187,10 @@ public class ECDSATest extends TestCase {
 			assertFalse(JWSObject.parse(jwsString).verify(new ECDSAVerifier(new ECKeyGenerator(curve).generate().toPublicJWK())));
 		}
 	}
-	
-	
-	public void testIsLegalSignature_zeroFilled() throws JOSEException {
+
+
+        @Test
+        public void testIsLegalSignature_zeroFilled() throws JOSEException {
 		
 		int nMaxArraySize = ECDSA.getSignatureByteArrayLength(JWSAlgorithm.ES512);
 		
@@ -197,9 +209,10 @@ public class ECDSATest extends TestCase {
 			}
 		}
 	}
-	
-	
-	public void testIsLegalSignature_unsupportedJWSAlg() {
+
+
+        @Test
+        public void testIsLegalSignature_unsupportedJWSAlg() {
 		
 		List<JWSAlgorithm> jwsAlgorithmList = new LinkedList<>();
 		jwsAlgorithmList.addAll(JWSAlgorithm.Family.RSA);
@@ -218,9 +231,10 @@ public class ECDSATest extends TestCase {
 			}
 		}
 	}
-	
-	
-	public void testIsLegalSignature_illegalSignatureLength() throws JOSEException {
+
+
+        @Test
+        public void testIsLegalSignature_illegalSignatureLength() throws JOSEException {
 		
 		ECKey ecJWK = new ECKeyGenerator(Curve.P_384).generate();
 		JWSObject jwsObject = new JWSObject(new JWSHeader(JWSAlgorithm.ES384), new Payload("Hello, world!"));
@@ -240,9 +254,10 @@ public class ECDSATest extends TestCase {
 			assertEquals("Illegal signature length", e.getMessage());
 		}
 	}
-	
-	
-	public void testIsLegalSignature_rZero() throws JOSEException {
+
+
+        @Test
+        public void testIsLegalSignature_rZero() throws JOSEException {
 		
 		for (JWSAlgorithm jwsAlg: Arrays.asList(JWSAlgorithm.ES256, JWSAlgorithm.ES384, JWSAlgorithm.ES512)) {
 			
@@ -261,9 +276,10 @@ public class ECDSATest extends TestCase {
 			}
 		}
 	}
-	
-	
-	public void testIsLegalSignature_sZero() throws JOSEException {
+
+
+        @Test
+        public void testIsLegalSignature_sZero() throws JOSEException {
 		
 		for (JWSAlgorithm jwsAlg: Arrays.asList(JWSAlgorithm.ES256, JWSAlgorithm.ES384, JWSAlgorithm.ES512)) {
 			
@@ -282,9 +298,10 @@ public class ECDSATest extends TestCase {
 			}
 		}
 	}
-	
-	
-	public void testIsLegalSignature_rEqualsN() throws JOSEException {
+
+
+        @Test
+        public void testIsLegalSignature_rEqualsN() throws JOSEException {
 		
 		for (JWSAlgorithm jwsAlg: Arrays.asList(JWSAlgorithm.ES256, JWSAlgorithm.ES384, JWSAlgorithm.ES512)) {
 			
@@ -308,9 +325,10 @@ public class ECDSATest extends TestCase {
 			}
 		}
 	}
-	
-	
-	public void testIsLegalSignature_sEqualsN() throws JOSEException {
+
+
+        @Test
+        public void testIsLegalSignature_sEqualsN() throws JOSEException {
 		
 		for (JWSAlgorithm jwsAlg: Arrays.asList(JWSAlgorithm.ES256, JWSAlgorithm.ES384, JWSAlgorithm.ES512)) {
 			
@@ -333,5 +351,41 @@ public class ECDSATest extends TestCase {
 				assertEquals("S and R must not exceed N", e.getMessage());
 			}
 		}
+	}
+
+
+	@Test
+	public void testWithDetachedSignatureAndCriticalParams()
+		throws Exception {
+
+		KeyPair keyPair = ECDSARoundTripTest.createECKeyPair(ECDSARoundTripTest.EC256SPEC);
+		ECPublicKey publicKey = (ECPublicKey) keyPair.getPublic();
+		ECPrivateKey privateKey = (ECPrivateKey) keyPair.getPrivate();
+
+		JWSSigner signer = new ECDSASigner(privateKey);
+
+		Map<String, Object> criticalParameters = new HashMap<>();
+		criticalParameters.put(JWTClaimNames.ISSUER, "https://issuer.example.com");
+		criticalParameters.put(JWTClaimNames.ISSUED_AT, DateUtils.toSecondsSinceEpoch(new Date()));
+
+		Payload payload = new Payload("Hello, world!");
+
+		JWSObject jwsObject = new JWSObject(
+			new JWSHeader.Builder(JWSAlgorithm.ES256)
+				.base64URLEncodePayload(false)
+				.criticalParams(criticalParameters.keySet())
+				.customParams(criticalParameters)
+				.build(),
+			payload);
+
+		jwsObject.sign(signer);
+
+		String jwsString = jwsObject.serialize(true);
+
+		JWSVerifier jwsVerifier = new ECDSAVerifier(publicKey, criticalParameters.keySet());
+
+		JWSObject parsedJWSObject = JWSObject.parse(jwsString, payload);
+
+		assertTrue(parsedJWSObject.verify(jwsVerifier));
 	}
 }

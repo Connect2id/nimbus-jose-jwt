@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,31 +18,40 @@
 package com.nimbusds.jose.crypto;
 
 
-import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.impl.HMAC;
+import com.nimbusds.jose.jwk.OctetSequenceKey;
+import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.ByteUtils;
 import com.nimbusds.jose.util.StandardCharset;
-import junit.framework.TestCase;
-import org.junit.Assert;
+import com.nimbusds.jwt.JWTClaimNames;
+import com.nimbusds.jwt.util.DateUtils;
+import org.junit.Test;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.security.Provider;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.Assert.*;
 
 
 /**
  * Tests the HMAC helper class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2023-09-14
+ * @version 2026-05-21
  */
-public class HMACTest extends TestCase {
+public class HMACTest {
 
 
-	public void testVector()
+        @Test
+        public void testVector()
 		throws Exception {
 
 		// Vectors from http://openidtest.uninett.no/jwt#
@@ -62,20 +71,21 @@ public class HMACTest extends TestCase {
 
 			// Key is byte[]
 			computedMac = HMAC.compute("HMACSHA256", key, msg, provider);
-			Assert.assertArrayEquals(mac, computedMac);
+			assertArrayEquals(mac, computedMac);
 
 			// Key is SecretKey
 			computedMac = HMAC.compute(new SecretKeySpec(key, "HMACSHA256"), msg, provider);
-			Assert.assertArrayEquals(mac, computedMac);
+			assertArrayEquals(mac, computedMac);
 
 			// Key is SecretKey with alg override
 			computedMac = HMAC.compute("HMACSHA256", new SecretKeySpec(key, "xxx"), msg, provider);
-			Assert.assertArrayEquals(mac, computedMac);
+			assertArrayEquals(mac, computedMac);
 		}
 	}
-	
-	
-	public void testDifferentHMACWithLongerKey()
+
+
+        @Test
+        public void testDifferentHMACWithLongerKey()
 		throws Exception {
 		
 		byte[] secret = new byte[32];
@@ -89,7 +99,8 @@ public class HMACTest extends TestCase {
 	}
 
 
-	public void testGetInitMac_unsupportedAlgorithm() {
+        @Test
+        public void testGetInitMac_unsupportedAlgorithm() {
 
 		byte[] key = "1879197b29d8ec57".getBytes(StandardCharset.UTF_8);
 
@@ -106,5 +117,40 @@ public class HMACTest extends TestCase {
 		} catch (JOSEException e) {
 			assertEquals("Unsupported HMAC algorithm: Algorithm xxx not available", e.getMessage());
 		}
+	}
+
+
+	@Test
+	public void testWithDetachedSignatureAndCriticalParams()
+		throws Exception {
+
+		OctetSequenceKey key = new OctetSequenceKeyGenerator(256)
+			.generate();
+
+		JWSSigner signer = new MACSigner(key);
+
+		Map<String, Object> criticalParameters = new HashMap<>();
+		criticalParameters.put(JWTClaimNames.ISSUER, "https://issuer.example.com");
+		criticalParameters.put(JWTClaimNames.ISSUED_AT, DateUtils.toSecondsSinceEpoch(new Date()));
+
+		Payload payload = new Payload("Hello, world!");
+
+		JWSObject jwsObject = new JWSObject(
+			new JWSHeader.Builder(JWSAlgorithm.HS256)
+				.base64URLEncodePayload(false)
+				.criticalParams(criticalParameters.keySet())
+				.customParams(criticalParameters)
+				.build(),
+			payload);
+
+		jwsObject.sign(signer);
+
+		String jwsString = jwsObject.serialize(true);
+
+		JWSVerifier jwsVerifier = new MACVerifier(key, criticalParameters.keySet());
+
+		JWSObject parsedJWSObject = JWSObject.parse(jwsString, payload);
+
+		assertTrue(parsedJWSObject.verify(jwsVerifier));
 	}
 }

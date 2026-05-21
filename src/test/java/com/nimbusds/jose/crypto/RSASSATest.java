@@ -18,6 +18,18 @@
 package com.nimbusds.jose.crypto;
 
 
+import com.nimbusds.jose.*;
+import com.nimbusds.jose.crypto.bc.BouncyCastleFIPSProviderSingleton;
+import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
+import com.nimbusds.jose.crypto.opts.UserAuthenticationRequired;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.RSAKeyTest;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.util.Base64URL;
+import com.nimbusds.jwt.JWTClaimNames;
+import com.nimbusds.jwt.util.DateUtils;
+import org.junit.Test;
+
 import java.math.BigInteger;
 import java.security.*;
 import java.security.interfaces.RSAPrivateCrtKey;
@@ -30,19 +42,6 @@ import java.text.ParseException;
 import java.util.*;
 
 import static org.junit.Assert.*;
-
-import org.junit.Test;
-
-import com.nimbusds.jose.*;
-import com.nimbusds.jose.crypto.bc.BouncyCastleFIPSProviderSingleton;
-import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
-import com.nimbusds.jose.crypto.opts.UserAuthenticationRequired;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.RSAKeyTest;
-import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
-import com.nimbusds.jose.util.Base64URL;
-import com.nimbusds.jwt.JWTClaimNames;
-import com.nimbusds.jwt.util.DateUtils;
 
 
 /**
