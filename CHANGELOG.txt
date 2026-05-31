@@ -1834,7 +1834,7 @@ version 9.40 (2024-06-06)
       critPolicy.getDeferredCriticalHeaderParams(), not
       critPolicy.getProcessedCriticalHeaderParams() (iss #612).
 
-11.0 (2026-05-21)
+11.0 (2026-05-31)
     * Compile source and target bumped from Java 7 to Java 8.
     * Optimises JWS input composition for unencoded payloads (RFC 7797) to
       conserve memory and CPU cycles. Introduces a helper JWSInput interface
@@ -1847,3 +1847,13 @@ version 9.40 (2024-06-06)
     * Adds JWKSet.getKeysByAlgorithm(JWSAlgorithm) method.
     * Adds JWKSet.getKeysByAlgorithm(JWSAlgorithm,)
     * Adds JSONObjectUtils.getEpochSecondAsInstant static method.
+    * Fixes health status reporting when RefreshAheadCachingJWKSetSource,
+      JWKSetSourceWithHealthStatusReporting and OutageTolerantJWKSetSource are
+      used together. A failed refresh-ahead background update could previously
+      cause JWKSetSourceWithHealthStatusReporting to mark the JWK set source as
+      UNHEALTHY, even though OutageTolerantJWKSetSource was still within its
+      configured outage tolerance window and regular JWT validation could
+      continue using the cached JWK set. Refresh-ahead failures that are
+      covered by outage tolerance no longer cause the health status to become
+      unhealthy before the outage tolerance period has been exceeded (iss
+      #619).
