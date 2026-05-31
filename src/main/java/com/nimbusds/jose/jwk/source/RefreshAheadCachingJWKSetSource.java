@@ -451,7 +451,8 @@ public class RefreshAheadCachingJWKSetSource<C extends SecurityContext> extends 
 							eventListener.notify(new ScheduledRefreshInitiatedEvent<>(that, context));
 						}
 						
-						JWKSet jwkSet = RefreshAheadCachingJWKSetSource.this.loadJWKSetBlocking(JWKSetCacheRefreshEvaluator.forceRefresh(), currentTime, context);
+						JWKSetCacheRefreshEvaluator evaluator = JWKSetCacheRefreshEvaluator.referenceComparison(cache.get());
+						JWKSet jwkSet = RefreshAheadCachingJWKSetSource.this.loadJWKSetBlocking(evaluator, currentTime, context);
 						
 						if (eventListener != null) {
 							eventListener.notify(new ScheduledRefreshCompletedEvent<>(that, jwkSet, context));

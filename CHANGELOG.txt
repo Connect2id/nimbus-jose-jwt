@@ -1838,3 +1838,15 @@ version 9.40 (2024-06-06)
     * Adds X509CertUtils.computeSHA1Thumbprint(X509Certificate) method to
       compute the SHA-1 thumbprint of an X.509 certificate for the "x5t" (X.509
       certificate SHA-1 thumbprint) JWK and JOSE header parameter.
+
+10.9.1 (2026-05-31)
+    * Fixes health status reporting when RefreshAheadCachingJWKSetSource,
+      JWKSetSourceWithHealthStatusReporting and OutageTolerantJWKSetSource are
+      used together. A failed refresh-ahead background update could previously
+      cause JWKSetSourceWithHealthStatusReporting to mark the JWK set source as
+      UNHEALTHY, even though OutageTolerantJWKSetSource was still within its
+      configured outage tolerance window and regular JWT validation could
+      continue using the cached JWK set. Refresh-ahead failures that are
+      covered by outage tolerance no longer cause the health status to become
+      unhealthy before the outage tolerance period has been exceeded (iss
+      #619).
