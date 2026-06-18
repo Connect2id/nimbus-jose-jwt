@@ -150,7 +150,8 @@ public final class Payload implements Serializable {
 	 *
 	 * @param bytes The byte array to convert. May be {@code null}.
 	 *
-	 * @return The resulting string, {@code null} if conversion failed.
+	 * @return The resulting string, {@code null} if the input is
+	 *         {@code null}.
 	 */
 	private static String byteArrayToString(final byte[] bytes) {
 
@@ -163,7 +164,8 @@ public final class Payload implements Serializable {
 	 *
 	 * @param string The string to convert. May be {@code null}.
 	 *
-	 * @return The resulting byte array, {@code null} if conversion failed.
+	 * @return The resulting byte array, {@code null} if the input is
+	 *         {@code null}.
 	 */
 	private static byte[] stringToByteArray(final String string) {
 
