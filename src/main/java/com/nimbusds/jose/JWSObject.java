@@ -59,7 +59,7 @@ public class JWSObject extends JOSEObject {
 		
 		
 		/**
-		 * The JWS secured object is signed but its signature is not
+		 * The JWS secured object is signed, but its signature is not
 		 * verified.
 		 */
 		SIGNED,
