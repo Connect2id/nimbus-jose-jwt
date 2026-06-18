@@ -162,7 +162,7 @@ public abstract class JOSEObject implements Serializable {
 	 * @see #getParsedParts
 	 * 
 	 * @return The parsed string used to create this JOSE object, 
-	 *         {@code null} if the object was creates from scratch.
+	 *         {@code null} if the object was created from scratch.
 	 */
 	public String getParsedString() {
 
