@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,28 +18,27 @@
 package com.nimbusds.jose;
 
 
-import java.text.ParseException;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
-
-import junit.framework.TestCase;
-
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.StandardCharset;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.jwt.util.DateUtils;
+import org.junit.Test;
+
+import java.text.ParseException;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.Assert.*;
 
 
-/**
- * Tests the JOSE payload class.
- */
-public class PayloadTest extends TestCase {
+public class PayloadTest {
 
 
-	public void testJWSObject()
+        @Test
+        public void testJWSObject()
 		throws Exception {
 
 		// From http://tools.ietf.org/html/rfc7515#appendix-A.1
@@ -61,7 +60,8 @@ public class PayloadTest extends TestCase {
 	}
 
 
-	public void testJWSObjectFromString() {
+        @Test
+        public void testJWSObjectFromString() {
 
 		// From http://tools.ietf.org/html/rfc7515#appendix-A.1
 		String s = "eyJ0eXAiOiJKV1QiLA0KICJhbGciOiJIUzI1NiJ9" +
@@ -81,7 +81,8 @@ public class PayloadTest extends TestCase {
 	}
 
 
-	public void testSignedJWT()
+        @Test
+        public void testSignedJWT()
 		throws Exception {
 
 		// From http://tools.ietf.org/html/rfc7515#appendix-A.1
@@ -106,7 +107,8 @@ public class PayloadTest extends TestCase {
 	}
 
 
-	public void testSignedJWTFromString()
+        @Test
+        public void testSignedJWTFromString()
 		throws Exception {
 
 		// From http://tools.ietf.org/html/rfc7515#appendix-A.1
@@ -130,7 +132,8 @@ public class PayloadTest extends TestCase {
 	}
 
 
-	public void testRejectUnsignedJWS() {
+        @Test
+        public void testRejectUnsignedJWS() {
 
 		try {
 			new Payload(new JWSObject(new JWSHeader(JWSAlgorithm.HS256), new Payload("test")));
@@ -141,7 +144,8 @@ public class PayloadTest extends TestCase {
 	}
 
 
-	public void testRejectUnsignedJWT() {
+        @Test
+        public void testRejectUnsignedJWT() {
 
 		try {
 			new Payload(new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), new JWTClaimsSet.Builder().build()));
@@ -152,7 +156,8 @@ public class PayloadTest extends TestCase {
 	}
 
 
-	public void testTransformer() {
+        @Test
+        public void testTransformer() {
 
 		PayloadTransformer<Integer> transformer = new PayloadTransformer<Integer>() {
 			@Override
@@ -168,9 +173,10 @@ public class PayloadTest extends TestCase {
 
 		assertEquals(new Integer(10), out);
 	}
-	
-	
-	public void testJWTClaimsSetPayloadWithTimestampClaim() throws ParseException {
+
+
+        @Test
+        public void testJWTClaimsSetPayloadWithTimestampClaim() throws ParseException {
 		
 		Date authTime = DateUtils.fromSecondsSinceEpoch(1518022800);
 		
@@ -188,9 +194,10 @@ public class PayloadTest extends TestCase {
 		
 		assertEquals("{\"auth_time\":1518022800}", payload.toString());
 	}
-	
-	
-	public void testJSONObjectPayloadWithTimestampMember() {
+
+
+        @Test
+        public void testJSONObjectPayloadWithTimestampMember() {
 		
 		Map<String, Object> jsonObject = new HashMap<>();
 		jsonObject.put("auth_time",1518022800L);
