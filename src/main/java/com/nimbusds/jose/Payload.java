@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -26,6 +26,7 @@ import net.jcip.annotations.Immutable;
 
 import java.io.Serializable;
 import java.text.ParseException;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
 
@@ -49,7 +50,7 @@ import java.util.Objects;
  * </pre>
  *
  * @author Vladimir Dzhuvinov
- * @version 2024-04-20
+ * @version 2026-06-18
  */
 @Immutable
 public final class Payload implements Serializable {
@@ -471,5 +472,28 @@ public final class Payload implements Serializable {
 	public <T> T toType(final PayloadTransformer<T> transformer) {
 
 		return transformer.transform(this);
+	}
+
+
+	@Override
+	public boolean equals(final Object object) {
+
+		if (this == object) {
+			return true;
+		}
+
+		if (! (object instanceof Payload)) {
+			return false;
+		}
+
+		Payload payload = (Payload)object;
+		return Arrays.equals(toBytes(), payload.toBytes());
+	}
+
+
+	@Override
+	public int hashCode() {
+
+		return Arrays.hashCode(toBytes());
 	}
 }

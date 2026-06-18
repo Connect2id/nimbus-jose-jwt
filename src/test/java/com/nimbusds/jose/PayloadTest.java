@@ -218,4 +218,45 @@ public class PayloadTest {
 		
 		assertEquals(jsonObject, payload.toJSONObject());
 	}
+
+
+	@Test
+	public void testEqualsAndHashCode_sameBytesDifferentOrigins() {
+
+		byte[] bytes = "Hello world!".getBytes(StandardCharset.UTF_8);
+
+		Payload stringPayload = new Payload("Hello world!");
+		Payload byteArrayPayload = new Payload(bytes);
+		Payload base64URLPayload = new Payload(Base64URL.encode(bytes));
+
+		assertEquals(stringPayload, byteArrayPayload);
+		assertEquals(byteArrayPayload, base64URLPayload);
+		assertEquals(stringPayload, base64URLPayload);
+
+		assertEquals(stringPayload.hashCode(), byteArrayPayload.hashCode());
+		assertEquals(byteArrayPayload.hashCode(), base64URLPayload.hashCode());
+		assertEquals(stringPayload.hashCode(), base64URLPayload.hashCode());
+	}
+
+
+	@Test
+	public void testEqualsAndHashCode_differentBytes() {
+
+		Payload payload = new Payload("Hello world!");
+		Payload otherPayload = new Payload("Goodbye world!");
+
+		assertFalse(payload.equals(otherPayload));
+		assertFalse(payload.hashCode() == otherPayload.hashCode());
+	}
+
+
+	@Test
+	public void testEquals_sameInstanceNullAndOtherType() {
+
+		Payload payload = new Payload("Hello world!");
+
+		assertEquals(payload, payload);
+		assertFalse(payload.equals(null));
+		assertFalse(payload.equals("Hello world!"));
+	}
 }

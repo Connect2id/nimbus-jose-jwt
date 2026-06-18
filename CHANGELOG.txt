@@ -1834,7 +1834,7 @@ version 9.40 (2024-06-06)
       critPolicy.getDeferredCriticalHeaderParams(), not
       critPolicy.getProcessedCriticalHeaderParams() (iss #612).
 
-11.0 (2026-05-31)
+11.0 (2026-06-18)
     * Compile source and target bumped from Java 7 to Java 8.
     * Optimises JWS input composition for unencoded payloads (RFC 7797) to
       conserve memory and CPU cycles. Introduces a helper JWSInput interface
@@ -1847,6 +1847,7 @@ version 9.40 (2024-06-06)
     * Adds JWKSet.getKeysByAlgorithm(JWSAlgorithm) method.
     * Adds JWKSet.getKeysByAlgorithm(JWSAlgorithm,)
     * Adds JSONObjectUtils.getEpochSecondAsInstant static method.
+    * Overrides equals and hashCode in Payload.
     * Fixes health status reporting when RefreshAheadCachingJWKSetSource,
       JWKSetSourceWithHealthStatusReporting and OutageTolerantJWKSetSource are
       used together. A failed refresh-ahead background update could previously
