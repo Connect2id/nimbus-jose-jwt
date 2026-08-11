@@ -18,6 +18,8 @@
 package com.nimbusds.jose.util;
 
 
+import com.nimbusds.jose.JWEObject;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -92,6 +94,30 @@ public class DeflateUtils {
 	public static byte[] decompress(final byte[] bytes)
 			throws IOException {
 
+		return decompress(bytes, JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH);
+	}
+
+
+	/**
+	 * Decompresses the specified byte array according to the DEFLATE
+	 * specification (RFC 1951), subject to a maximum output length.
+	 *
+	 * @param bytes The byte array to decompress. Must not be {@code null}.
+	 * @param maxLength The maximum allowed output length, in bytes. Must be
+	 *                  positive.
+	 *
+	 * @return The decompressed bytes.
+	 *
+	 * @throws IOException If decompression failed or the decompressed output
+	 *                     exceeds the specified maximum length.
+	 */
+	public static byte[] decompress(final byte[] bytes, final int maxLength)
+			throws IOException {
+
+		if (maxLength <= 0) {
+			throw new IllegalArgumentException("The maximum decompressed length must be a positive integer");
+		}
+
 		Inflater inflater = null;
 		InflaterInputStream inf = null;
 		try {
@@ -105,7 +131,10 @@ public class DeflateUtils {
 
 			int len;
 
-			while ((len = inf.read(buf)) > 0) {
+			while ((len = inf.read(buf)) != -1) {
+				if ((long) out.size() + len > maxLength) {
+					throw new IOException("Decompressed plain text exceeds the maximum allowed length of " + maxLength + " bytes");
+				}
 
 				out.write(buf, 0, len);
 			}

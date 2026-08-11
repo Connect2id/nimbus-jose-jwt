@@ -50,6 +50,16 @@ public class JWEObject extends JOSEObject {
 	 * The maximum allowed character length of compressed cipher text.
 	 */
 	public static final int MAX_COMPRESSED_CIPHER_TEXT_LENGTH = 100_000;
+
+
+	/**
+	 * The maximum allowed length of decompressed plain text, in bytes.
+	 *
+	 * <p>This is a defensive safety limit for compressed JWEs using
+	 * {@code "zip":"DEF"} so that maliciously crafted payloads cannot expand
+	 * without bound during inflation.
+	 */
+	public static final int MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH = 100_000_000;
 	
 	
 	/**

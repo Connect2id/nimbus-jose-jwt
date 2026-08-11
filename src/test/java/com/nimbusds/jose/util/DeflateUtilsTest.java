@@ -18,7 +18,6 @@
 package com.nimbusds.jose.util;
 
 
-import com.nimbusds.jose.util.DeflateUtils;
 import junit.framework.TestCase;
 
 
@@ -46,5 +45,19 @@ public class DeflateUtilsTest extends TestCase  {
 		assertEquals("text length check", text.length(), textDecompressed.length());
 
 		assertEquals("text comparison", text, textDecompressed);
+	}
+
+
+	public void testDeflateAndInflateWithLengthLimit()
+		throws Exception {
+
+		byte[] compressed = DeflateUtils.compress("aaaa".getBytes(StandardCharset.UTF_8));
+
+		try {
+			DeflateUtils.decompress(compressed, 3);
+			fail();
+		} catch (java.io.IOException e) {
+			assertEquals("Decompressed plain text exceeds the maximum allowed length of 3 bytes", e.getMessage());
+		}
 	}
 }

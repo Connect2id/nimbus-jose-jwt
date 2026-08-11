@@ -20,14 +20,19 @@ package com.nimbusds.jose;
 
 import com.nimbusds.jose.crypto.DirectDecrypter;
 import com.nimbusds.jose.crypto.DirectEncrypter;
+import com.nimbusds.jose.crypto.RSADecrypter;
+import com.nimbusds.jose.crypto.RSAEncrypter;
 import com.nimbusds.jose.crypto.opts.MaxCompressedCipherTextLength;
 import com.nimbusds.jose.jca.JWEJCAContext;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
+import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
 import junit.framework.TestCase;
 
 import java.text.ParseException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 
@@ -380,5 +385,41 @@ public class JWEObjectTest extends TestCase {
 
 		assertEquals(JWEObject.State.DECRYPTED, parse.getState());
 		assertEquals("Hello, World!", parse.getPayload().toString());
+	}
+
+
+	public void testLargeJWE()
+		throws Exception {
+
+		RSAKey rsaJWK = new RSAKeyGenerator(2048)
+			.generate();
+
+		byte[] largePayload = new byte[400 * 1024 * 1024];
+		Arrays.fill(largePayload, (byte) 'A');
+
+		JWEHeader header = new JWEHeader.Builder(
+			JWEAlgorithm.RSA_OAEP_256, EncryptionMethod.A256GCM)
+			.compressionAlgorithm(CompressionAlgorithm.DEF)
+			.build();
+
+		JWEObject jwe = new JWEObject(header, new Payload(largePayload));
+		jwe.encrypt(new RSAEncrypter(rsaJWK.toPublicJWK()));
+		String jweString = jwe.serialize();
+
+		System.out.println("JWE length: " + jweString.length() + "  bytes");
+
+		JWEObject parsedJWE = JWEObject.parse(jweString);
+
+		long cipherTextLength = parsedJWE.getParsedParts()[3].decode().length;
+		System.out.println("Ciphertext length: " + cipherTextLength + " bytes");
+
+		assertTrue(cipherTextLength > JWEObject.MAX_COMPRESSED_CIPHER_TEXT_LENGTH);
+
+		try {
+			parsedJWE.decrypt(new RSADecrypter(rsaJWK));
+			fail();
+		} catch (JOSEException e) {
+			assertEquals("The JWE compressed cipher text exceeds the maximum allowed length of 100000 characters", e.getMessage());
+		}
 	}
 }
