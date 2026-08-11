@@ -55,7 +55,7 @@ import net.jcip.annotations.Immutable;
  *
  * @author Vladimir Dzhuvinov
  * @author Aleksei Doroganov
- * @version 2024-05-07
+ * @version 2026-08-11
  */
 @Immutable
 public final class JWSAlgorithm extends Algorithm {
@@ -165,24 +165,24 @@ public final class JWSAlgorithm extends Algorithm {
 	public static final JWSAlgorithm Ed448 = new JWSAlgorithm("Ed448", Requirement.OPTIONAL);
 
 
-	/**
-	 * ML-DSA-44: Equivalent to ~128-bit security (replaces Dilithium2). NIST Level 2, replaces
-	 * Ed25519/P-256.
-	 */
-	public static final JWSAlgorithm ML_DSA_44 = new JWSAlgorithm("ML-DSA-44");
+        /**
+         * ML-DSA-44 post-quantum digital signature algorithm, as specified in
+         * FIPS 204. Provides NIST security category 2.
+         */
+        public static final JWSAlgorithm ML_DSA_44 = new JWSAlgorithm("ML-DSA-44");
 
 
-	/**
-	 * Post-quantum-cryptography (PQC), ML-DSA-65: Equivalent to ~192-bit security (replaces
-	 * Dilithium3). This is the recommended default for ML-DSA. NIST Level 3, replaces Ed25519/P-256.
-	 */
+        /**
+         * ML-DSA-65 post-quantum digital signature algorithm, as specified in
+         * FIPS 204. Provides NIST security category 3.
+         */
 	public static final JWSAlgorithm ML_DSA_65 = new JWSAlgorithm("ML-DSA-65");
 
 
-	/**
-	 * ML-DSA-87: Equivalent to ~256-bit security (replaces Dilithium5). NIST Level 5, replaces
-	 * Ed25519/P-256.
-	 */
+        /**
+         * ML-DSA-87 post-quantum digital signature algorithm, as specified in
+         * FIPS 204. Provides NIST security category 5.
+         */
 	public static final JWSAlgorithm ML_DSA_87 = new JWSAlgorithm("ML-DSA-87");
 
 
