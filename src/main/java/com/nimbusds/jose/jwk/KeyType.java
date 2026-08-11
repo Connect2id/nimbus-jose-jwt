@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -47,7 +47,7 @@ import net.jcip.annotations.Immutable;
  *
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
- * @version 2017-08-23
+ * @version 2026-08-11
  */
 @Immutable
 public final class KeyType implements Serializable {
@@ -93,7 +93,7 @@ public final class KeyType implements Serializable {
 
 
 	/**
-	 * Asymmetric key pair (optional).
+	 * Algorithm key pair (optional).
 	 */
 	public static final KeyType AKP = new KeyType("AKP", Requirement.OPTIONAL);
 	
@@ -110,7 +110,6 @@ public final class KeyType implements Serializable {
 	public KeyType(final String value, final Requirement req) {
 
 		if (value == null) {
-
 			throw new IllegalArgumentException("The key type value must not be null");
 		}
 
@@ -237,7 +236,7 @@ public final class KeyType implements Serializable {
 			return null;
 		}
 
-		if (JWSAlgorithm.Family.RSA.contains(alg)) {
+		if (JWSAlgorithm.Family.RSA.contains(alg )) {
 			return KeyType.RSA;
 		} else if (JWSAlgorithm.Family.EC.contains(alg)) {
 			return KeyType.EC;
