@@ -239,10 +239,10 @@ public class DefaultJWSSignerFactoryTest extends TestCase {
 			JWK key = new MLDSAKey(MLDSATestSupport.generateKeyPair(alg));
 
 			JWSObject jwsObject = testSignerWithAlg(key, alg, MLDSASigner.class);
-			assertTrue(jwsObject.verify(new MLDSAVerifier(key.toMLDSAKey().toPublicJWK())));
+			assertTrue(jwsObject.verify(new MLDSAVerifier(key.toAlgorithmKeyPair().toMLDSAKey().toPublicJWK())));
 
 			JWSObject jwsObject2 = testSignerNoAlg(key, alg, MLDSASigner.class);
-			assertTrue(jwsObject2.verify(new MLDSAVerifier(key.toMLDSAKey().toPublicJWK())));
+			assertTrue(jwsObject2.verify(new MLDSAVerifier(key.toAlgorithmKeyPair().toMLDSAKey().toPublicJWK())));
 		}
 	}
 

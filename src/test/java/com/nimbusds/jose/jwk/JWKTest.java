@@ -623,7 +623,7 @@ public class JWKTest extends TestCase {
 		jwk = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65).generate();
 		AlgorithmKeyPair akp = jwk.toAlgorithmKeyPair();
 		assertEquals(jwk, akp);
-		MLDSAKey mldsaKey = jwk.toMLDSAKey();
+		MLDSAKey mldsaKey = jwk.toAlgorithmKeyPair().toMLDSAKey();
 		assertEquals(jwk, mldsaKey);
 		}
 	

@@ -680,16 +680,6 @@ public abstract class JWK implements Serializable {
 
 
 	/**
-	 * Casts this JWK to an ML-DSA JWK.
-	 *
-	 * @return The ML-DSA JWK.
-	 */
-	public MLDSAKey toMLDSAKey() {
-		return (MLDSAKey)this;
-	}
-
-
-	/**
 	 * Returns a JSON object representation of this JWK. This method is 
 	 * intended to be called from extending classes.
 	 *
