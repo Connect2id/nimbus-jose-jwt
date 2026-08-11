@@ -37,7 +37,7 @@ public class KeyConverter {
 	 * Converts the specified list of JSON Web Keys (JWK) to their
 	 * standard Java class representation. Asymmetric JWKs with a
 	 * supported Java key representation ({@link RSAKey RSA},
-	 * {@link ECKey EC key}, {@link AKPJWK algorithm key pair}) are
+	 * {@link ECKey EC key}, {@link AlgorithmKeyPair algorithm key pair}) are
 	 * converted to {@link java.security.PublicKey} and
 	 * {@link java.security.PrivateKey} (if specified) objects.
 	 * {@link OctetSequenceKey secret JWKs} are converted to

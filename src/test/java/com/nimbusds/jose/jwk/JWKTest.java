@@ -385,7 +385,7 @@ public class JWKTest extends TestCase {
 
 		JWK jwk = JWK.parse(original.toJSONString());
 		assertEquals(KeyType.AKP, jwk.getKeyType());
-		assertTrue(jwk instanceof AKPJWK);
+		assertTrue(jwk instanceof AlgorithmKeyPair);
 		assertTrue(jwk instanceof MLDSAKey);
 		assertEquals(original, jwk);
 	}
@@ -621,8 +621,8 @@ public class JWKTest extends TestCase {
 		assertEquals(jwk, okp);
 
 		jwk = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65).generate();
-		AKPJWK akpJWK = jwk.toAKPJWK();
-		assertEquals(jwk, akpJWK);
+		AlgorithmKeyPair akp = jwk.toAlgorithmKeyPair();
+		assertEquals(jwk, akp);
 		MLDSAKey mldsaKey = jwk.toMLDSAKey();
 		assertEquals(jwk, mldsaKey);
 		}

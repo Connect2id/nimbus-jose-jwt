@@ -228,7 +228,7 @@ public class JWSAlgorithmFamilyJWSKeySelectorTest {
 	public void testFromJWKSource_ignoresUnsupportedAKPBeforeEC() throws Exception {
 		ECKey ecKey = new ECKeyGenerator(Curve.P_521)
 			.keyID("one").keyUse(KeyUse.SIGNATURE).generate().toPublicJWK();
-		JWKSet jwks = new JWKSet(Arrays.asList(new UnsupportedAKPJWK("unsupported"), (JWK)ecKey));
+		JWKSet jwks = new JWKSet(Arrays.asList(new UnsupportedAlgorithmKeyPair("unsupported"), (JWK)ecKey));
 		JWSAlgorithmFamilyJWSKeySelector<SecurityContext> selector =
 			JWSAlgorithmFamilyJWSKeySelector.fromJWKSource(new ImmutableJWKSet<>(jwks));
 
@@ -239,7 +239,7 @@ public class JWSAlgorithmFamilyJWSKeySelectorTest {
 
 	@Test
 	public void testFromJWKSource_rejectsUnsupportedAKPOnly() throws Exception {
-		JWKSet jwks = new JWKSet(new UnsupportedAKPJWK("unsupported"));
+		JWKSet jwks = new JWKSet(new UnsupportedAlgorithmKeyPair("unsupported"));
 
 		try {
 			JWSAlgorithmFamilyJWSKeySelector.fromJWKSource(new ImmutableJWKSet<>(jwks));
@@ -250,12 +250,12 @@ public class JWSAlgorithmFamilyJWSKeySelectorTest {
 	}
 
 
-	private static final class UnsupportedAKPJWK extends JWK {
+	private static final class UnsupportedAlgorithmKeyPair extends JWK {
 
 		private static final long serialVersionUID = 1L;
 
 
-		private UnsupportedAKPJWK(final String keyID) {
+		private UnsupportedAlgorithmKeyPair(final String keyID) {
 
 			super(KeyType.AKP, KeyUse.SIGNATURE, null, JWSAlgorithm.parse("FN-DSA-512"), keyID, null, null, null, null, null);
 		}

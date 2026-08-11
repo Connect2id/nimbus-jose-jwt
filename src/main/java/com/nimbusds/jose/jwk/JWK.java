@@ -76,7 +76,7 @@ import java.util.*;
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
  * @author Stefan Larsson
- * @version 2024-10-31
+ * @version 2026-08-11
  */
 public abstract class JWK implements Serializable {
 
@@ -674,8 +674,8 @@ public abstract class JWK implements Serializable {
 	 *
 	 * @return The algorithm key pair JWK.
 	 */
-	public AKPJWK toAKPJWK() {
-		return (AKPJWK)this;
+	public AlgorithmKeyPair toAlgorithmKeyPair() {
+		return (AlgorithmKeyPair)this;
 	}
 
 

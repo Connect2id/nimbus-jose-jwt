@@ -28,15 +28,15 @@ import java.util.*;
 
 
 /**
- * Algorithm key pair JSON Web Key (JWK).
+ * {@link KeyType#AKP Algorithm key pair} JSON Web Key (JWK).
  *
- * <p>This is a minimal abstract base for JWKs using the generic
- * {@code kty=AKP} shape with {@code pub}/{@code priv} members.
+ * <p>Minimal abstract base class for JWKs using the generic {@code kty=AKP}
+ * format with {@code alg}, {@code pub} and {@code priv} members.
  *
  * @author Robert Stupp
- * @version 2026-05-04
+ * @version 2026-08-11
  */
-public abstract class AKPJWK extends JWK implements AsymmetricJWK {
+public abstract class AlgorithmKeyPair extends JWK implements AsymmetricJWK {
 
 
 	private static final long serialVersionUID = 1L;
@@ -74,19 +74,19 @@ public abstract class AKPJWK extends JWK implements AsymmetricJWK {
 	 * @param ks         Reference to the underlying key store,
 	 *                   {@code null} if none.
 	 */
-	protected AKPJWK(final KeyUse use,
-			 final Set<KeyOperation> ops,
-			 final Algorithm alg,
-			 final String kid,
-			 final URI x5u,
-			 final Base64URL x5t,
-			 final Base64URL x5t256,
-			 final List<Base64> x5c,
-			 final Date exp,
-			 final Date nbf,
-			 final Date iat,
-			 final KeyRevocation revocation,
-			 final KeyStore ks) {
+	protected AlgorithmKeyPair(final KeyUse use,
+                                   final Set<KeyOperation> ops,
+                                   final Algorithm alg,
+                                   final String kid,
+                                   final URI x5u,
+                                   final Base64URL x5t,
+                                   final Base64URL x5t256,
+                                   final List<Base64> x5c,
+                                   final Date exp,
+                                   final Date nbf,
+                                   final Date iat,
+                                   final KeyRevocation revocation,
+                                   final KeyStore ks) {
 
 		super(
 			KEY_TYPE,

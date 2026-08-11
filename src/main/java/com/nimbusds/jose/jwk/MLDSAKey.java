@@ -81,7 +81,7 @@ import java.util.Set;
  *
  * @version 2026-05-04
  */
-public final class MLDSAKey extends AKPJWK {
+public final class MLDSAKey extends AlgorithmKeyPair {
 
 
 	private static final long serialVersionUID = 1L;
