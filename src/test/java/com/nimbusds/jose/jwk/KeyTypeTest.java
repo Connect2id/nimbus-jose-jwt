@@ -103,18 +103,25 @@ public class KeyTypeTest extends TestCase {
 		assertNull(KeyType.forAlgorithm(new Algorithm("custom")));
 	}
 
-	/**
-	 * Test that the factory method throws an IllegalArgumentException when called with null.
-	 */
-	public void testIllegalArgumentException() {
+
+        public void testConstructor_nullName() {
+
+                try {
+                        new KeyType(null, Requirement.OPTIONAL);
+                        fail();
+                } catch (NullPointerException e) {
+                        // ok
+                }
+        }
+
+
+	public void testParse_nullString() {
 
 		try {
-
 			KeyType.parse(null);
 			fail();
-
-		} catch (IllegalArgumentException e) {
-			assertEquals("The key type to parse must not be null", e.getMessage());
+		} catch (NullPointerException e) {
+			// ok
 		}
 	}
 }

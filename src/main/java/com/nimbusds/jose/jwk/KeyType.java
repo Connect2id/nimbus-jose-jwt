@@ -18,15 +18,15 @@
 package com.nimbusds.jose.jwk;
 
 
-import java.io.Serializable;
-
 import com.nimbusds.jose.Algorithm;
 import com.nimbusds.jose.JWEAlgorithm;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.Requirement;
 import com.nimbusds.jose.util.JSONStringUtils;
-
 import net.jcip.annotations.Immutable;
+
+import java.io.Serializable;
+import java.util.Objects;
 
 
 /**
@@ -108,13 +108,7 @@ public final class KeyType implements Serializable {
 	 *              known.
 	 */
 	public KeyType(final String value, final Requirement req) {
-
-		if (value == null) {
-			throw new IllegalArgumentException("The key type value must not be null");
-		}
-
-		this.value = value;
-
+		this.value = Objects.requireNonNull(value);
 		requirement = req;
 	}
 
@@ -125,7 +119,6 @@ public final class KeyType implements Serializable {
 	 * @return The key type.
 	 */
 	public String getValue() {
-
 		return value;
 	}
 
@@ -136,7 +129,6 @@ public final class KeyType implements Serializable {
 	 * @return The implementation requirement, {@code null} if not known.
 	 */
 	public Requirement getRequirement() {
-
 		return requirement;
 	}
 
@@ -203,9 +195,7 @@ public final class KeyType implements Serializable {
 	 */
 	public static KeyType parse(final String s) {
 
-		if (s == null) {
-			throw new IllegalArgumentException("The key type to parse must not be null");
-		}
+                Objects.requireNonNull(s);
 
 		if (s.equals(EC.getValue())) {
 			return EC;
