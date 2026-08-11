@@ -79,7 +79,7 @@ import java.util.Set;
  * parsing compatibility with the earlier internal {@code kty=ML-DSA} form
  * that existed before the extraction into this standalone module.
  *
- * @version 2026-05-04
+ * @version 2026-08-11
  */
 public final class MLDSAKey extends AlgorithmKeyPair {
 
@@ -121,7 +121,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 		private PrivateKey privateKey;
 		private byte[] privateData;
-		private PublicKey publicKey;
+		private final PublicKey publicKey;
 		private byte[] publicData;
 		private KeyUse keyUse;
 		private Set<KeyOperation> keyOps;
