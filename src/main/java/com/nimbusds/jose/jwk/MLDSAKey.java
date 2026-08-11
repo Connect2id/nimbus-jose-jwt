@@ -1121,7 +1121,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 
 	@Override
-	protected Base64URL encodedPublicData() {
+	public Base64URL getPub() {
 
 		return Base64URL.encode(publicDataBytes());
 	}
@@ -1141,7 +1141,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 
 	@Override
-	protected Base64URL encodedPrivateData() {
+	public Base64URL getPriv() {
 
 		byte[] data = privateDataBytes();
 

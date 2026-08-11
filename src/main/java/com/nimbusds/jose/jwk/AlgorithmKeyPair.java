@@ -113,9 +113,26 @@ public abstract class AlgorithmKeyPair extends JWK implements AsymmetricJWK {
 		LinkedHashMap<String, Object> params = new LinkedHashMap<>();
 		params.put(JWKParameterNames.ALGORITHM, getAlgorithm().getName());
 		params.put(JWKParameterNames.KEY_TYPE, KEY_TYPE.getValue());
-		params.put(JWKParameterNames.AKP_PUBLIC_KEY, encodedPublicData().toString());
+		params.put(JWKParameterNames.AKP_PUBLIC_KEY, getPub().toString());
 		return params;
 	}
+
+
+        /**
+         * Gets the public key ({@code pub}) parameter.
+         *
+         * @return The public key ({@code pub}) parameter.
+         */
+        public abstract Base64URL getPub();
+
+
+        /**
+         * Gets the private key ({@code priv}) parameter.
+         *
+         * @return The private key ({@code priv}) parameter, {@code null} if
+         *         not specified (for a public key).
+         */
+        public abstract Base64URL getPriv();
 
 
         /**
@@ -132,19 +149,13 @@ public abstract class AlgorithmKeyPair extends JWK implements AsymmetricJWK {
 	public Map<String, Object> toJSONObject() {
 
 		Map<String, Object> json = super.toJSONObject();
-		json.put(JWKParameterNames.AKP_PUBLIC_KEY, encodedPublicData().toString());
+		json.put(JWKParameterNames.AKP_PUBLIC_KEY, getPub().toString());
 
-		Base64URL privateEncoded = encodedPrivateData();
-		if (privateEncoded != null) {
-			json.put(JWKParameterNames.AKP_PRIVATE_KEY, privateEncoded.toString());
+		Base64URL priv = getPriv();
+		if (priv != null) {
+			json.put(JWKParameterNames.AKP_PRIVATE_KEY, priv.toString());
 		}
 
 		return json;
 	}
-
-
-	protected abstract Base64URL encodedPublicData();
-
-
-	protected abstract Base64URL encodedPrivateData();
 }
