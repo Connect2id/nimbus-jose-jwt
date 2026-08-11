@@ -18,7 +18,7 @@ import java.util.Set;
  * parameters registry</a> administered by IANA.
  *
  * @author Nathaniel Hart
- * @version 2024-11-08
+ * @version 2026-08-11
  */
 public final class JWKParameterNames {
 	
@@ -282,6 +282,24 @@ public final class JWKParameterNames {
 	public static final String OKP_PRIVATE_KEY = ELLIPTIC_CURVE_PRIVATE_KEY;
 
 
+        // AKP
+
+        /**
+         * Used with {@link KeyType#AKP}.
+         *
+         * @see <a href="https://www.rfc-editor.org/rfc/rfc9964.html#section-3">RFC 9964 "pub" (AKP Public Key) Parameter</a>
+         */
+        public static final String AKP_PUBLIC_KEY = "pub";
+
+
+        /**
+         * Used with {@link KeyType#AKP}.
+         *
+         * @see <a href="https://www.rfc-editor.org/rfc/rfc9964.html#section-3">RFC 9964 "priv" (AKP Private Key) Parameter</a>
+         */
+        public static final String AKP_PRIVATE_KEY = "priv";
+
+
 	/**
 	 * The names of public JWK parameters.
 	 */
@@ -309,7 +327,9 @@ public final class JWKParameterNames {
 			RSA_EXPONENT,
 
 			OKP_SUBTYPE,
-			OKP_PUBLIC_KEY
+			OKP_PUBLIC_KEY,
+
+                        AKP_PUBLIC_KEY
 		)
 	);
 	

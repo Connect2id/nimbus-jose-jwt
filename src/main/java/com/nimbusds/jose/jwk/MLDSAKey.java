@@ -100,8 +100,8 @@ public final class MLDSAKey extends AKPJWK {
 
 
 	static final KeyType LEGACY_KEY_TYPE = new KeyType("ML-DSA", Requirement.OPTIONAL);
-	static final String PUBLIC_KEY_PARAMETER = AKPJWK.PUBLIC_KEY_PARAMETER;
-	static final String PRIVATE_KEY_PARAMETER = AKPJWK.PRIVATE_KEY_PARAMETER;
+	static final String PUBLIC_KEY_PARAMETER = JWKParameterNames.AKP_PUBLIC_KEY;
+	static final String PRIVATE_KEY_PARAMETER = JWKParameterNames.AKP_PRIVATE_KEY;
 	private static final byte[] KEY_PAIR_VALIDATION_INPUT =
 		"nimbus-mldsa-key-pair-check".getBytes(StandardCharsets.UTF_8);
 

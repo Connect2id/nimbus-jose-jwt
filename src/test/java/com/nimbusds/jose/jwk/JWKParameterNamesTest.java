@@ -1,16 +1,16 @@
 package com.nimbusds.jose.jwk;
 
 
-import static com.nimbusds.jose.jwk.JWKParameterNames.*;
-
 import junit.framework.TestCase;
+
+import static com.nimbusds.jose.jwk.JWKParameterNames.*;
 
 
 /**
  * Tests the correctness of the JWK Parameter Constants.
  *
  * @author Nathaniel Hart
- * @version 2024-11-08
+ * @version 2026-08-11
  */
 public class JWKParameterNamesTest extends TestCase {
 	
@@ -54,6 +54,9 @@ public class JWKParameterNamesTest extends TestCase {
 		assertEquals("crv", OKP_SUBTYPE);
 		assertEquals("x", OKP_PUBLIC_KEY);
 		assertEquals("d", OKP_PRIVATE_KEY);
+
+                assertEquals("pub", AKP_PUBLIC_KEY);
+                assertEquals("priv", AKP_PRIVATE_KEY);
 	}
 
 
@@ -83,9 +86,13 @@ public class JWKParameterNamesTest extends TestCase {
 		assertTrue(PUBLIC.contains("n"));
 		assertTrue(PUBLIC.contains("e"));
 
+                // 2
 		assertTrue(PUBLIC.contains("crv"));
 		assertTrue(PUBLIC.contains("x"));
 
-		assertEquals(18, PUBLIC.size());
+                // 1
+                assertTrue(PUBLIC.contains("pub"));
+
+		assertEquals(19, PUBLIC.size());
 	}
 }

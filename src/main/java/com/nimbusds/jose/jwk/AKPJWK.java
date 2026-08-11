@@ -24,12 +24,7 @@ import com.nimbusds.jose.util.Base64URL;
 
 import java.net.URI;
 import java.security.KeyStore;
-import java.util.Date;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 
 /**
@@ -53,30 +48,18 @@ public abstract class AKPJWK extends JWK implements AsymmetricJWK {
 	public static final KeyType KEY_TYPE = KeyType.AKP;
 
 
-	/**
-	 * The public key member name.
-	 */
-	protected static final String PUBLIC_KEY_PARAMETER = "pub";
-
-
-	/**
-	 * The private key member name.
-	 */
-	protected static final String PRIVATE_KEY_PARAMETER = "priv";
-
-
-	/**
+        /**
 	 * Creates a new algorithm key pair JWK.
 	 *
 	 * @param use        The key use, {@code null} if not specified.
 	 * @param ops        The key operations, {@code null} if not specified.
-	 * @param alg        The intended JOSE algorithm for the key. Must not be
-	 *                   {@code null}.
+	 * @param alg        The intended JOSE algorithm for the key. Must not
+         *                   be {@code null}.
 	 * @param kid        The key ID, {@code null} if not specified.
 	 * @param x5u        The X.509 certificate URL, {@code null} if not
 	 *                   specified.
-	 * @param x5t        The X.509 certificate thumbprint, {@code null} if not
-	 *                   specified.
+	 * @param x5t        The X.509 certificate thumbprint, {@code null} if
+         *                   not specified.
 	 * @param x5t256     The X.509 certificate SHA-256 thumbprint,
 	 *                   {@code null} if not specified.
 	 * @param x5c        The X.509 certificate chain, {@code null} if not
@@ -130,7 +113,7 @@ public abstract class AKPJWK extends JWK implements AsymmetricJWK {
 		LinkedHashMap<String, Object> params = new LinkedHashMap<>();
 		params.put(JWKParameterNames.ALGORITHM, getAlgorithm().getName());
 		params.put(JWKParameterNames.KEY_TYPE, KEY_TYPE.getValue());
-		params.put(PUBLIC_KEY_PARAMETER, encodedPublicData().toString());
+		params.put(JWKParameterNames.AKP_PUBLIC_KEY, encodedPublicData().toString());
 		return params;
 	}
 
@@ -139,11 +122,11 @@ public abstract class AKPJWK extends JWK implements AsymmetricJWK {
 	public Map<String, Object> toJSONObject() {
 
 		Map<String, Object> json = super.toJSONObject();
-		json.put(PUBLIC_KEY_PARAMETER, encodedPublicData().toString());
+		json.put(JWKParameterNames.AKP_PUBLIC_KEY, encodedPublicData().toString());
 
 		Base64URL privateEncoded = encodedPrivateData();
 		if (privateEncoded != null) {
-			json.put(PRIVATE_KEY_PARAMETER, privateEncoded.toString());
+			json.put(JWKParameterNames.AKP_PRIVATE_KEY, privateEncoded.toString());
 		}
 
 		return json;
