@@ -221,20 +221,20 @@ public final class JWSAlgorithm extends Algorithm {
 
 
 		/**
-		 * Edwards Curve signature (EdDSA).
+		 * Module-Lattice-Based Digital Signature Algorithm (ML-DSA).
 		 */
-		public static final Family ML = new Family(ML_DSA_44, ML_DSA_65, ML_DSA_87);
+		public static final Family ML_DSA = new Family(ML_DSA_44, ML_DSA_65, ML_DSA_87);
 		
 		
 		/**
-		 * Super family of all digital signature based JWS algorithms.
+		 * Superfamily of all digital signature-based JWS algorithms.
 		 */
 		public static final Family SIGNATURE = new Family(ArrayUtils
 			.concat(
-				RSA.toArray(new JWSAlgorithm[]{}),
-				EC.toArray(new JWSAlgorithm[]{}),
-				ED.toArray(new JWSAlgorithm[]{}),
-				ML.toArray(new JWSAlgorithm[]{})
+                                RSA.toArray(new JWSAlgorithm[]{}),
+                                EC.toArray(new JWSAlgorithm[]{}),
+                                ED.toArray(new JWSAlgorithm[]{}),
+                                ML_DSA.toArray(new JWSAlgorithm[]{})
 			)
 		);
 

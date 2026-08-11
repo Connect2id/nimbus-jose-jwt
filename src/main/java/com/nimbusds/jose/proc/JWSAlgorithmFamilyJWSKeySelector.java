@@ -125,8 +125,8 @@ public class JWSAlgorithmFamilyJWSKeySelector<C extends SecurityContext> extends
 			}
 			if (KeyType.AKP.equals(jwk.getKeyType())
 				&& jwk.getAlgorithm() instanceof JWSAlgorithm
-				&& JWSAlgorithm.Family.ML.contains((JWSAlgorithm)jwk.getAlgorithm())) {
-				return new JWSAlgorithmFamilyJWSKeySelector<>(JWSAlgorithm.Family.ML, jwkSource);
+				&& JWSAlgorithm.Family.ML_DSA.contains((JWSAlgorithm)jwk.getAlgorithm())) {
+				return new JWSAlgorithmFamilyJWSKeySelector<>(JWSAlgorithm.Family.ML_DSA, jwkSource);
 			}
 		}
 		throw new KeySourceException("Couldn't retrieve JWKs");

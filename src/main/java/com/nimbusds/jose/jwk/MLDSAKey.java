@@ -232,7 +232,7 @@ public final class MLDSAKey extends AKPJWK {
 				return this;
 			}
 
-			if (! (algorithm instanceof JWSAlgorithm) || ! JWSAlgorithm.Family.ML.contains((JWSAlgorithm)algorithm)) {
+			if (! (algorithm instanceof JWSAlgorithm) || ! JWSAlgorithm.Family.ML_DSA.contains((JWSAlgorithm)algorithm)) {
 				throw new IllegalArgumentException("The algorithm must be an ML-DSA JWS algorithm");
 			}
 

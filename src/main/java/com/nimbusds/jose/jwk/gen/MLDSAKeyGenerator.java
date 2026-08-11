@@ -63,7 +63,7 @@ public class MLDSAKeyGenerator extends JWKGenerator<MLDSAKey> {
 	 */
 	public MLDSAKeyGenerator(final JWSAlgorithm algorithm) {
 
-		if (! JWSAlgorithm.Family.ML.contains(Objects.requireNonNull(algorithm))) {
+		if (! JWSAlgorithm.Family.ML_DSA.contains(Objects.requireNonNull(algorithm))) {
 			throw new IllegalArgumentException("The JWS algorithm must be ML-DSA");
 		}
 

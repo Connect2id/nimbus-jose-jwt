@@ -884,7 +884,7 @@ public abstract class JWK implements Serializable {
 
 		JWSAlgorithm algorithm = JWSAlgorithm.parse(algName);
 
-		if (JWSAlgorithm.Family.ML.contains(algorithm)) {
+		if (JWSAlgorithm.Family.ML_DSA.contains(algorithm)) {
 			return MLDSAKey.parse(jsonObject);
 		}
 

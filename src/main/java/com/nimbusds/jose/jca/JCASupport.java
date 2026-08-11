@@ -185,7 +185,7 @@ public final class JCASupport {
 			return true;
 		}
 
-		if (JWSAlgorithm.Family.ML.contains(alg)) {
+		if (JWSAlgorithm.Family.ML_DSA.contains(alg)) {
 			try {
 				MLDSA.getSignerAndVerifier(alg, provider);
 			} catch (JOSEException e) {

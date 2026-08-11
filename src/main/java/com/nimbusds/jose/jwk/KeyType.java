@@ -255,7 +255,7 @@ public final class KeyType implements Serializable {
 			return KeyType.OCT;
 		} else if (JWEAlgorithm.Family.PBES2.contains(alg)) {
 			return KeyType.OCT;
-		} else if (JWSAlgorithm.Family.ML.contains(alg)) {
+		} else if (JWSAlgorithm.Family.ML_DSA.contains(alg)) {
 			return KeyType.AKP;
 		} else if (JWSAlgorithm.Family.ED.contains(alg)) {
 			return KeyType.OKP;

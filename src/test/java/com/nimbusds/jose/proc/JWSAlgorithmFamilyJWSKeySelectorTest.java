@@ -108,11 +108,11 @@ public class JWSAlgorithmFamilyJWSKeySelectorTest {
 				.keyID("one").keyUse(KeyUse.SIGNATURE).generate().toPublicJWK();
 		JWKSet jwks = new JWKSet(one);
 		JWSAlgorithmFamilyJWSKeySelector<SecurityContext> selector =
-				new JWSAlgorithmFamilyJWSKeySelector<>(JWSAlgorithm.Family.ML, new ImmutableJWKSet<>(jwks));
+				new JWSAlgorithmFamilyJWSKeySelector<>(JWSAlgorithm.Family.ML_DSA, new ImmutableJWKSet<>(jwks));
 		JWSHeader jwsHeader = new JWSHeader(JWSAlgorithm.RS256);
 		assertTrue(selector.selectJWSKeys(jwsHeader, null).isEmpty());
 
-		for (JWSAlgorithm alg: JWSAlgorithm.Family.ML) {
+		for (JWSAlgorithm alg: JWSAlgorithm.Family.ML_DSA) {
 			jwsHeader = new JWSHeader.Builder(alg).keyID("one").build();
 			if (JWSAlgorithm.ML_DSA_65.equals(alg)) {
 				assertEquals(1, selector.selectJWSKeys(jwsHeader, null).size());

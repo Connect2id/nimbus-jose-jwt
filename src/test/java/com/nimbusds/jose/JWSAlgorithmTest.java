@@ -25,7 +25,7 @@ import junit.framework.TestCase;
  * Tests the JWS Algorithm class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2024-05-07
+ * @version 2026-08-11
  */
 public class JWSAlgorithmTest extends TestCase {
 
@@ -98,12 +98,12 @@ public class JWSAlgorithmTest extends TestCase {
 	}
 
 
-	public void testMLFamily() {
+	public void testML_DSA_Family() {
 
-		assertTrue(JWSAlgorithm.Family.ML.contains(JWSAlgorithm.ML_DSA_44));
-		assertTrue(JWSAlgorithm.Family.ML.contains(JWSAlgorithm.ML_DSA_65));
-		assertTrue(JWSAlgorithm.Family.ML.contains(JWSAlgorithm.ML_DSA_87));
-		assertEquals(3, JWSAlgorithm.Family.ML.size());
+		assertTrue(JWSAlgorithm.Family.ML_DSA.contains(JWSAlgorithm.ML_DSA_44));
+		assertTrue(JWSAlgorithm.Family.ML_DSA.contains(JWSAlgorithm.ML_DSA_65));
+		assertTrue(JWSAlgorithm.Family.ML_DSA.contains(JWSAlgorithm.ML_DSA_87));
+		assertEquals(3, JWSAlgorithm.Family.ML_DSA.size());
 	}
 	
 	
