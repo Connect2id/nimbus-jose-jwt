@@ -759,7 +759,7 @@ public class OctetKeyPairTest extends TestCase {
 			OctetKeyPair.parse(JSONObjectUtils.newJSONObject());
 			fail();
 		} catch (ParseException e) {
-			assertEquals("The key type to parse must not be null", e.getMessage());
+			assertEquals("Missing kty", e.getMessage());
 		}
 	}
 	
@@ -774,7 +774,7 @@ public class OctetKeyPairTest extends TestCase {
 			OctetKeyPair.parse(jsonObject);
 			fail();
 		} catch (ParseException e) {
-			assertEquals("The key type to parse must not be null", e.getMessage());
+			assertEquals("Missing kty", e.getMessage());
 		}
 	}
 	

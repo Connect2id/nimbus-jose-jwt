@@ -54,11 +54,11 @@ final class JWKMetadata {
 	static KeyType parseKeyType(final Map<String, Object> o)
 		throws ParseException {
 
-		try {
-			return KeyType.parse(JSONObjectUtils.getString(o, JWKParameterNames.KEY_TYPE));
-		} catch (IllegalArgumentException e) {
-			throw new ParseException(e.getMessage(), 0);
-		}
+                String kty = JSONObjectUtils.getString(o, JWKParameterNames.KEY_TYPE);
+                if (kty == null || kty.trim().isEmpty()) {
+                        throw new ParseException("Missing kty", 0);
+                }
+                return KeyType.parse(kty);
 	}
 
 

@@ -39,7 +39,7 @@ public class JWKMetadataTest extends TestCase {
 			JWKMetadata.parseKeyType(o);
 			fail();
 		} catch (ParseException e) {
-			assertEquals("The key type to parse must not be null", e.getMessage());
+			assertEquals("Missing kty", e.getMessage());
 		}
 		
 		assertNull(JWKMetadata.parseKeyUse(o));
@@ -80,7 +80,7 @@ public class JWKMetadataTest extends TestCase {
 			JWKMetadata.parseKeyType(o);
 			fail();
 		} catch (ParseException e) {
-			assertEquals("The key type to parse must not be null", e.getMessage());
+			assertEquals("Missing kty", e.getMessage());
 		}
 		
 		assertNull(JWKMetadata.parseKeyUse(o));

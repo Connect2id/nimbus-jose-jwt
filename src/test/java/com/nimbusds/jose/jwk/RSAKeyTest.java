@@ -1898,7 +1898,7 @@ public class RSAKeyTest extends TestCase {
 			RSAKey.parse(JSONObjectUtils.newJSONObject());
 			fail();
 		} catch (ParseException e) {
-			assertEquals("The key type to parse must not be null", e.getMessage());
+			assertEquals("Missing kty", e.getMessage());
 		}
 	}
 	
@@ -1912,7 +1912,7 @@ public class RSAKeyTest extends TestCase {
 			RSAKey.parse(jsonObject);
 			fail();
 		} catch (ParseException e) {
-			assertEquals("The key type to parse must not be null", e.getMessage());
+			assertEquals("Missing kty", e.getMessage());
 		}
 	}
 	
