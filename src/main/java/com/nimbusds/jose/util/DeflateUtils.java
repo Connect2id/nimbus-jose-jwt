@@ -60,23 +60,15 @@ public class DeflateUtils {
 	public static byte[] compress(final byte[] bytes)
 		throws IOException {
 
-                Objects.requireNonNull(bytes);
+		Objects.requireNonNull(bytes);
 
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 
-		Deflater deflater = null;
-		DeflaterOutputStream def = null;
-		try {
-			deflater = new Deflater(Deflater.DEFLATED, NOWRAP);
-			def = new DeflaterOutputStream(out, deflater);
+		Deflater deflater = new Deflater(Deflater.DEFLATED, NOWRAP);
+		try (DeflaterOutputStream def = new DeflaterOutputStream(out, deflater)) {
 			def.write(bytes);
 		} finally {
-			if(def != null) {
-				def.close();
-			}
-			if(deflater != null) {
-				deflater.end();
-			}
+			deflater.end();
 		}
 
 		return out.toByteArray();
@@ -116,18 +108,14 @@ public class DeflateUtils {
 	public static byte[] decompress(final byte[] bytes, final int maxLength)
 			throws IOException {
 
-                Objects.requireNonNull(bytes);
+		Objects.requireNonNull(bytes);
 
 		if (maxLength <= 0) {
 			throw new IllegalArgumentException("The maximum decompressed length must be a positive integer");
 		}
 
-		Inflater inflater = null;
-		InflaterInputStream inf = null;
-		try {
-			inflater = new Inflater(NOWRAP);
-			inf = new InflaterInputStream(new ByteArrayInputStream(bytes), inflater);
-
+		Inflater inflater = new Inflater(NOWRAP);
+		try (InflaterInputStream inf = new InflaterInputStream(new ByteArrayInputStream(bytes), inflater)) {
 			ByteArrayOutputStream out = new ByteArrayOutputStream();
 
 			// Transfer bytes from the compressed array to the output
@@ -145,12 +133,7 @@ public class DeflateUtils {
 
 			return out.toByteArray();
 		} finally {
-			if(inf != null) {
-				inf.close();
-			}
-			if(inflater != null) {
-				inflater.end();
-			}
+			inflater.end();
 		}
 	}
 

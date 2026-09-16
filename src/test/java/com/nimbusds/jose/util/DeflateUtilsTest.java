@@ -86,4 +86,37 @@ public class DeflateUtilsTest extends TestCase  {
                         e.getMessage();
                 }
         }
+
+
+        public void testDecompressCorruptedData() {
+
+                byte[] invalidData = new byte[]{0x01, 0x02, 0x03, 0x04};
+                try {
+                        DeflateUtils.decompress(invalidData);
+                        fail();
+                } catch (IOException e) {
+                        // Expected
+                        assertNotNull(e.getMessage());
+                }
+        }
+
+
+        public void testDecompressInvalidMaxLength()
+                throws IOException {
+
+                byte[] compressed = DeflateUtils.compress("Hello".getBytes(StandardCharset.UTF_8));
+                try {
+                        DeflateUtils.decompress(compressed, 0);
+                        fail();
+                } catch (IllegalArgumentException e) {
+                        assertEquals("The maximum decompressed length must be a positive integer", e.getMessage());
+                }
+
+                try {
+                        DeflateUtils.decompress(compressed, -1);
+                        fail();
+                } catch (IllegalArgumentException e) {
+                        assertEquals("The maximum decompressed length must be a positive integer", e.getMessage());
+                }
+        }
 }
