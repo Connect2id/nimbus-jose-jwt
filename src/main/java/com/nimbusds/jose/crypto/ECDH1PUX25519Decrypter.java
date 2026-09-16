@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2021, Connect2id Ltd and contributors.
+ * Copyright 2012-2026, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -23,6 +23,7 @@ import com.nimbusds.jose.crypto.impl.AAD;
 import com.nimbusds.jose.crypto.impl.CriticalHeaderParamsDeferral;
 import com.nimbusds.jose.crypto.impl.ECDH1PU;
 import com.nimbusds.jose.crypto.impl.ECDH1PUCryptoProvider;
+import com.nimbusds.jose.crypto.opts.OptionUtils;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.OctetKeyPair;
 import com.nimbusds.jose.util.Base64URL;
@@ -91,7 +92,7 @@ import java.util.Set;
  * @author Alexander Martynov
  * @author Egor Puzanov
  * @author Vladimir Dzhuvinov
- * @version 2026-02-19
+ * @version 2026-09-16
  */
 @ThreadSafe
 public class ECDH1PUX25519Decrypter extends ECDH1PUCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
@@ -114,6 +115,12 @@ public class ECDH1PUX25519Decrypter extends ECDH1PUCryptoProvider implements JWE
 
 
     /**
+     * The configured options, empty set if none.
+     */
+    private final Set<JWEDecrypterOption> opts;
+
+
+    /**
      * Creates a new Curve25519 Elliptic Curve Diffie-Hellman decrypter.
      *
      * @param privateKey The private key. Must not be {@code null}.
@@ -124,7 +131,7 @@ public class ECDH1PUX25519Decrypter extends ECDH1PUCryptoProvider implements JWE
     public ECDH1PUX25519Decrypter(final OctetKeyPair privateKey, final OctetKeyPair publicKey)
             throws JOSEException {
 
-        this(privateKey, publicKey, null);
+        this(privateKey, publicKey, null, Collections.<JWEDecrypterOption>emptySet());
     }
 
 
@@ -144,10 +151,34 @@ public class ECDH1PUX25519Decrypter extends ECDH1PUCryptoProvider implements JWE
                                   final Set<String> defCritHeaders)
             throws JOSEException {
 
+        this(privateKey, publicKey, defCritHeaders, Collections.<JWEDecrypterOption>emptySet());
+    }
+
+
+    /**
+     * Creates a new Curve25519 Elliptic Curve Diffie-Hellman decrypter.
+     *
+     * @param privateKey     The private key. Must not be {@code null}.
+     * @param publicKey      The private key. Must not be {@code null}.
+     * @param defCritHeaders The names of the critical header parameters
+     *                       that are deferred to the application for
+     *                       processing, empty set or {@code null} if none.
+     * @param opts           The decryption options, empty or {@code null}
+     *                       if none.
+     *
+     * @throws JOSEException If the key subtype is not supported.
+     */
+    public ECDH1PUX25519Decrypter(final OctetKeyPair privateKey,
+                                  final OctetKeyPair publicKey,
+                                  final Set<String> defCritHeaders,
+                                  final Set<JWEDecrypterOption> opts)
+            throws JOSEException {
+
         super(privateKey.getCurve(), null);
 
         this.privateKey = privateKey;
         this.publicKey = publicKey;
+        this.opts = opts != null ? opts : Collections.<JWEDecrypterOption>emptySet();
 
         critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
     }
@@ -254,6 +285,8 @@ public class ECDH1PUX25519Decrypter extends ECDH1PUCryptoProvider implements JWE
                 ephemeralPublicKey
         );
 
-        return decryptWithZ(header, aad, Z, encryptedKey, iv, cipherText, authTag);
+        int maxDecompressedLength = OptionUtils.resolveMaxDecompressedPlainTextLength(opts);
+
+        return decryptWithZ(header, aad, Z, encryptedKey, iv, cipherText, authTag, maxDecompressedLength);
     }
 }

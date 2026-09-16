@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2019, Connect2id Ltd and contributors.
+ * Copyright 2012-2026, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,14 +18,14 @@
 package com.nimbusds.jose.crypto.impl;
 
 
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Set;
-import javax.crypto.SecretKey;
-
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.util.Base64URL;
+
+import javax.crypto.SecretKey;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 
 /**
@@ -209,6 +209,7 @@ public abstract class ECDHCryptoProvider extends BaseJWEProvider {
 	 * Decrypts the encrypted JWE parts using the specified shared secret
 	 * ("Z").
 	 */
+        @Deprecated
 	protected byte[] decryptWithZ(final JWEHeader header,
 				      final byte[] aad,
 				      final SecretKey Z,
@@ -216,6 +217,24 @@ public abstract class ECDHCryptoProvider extends BaseJWEProvider {
 				      final Base64URL iv,
 				      final Base64URL cipherText,
 				      final Base64URL authTag)
+		throws JOSEException {
+
+		return decryptWithZ(header, aad, Z, encryptedKey, iv, cipherText, authTag, JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH);
+	}
+
+
+	/**
+	 * Decrypts the encrypted JWE parts using the specified shared secret
+	 * ("Z").
+	 */
+	protected byte[] decryptWithZ(final JWEHeader header,
+				      final byte[] aad,
+				      final SecretKey Z,
+				      final Base64URL encryptedKey,
+				      final Base64URL iv,
+				      final Base64URL cipherText,
+				      final Base64URL authTag,
+				      final int maxDecompressedPlainTextLength)
 		throws JOSEException {
 
 		final JWEAlgorithm alg = JWEHeaderValidation.getAlgorithmAndEnsureNotNull(header);
@@ -238,6 +257,6 @@ public abstract class ECDHCryptoProvider extends BaseJWEProvider {
 			throw new JOSEException("Unexpected JWE ECDH algorithm mode: " + algMode);
 		}
 
-		return ContentCryptoProvider.decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, getJCAContext());
+		return ContentCryptoProvider.decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, getJCAContext(), maxDecompressedPlainTextLength);
 	}
 }

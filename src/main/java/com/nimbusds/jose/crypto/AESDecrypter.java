@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,17 +18,17 @@
 package com.nimbusds.jose.crypto;
 
 
-import java.util.Set;
+import com.nimbusds.jose.*;
+import com.nimbusds.jose.crypto.impl.*;
+import com.nimbusds.jose.crypto.opts.OptionUtils;
+import com.nimbusds.jose.jwk.OctetSequenceKey;
+import com.nimbusds.jose.util.Base64URL;
+import net.jcip.annotations.ThreadSafe;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-
-import com.nimbusds.jose.crypto.impl.*;
-import net.jcip.annotations.ThreadSafe;
-
-import com.nimbusds.jose.*;
-import com.nimbusds.jose.jwk.OctetSequenceKey;
-import com.nimbusds.jose.util.Base64URL;
+import java.util.Collections;
+import java.util.Set;
 
 
 /**
@@ -72,7 +72,7 @@ import com.nimbusds.jose.util.Base64URL;
  * @author Melisa Halsband
  * @author Vladimir Dzhuvinov
  * @author Egor Puzanov
- * @version 2026-02-19
+ * @version 2026-09-16
  */
 @ThreadSafe
 public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
@@ -82,6 +82,12 @@ public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, Cri
 	 * The critical header policy.
 	 */
 	private final CriticalHeaderParamsDeferral critPolicy = new CriticalHeaderParamsDeferral();
+
+
+	/**
+	 * The configured options, empty set if none.
+	 */
+	private final Set<JWEDecrypterOption> opts;
 
 
 	/**
@@ -96,7 +102,7 @@ public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, Cri
 	public AESDecrypter(final SecretKey kek)
 		throws KeyLengthException {
 
-		this(kek, null);
+		this(kek, null, Collections.<JWEDecrypterOption>emptySet());
 	}
 
 
@@ -148,9 +154,96 @@ public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, Cri
 	public AESDecrypter(final SecretKey kek, final Set<String> defCritHeaders)
 		throws KeyLengthException {
 
+		this(kek, defCritHeaders, Collections.<JWEDecrypterOption>emptySet());
+	}
+
+
+	/**
+	 * Creates a new AES decrypter.
+	 *
+	 * @param kek            The Key Encrypting Key. Must be 128 bits (16
+	 *                       bytes), 192 bits (24 bytes) or 256 bits (32
+	 *                       bytes). Must not be {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 *
+	 * @throws KeyLengthException If the KEK length is invalid.
+	 */
+	public AESDecrypter(final SecretKey kek,
+			    final Set<String> defCritHeaders,
+			    final Set<JWEDecrypterOption> opts)
+		throws KeyLengthException {
+
 		super(kek, null);
 
+		this.opts = opts != null ? opts : Collections.<JWEDecrypterOption>emptySet();
+
 		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
+	}
+
+
+	/**
+	 * Creates a new AES decrypter.
+	 *
+	 * @param keyBytes The Key Encrypting Key, as a byte array. Must be 128
+	 *                 bits (16 bytes), 192 bits (24 bytes) or 256 bits (32
+	 *                 bytes). Must not be {@code null}.
+	 * @param opts     The decryption options, empty or {@code null} if
+	 *                 none.
+	 *
+	 * @throws KeyLengthException If the KEK length is invalid.
+	 */
+	public AESDecrypter(final byte[] keyBytes,
+			    final Set<JWEDecrypterOption> opts)
+		throws KeyLengthException {
+
+		this(new SecretKeySpec(keyBytes, "AES"), null, opts);
+	}
+
+
+	/**
+	 * Creates a new AES decrypter.
+	 *
+	 * @param octJWK The Key Encryption Key, as a JWK. Must be 128 bits (16
+	 *               bytes), 192 bits (24 bytes), 256 bits (32 bytes), 384
+	 *               bits (48 bytes) or 512 bits (64 bytes) long. Must not
+	 *               be {@code null}.
+	 * @param opts   The decryption options, empty or {@code null} if none.
+	 *
+	 * @throws KeyLengthException If the KEK length is invalid.
+	 */
+	public AESDecrypter(final OctetSequenceKey octJWK,
+			    final Set<JWEDecrypterOption> opts)
+		throws KeyLengthException {
+
+		this(octJWK.toSecretKey("AES"), null, opts);
+	}
+
+
+	/**
+	 * Creates a new AES decrypter.
+	 *
+	 * @param octJWK         The Key Encryption Key, as a JWK. Must be 128
+	 *                       bits (16 bytes), 192 bits (24 bytes), 256 bits
+	 *                       (32 bytes), 384 bits (48 bytes) or 512 bits
+	 *                       (64 bytes) long. Must not be {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 *
+	 * @throws KeyLengthException If the KEK length is invalid.
+	 */
+	public AESDecrypter(final OctetSequenceKey octJWK,
+			    final Set<String> defCritHeaders,
+			    final Set<JWEDecrypterOption> opts)
+		throws KeyLengthException {
+
+		this(octJWK.toSecretKey("AES"), defCritHeaders, opts);
 	}
 
 
@@ -264,6 +357,8 @@ public class AESDecrypter extends AESCryptoProvider implements JWEDecrypter, Cri
 			throw new JOSEException(AlgorithmSupportMessage.unsupportedJWEAlgorithm(alg, SUPPORTED_ALGORITHMS));
 		}
 
-		return ContentCryptoProvider.decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, getJCAContext());
+		int maxDecompressedLength = OptionUtils.resolveMaxDecompressedPlainTextLength(opts);
+
+		return ContentCryptoProvider.decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, getJCAContext(), maxDecompressedLength);
 	}
 }
