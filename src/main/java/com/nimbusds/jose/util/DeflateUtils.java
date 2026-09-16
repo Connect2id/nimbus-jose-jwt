@@ -23,17 +23,18 @@ import com.nimbusds.jose.JWEObject;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Objects;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
-import java.util.zip.InflaterInputStream;
 import java.util.zip.Inflater;
+import java.util.zip.InflaterInputStream;
 
 
 /**
  * Deflate (RFC 1951) utilities.
  *
  * @author Vladimir Dzhuvinov
- * @version 2013-04-16
+ * @version 2016-09-16
  */
 public class DeflateUtils {
 
@@ -59,8 +60,9 @@ public class DeflateUtils {
 	public static byte[] compress(final byte[] bytes)
 		throws IOException {
 
-		ByteArrayOutputStream out = new ByteArrayOutputStream();
+                Objects.requireNonNull(bytes);
 
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
 
 		Deflater deflater = null;
 		DeflaterOutputStream def = null;
@@ -113,6 +115,8 @@ public class DeflateUtils {
 	 */
 	public static byte[] decompress(final byte[] bytes, final int maxLength)
 			throws IOException {
+
+                Objects.requireNonNull(bytes);
 
 		if (maxLength <= 0) {
 			throw new IllegalArgumentException("The maximum decompressed length must be a positive integer");

@@ -20,17 +20,19 @@ package com.nimbusds.jose.util;
 
 import junit.framework.TestCase;
 
+import java.io.IOException;
+
 
 /**
  * Tests DEFLATE compression.
  *
- * @version 2013-03-26
+ * @version 2026-09-16
  */
 public class DeflateUtilsTest extends TestCase  {
 
 
 	public void testDeflateAndInflate()
-		throws Exception {
+		throws IOException {
 
 		final String text = "Hello world!";
 		final byte[] textBytes = text.getBytes(StandardCharset.UTF_8);
@@ -49,7 +51,7 @@ public class DeflateUtilsTest extends TestCase  {
 
 
 	public void testDeflateAndInflateWithLengthLimit()
-		throws Exception {
+		throws IOException {
 
 		byte[] compressed = DeflateUtils.compress("aaaa".getBytes(StandardCharset.UTF_8));
 
@@ -60,4 +62,28 @@ public class DeflateUtilsTest extends TestCase  {
 			assertEquals("Decompressed plain text exceeds the maximum allowed length of 3 bytes", e.getMessage());
 		}
 	}
+
+
+        public void testCompress_nullBytes()
+                throws IOException {
+
+                try {
+                        DeflateUtils.compress(null);
+                        fail();
+                } catch (NullPointerException e) {
+                        e.getMessage();
+                }
+        }
+
+
+        public void testDecompress_nullBytes()
+                throws IOException {
+
+                try {
+                        DeflateUtils.decompress(null);
+                        fail();
+                } catch (NullPointerException e) {
+                        e.getMessage();
+                }
+        }
 }
