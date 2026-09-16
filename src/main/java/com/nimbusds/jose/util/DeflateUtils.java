@@ -114,12 +114,16 @@ public class DeflateUtils {
 			throw new IllegalArgumentException("The maximum decompressed length must be a positive integer");
 		}
 
+		// Heuristic initial capacity: compressed size * 2 (typical compression ratio),
+		// bounded between 1 KB and maxLength to avoid excessive pre-allocation.
+		int initialCapacity = (int) Math.min(maxLength, Math.max((long) bytes.length * 2, 1024L));
+
 		Inflater inflater = new Inflater(NOWRAP);
 		try (InflaterInputStream inf = new InflaterInputStream(new ByteArrayInputStream(bytes), inflater)) {
-			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			ByteArrayOutputStream out = new ByteArrayOutputStream(initialCapacity);
 
 			// Transfer bytes from the compressed array to the output
-			byte[] buf = new byte[1024];
+			byte[] buf = new byte[Math.min(maxLength, 4096)];
 
 			int len;
 

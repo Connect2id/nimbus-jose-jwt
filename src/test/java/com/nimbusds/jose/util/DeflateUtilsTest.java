@@ -119,4 +119,15 @@ public class DeflateUtilsTest extends TestCase  {
                         assertEquals("The maximum decompressed length must be a positive integer", e.getMessage());
                 }
         }
+
+
+        public void testDeflateAndInflateLargePayload() throws IOException {
+                byte[] largeData = new byte[16 * 1024]; // 16 KB to span multiple 4 KB buffer loops
+                new java.util.Random(42).nextBytes(largeData);
+
+                byte[] compressed = DeflateUtils.compress(largeData);
+                byte[] decompressed = DeflateUtils.decompress(compressed);
+
+                assertTrue(java.util.Arrays.equals(largeData, decompressed));
+        }
 }
