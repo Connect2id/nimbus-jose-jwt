@@ -1866,3 +1866,6 @@ version 9.40 (2024-06-06)
     * Optimizes DeflateUtils resource management and memory allocation by
       guaranteeing native stream cleanup, validating inputs, and pre-allocating
       decompression buffers (iss #611).
+    * Updates to com.google.code.gson:gson:2.14.0
+    * Updates to com.google.crypto.tink:tink:1.23.0
+    * Updates to BouncyCastle 1.86
