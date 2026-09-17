@@ -20,11 +20,13 @@ package com.nimbusds.jose.crypto;
 
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.impl.*;
+import com.nimbusds.jose.crypto.opts.OptionUtils;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.StandardCharset;
 import net.jcip.annotations.ThreadSafe;
 
 import javax.crypto.SecretKey;
+import java.util.Collections;
 import java.util.Set;
 
 
@@ -62,7 +64,7 @@ import java.util.Set;
  *
  * @author Vladimir Dzhuvinov
  * @author Egor Puzanov
- * @version 2026-02-19
+ * @version 2026-09-16
  */
 @ThreadSafe
 public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
@@ -81,6 +83,12 @@ public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implemen
 
 
 	/**
+	 * The configured options, empty set if none.
+	 */
+	private final Set<JWEDecrypterOption> opts;
+
+
+	/**
 	 * Creates a new password-based decrypter.
 	 *
 	 * @param password The password bytes. Must not be empty or
@@ -88,7 +96,7 @@ public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implemen
 	 */
 	public PasswordBasedDecrypter(final byte[] password) {
 
-		this(password, null);
+		this(password, null, Collections.<JWEDecrypterOption>emptySet());
 	}
 
 
@@ -100,7 +108,21 @@ public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implemen
 	 */
 	public PasswordBasedDecrypter(final String password) {
 
-		this(password.getBytes(StandardCharset.UTF_8), null);
+		this(password.getBytes(StandardCharset.UTF_8), null, Collections.<JWEDecrypterOption>emptySet());
+	}
+
+
+	/**
+	 * Creates a new password-based decrypter.
+	 *
+	 * @param password The password, as a UTF-8 encoded string. Must not be
+	 *                 empty or {@code null}.
+	 * @param opts     The decryption options, empty or {@code null} if
+	 *                 none.
+	 */
+	public PasswordBasedDecrypter(final String password, final Set<JWEDecrypterOption> opts) {
+
+		this(password.getBytes(StandardCharset.UTF_8), null, opts);
 	}
 
 
@@ -116,8 +138,47 @@ public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implemen
 	public PasswordBasedDecrypter(final byte[] password,
 				      final Set<String> defCritHeaders) {
 
+		this(password, defCritHeaders, Collections.<JWEDecrypterOption>emptySet());
+	}
+
+
+	/**
+	 * Creates a new password-based decrypter.
+	 *
+	 * @param password       The password bytes. Must not be empty or
+	 *                       {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 */
+	public PasswordBasedDecrypter(final byte[] password,
+				      final Set<String> defCritHeaders,
+				      final Set<JWEDecrypterOption> opts) {
+
 		super(password);
 		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
+		this.opts = opts != null ? opts : Collections.<JWEDecrypterOption>emptySet();
+	}
+
+
+	/**
+	 * Creates a new password-based decrypter.
+	 *
+	 * @param password       The password, as a UTF-8 encoded string. Must
+	 *                       not be empty or {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 */
+	public PasswordBasedDecrypter(final String password,
+				      final Set<String> defCritHeaders,
+				      final Set<JWEDecrypterOption> opts) {
+
+		this(password.getBytes(StandardCharset.UTF_8), defCritHeaders, opts);
 	}
 
 
@@ -217,6 +278,8 @@ public class PasswordBasedDecrypter extends PasswordBasedCryptoProvider implemen
 
 		final SecretKey cek = AESKW.unwrapCEK(psKey, encryptedKey.decode(), getJCAContext().getKeyEncryptionProvider());
 
-		return ContentCryptoProvider.decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, getJCAContext());
+		int maxDecompressedLength = OptionUtils.resolveMaxDecompressedPlainTextLength(opts);
+
+		return ContentCryptoProvider.decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, getJCAContext(), maxDecompressedLength);
 	}
 }

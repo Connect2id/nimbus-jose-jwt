@@ -37,7 +37,7 @@ import java.util.Set;
  *
  * @author Vladimir Dzhuvinov
  * @author Egor Puzanov
- * @version 2026-01-04
+ * @version 2026-09-16
  */
 @ThreadSafe
 public class JWEObject extends JOSEObject {
@@ -47,9 +47,17 @@ public class JWEObject extends JOSEObject {
 
 
 	/**
-	 * The maximum allowed character length of compressed cipher text.
+	 * The maximum allowed character length of compressed cipher text, in
+         * bytes. Passive (preemptive) safety limit against zip-bomb attacks.
 	 */
 	public static final int MAX_COMPRESSED_CIPHER_TEXT_LENGTH = 100_000;
+
+
+	/**
+	 * The maximum allowed length of decompressed plain text, in bytes.
+         * Active (dynamic) safety limit against zip-bomb attacks.
+	 */
+	public static final int MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH = 1_000_000;
 	
 	
 	/**

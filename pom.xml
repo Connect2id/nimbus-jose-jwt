@@ -5,7 +5,7 @@
 
     <groupId>com.nimbusds</groupId>
     <artifactId>nimbus-jose-jwt</artifactId>
-    <version>10.9-SNAPSHOT</version>
+    <version>11.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
     <name>Nimbus JOSE+JWT</name>
@@ -32,7 +32,7 @@
         <connection>scm:git:https://bitbucket.org/connect2id/nimbus-jose-jwt.git</connection>
         <developerConnection>scm:git:git@bitbucket.org:connect2id/nimbus-jose-jwt.git</developerConnection>
         <url>https://bitbucket.org/connect2id/nimbus-jose-jwt</url>
-        <tag>10.8</tag>
+        <tag>HEAD</tag>
     </scm>
 
     <developers>
@@ -57,29 +57,25 @@
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
-            <version>2.13.1</version>
+            <version>2.14.0</version>
             <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>com.google.crypto.tink</groupId>
             <artifactId>tink</artifactId>
-            <version>1.16.0</version>
+            <version>1.23.0</version>
             <optional>true</optional>
             <exclusions>
                 <exclusion>
                     <groupId>com.google.protobuf</groupId>
                     <artifactId>protobuf-java</artifactId>
                 </exclusion>
-                <exclusion>
-                    <groupId>com.google.code.gson</groupId>
-                    <artifactId>gson</artifactId>
-                </exclusion>
             </exclusions>
         </dependency>
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
-            <version>1.81</version>
+            <version>1.86</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -372,19 +368,19 @@
                 <dependency>
                     <groupId>org.bouncycastle</groupId>
                     <artifactId>bcprov-jdk18on</artifactId>
-                    <version>1.81</version>
+                    <version>1.86</version>
                     <optional>true</optional>
                 </dependency>
                 <dependency>
                     <groupId>org.bouncycastle</groupId>
                     <artifactId>bcutil-jdk18on</artifactId>
-                    <version>1.81</version>
+                    <version>1.86</version>
                     <optional>true</optional>
                 </dependency>
                 <dependency>
                     <groupId>org.bouncycastle</groupId>
                     <artifactId>bcpkix-jdk18on</artifactId>
-                    <version>1.81</version>
+                    <version>1.86</version>
                     <optional>true</optional>
                 </dependency>
             </dependencies>

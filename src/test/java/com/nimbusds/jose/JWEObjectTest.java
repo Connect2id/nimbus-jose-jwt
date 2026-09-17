@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -20,14 +20,20 @@ package com.nimbusds.jose;
 
 import com.nimbusds.jose.crypto.DirectDecrypter;
 import com.nimbusds.jose.crypto.DirectEncrypter;
+import com.nimbusds.jose.crypto.RSADecrypter;
+import com.nimbusds.jose.crypto.RSAEncrypter;
 import com.nimbusds.jose.crypto.opts.MaxCompressedCipherTextLength;
+import com.nimbusds.jose.crypto.opts.MaxDecompressedPlainTextLength;
 import com.nimbusds.jose.jca.JWEJCAContext;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
+import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
 import junit.framework.TestCase;
 
 import java.text.ParseException;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 
@@ -37,7 +43,7 @@ import java.util.Set;
  *
  * @author Vladimir Dzhuvinov
  * @author Egor Puzanov
- * @version 2024-05-08
+ * @version 2026-09-16
  */
 public class JWEObjectTest extends TestCase {
 
@@ -293,10 +299,56 @@ public class JWEObjectTest extends TestCase {
 		Set<JWEDecrypterOption> opts = Collections.singleton(
                         (JWEDecrypterOption) new MaxCompressedCipherTextLength(500_000)
 		);
-		parse.decrypt(new DirectDecrypter(aesKey), opts);
+		parse.decrypt(new DirectDecrypter(aesKey, Collections.singleton((JWEDecrypterOption) new MaxDecompressedPlainTextLength(100_000_000))), opts);
 
 		assertEquals(JWEObject.State.DECRYPTED, parse.getState());
 		assertEquals(veryLongString.toString(), parse.getPayload().toString());
+	}
+
+
+	public void testDecryptWithCustomMaxDecompressedPlainTextLength()
+		throws Exception {
+
+		OctetSequenceKey aesKey = new OctetSequenceKeyGenerator(128).generate();
+
+		JWEHeader header = new JWEHeader.Builder(JWEAlgorithm.DIR, EncryptionMethod.A128GCM)
+			.compressionAlgorithm(CompressionAlgorithm.DEF)
+			.build();
+
+		// Create a 2 MB payload (exceeds default 1 MB limit, but compresses small)
+		byte[] plainTextBytes = new byte[2_000_000];
+		Arrays.fill(plainTextBytes, (byte) 'A');
+
+		Payload payload = new Payload(plainTextBytes);
+
+		JWEObject jweObject = new JWEObject(header, payload);
+		jweObject.encrypt(new DirectEncrypter(aesKey));
+		String jweString = jweObject.serialize();
+
+		// Verify it fails with default limit (1 MB)
+		JWEObject parse = JWEObject.parse(jweString);
+		try {
+			parse.decrypt(new DirectDecrypter(aesKey));
+			fail();
+		} catch (JOSEException e) {
+			assertEquals("Couldn't decompress plain text: Decompressed plain text exceeds the maximum allowed length of 1000000 bytes", e.getMessage());
+		}
+
+		// Parse again and decrypt with increased limit (5 MB)
+		parse = JWEObject.parse(jweString);
+		parse.decrypt(new DirectDecrypter(aesKey, Collections.singleton((JWEDecrypterOption) new MaxDecompressedPlainTextLength(5_000_000))));
+
+		assertEquals(JWEObject.State.DECRYPTED, parse.getState());
+		assertTrue(Arrays.equals(plainTextBytes, parse.getPayload().toBytes()));
+
+		// Parse again and decrypt with reduced limit (100 KB)
+		parse = JWEObject.parse(jweString);
+		try {
+			parse.decrypt(new DirectDecrypter(aesKey, Collections.singleton((JWEDecrypterOption) new MaxDecompressedPlainTextLength(100_000))));
+			fail();
+		} catch (JOSEException e) {
+			assertEquals("Couldn't decompress plain text: Decompressed plain text exceeds the maximum allowed length of 100000 bytes", e.getMessage());
+		}
 	}
 
 
@@ -380,5 +432,41 @@ public class JWEObjectTest extends TestCase {
 
 		assertEquals(JWEObject.State.DECRYPTED, parse.getState());
 		assertEquals("Hello, World!", parse.getPayload().toString());
+	}
+
+
+	public void testLargeJWE()
+		throws Exception {
+
+		RSAKey rsaJWK = new RSAKeyGenerator(2048)
+			.generate();
+
+		byte[] largePayload = new byte[400 * 1024 * 1024];
+		Arrays.fill(largePayload, (byte) 'A');
+
+		JWEHeader header = new JWEHeader.Builder(
+			JWEAlgorithm.RSA_OAEP_256, EncryptionMethod.A256GCM)
+			.compressionAlgorithm(CompressionAlgorithm.DEF)
+			.build();
+
+		JWEObject jwe = new JWEObject(header, new Payload(largePayload));
+		jwe.encrypt(new RSAEncrypter(rsaJWK.toPublicJWK()));
+		String jweString = jwe.serialize();
+
+		System.out.println("JWE length: " + jweString.length() + "  bytes");
+
+		JWEObject parsedJWE = JWEObject.parse(jweString);
+
+		long cipherTextLength = parsedJWE.getParsedParts()[3].decode().length;
+		System.out.println("Ciphertext length: " + cipherTextLength + " bytes");
+
+		assertTrue(cipherTextLength > JWEObject.MAX_COMPRESSED_CIPHER_TEXT_LENGTH);
+
+		try {
+			parsedJWE.decrypt(new RSADecrypter(rsaJWK));
+			fail();
+		} catch (JOSEException e) {
+			assertEquals("The JWE compressed cipher text exceeds the maximum allowed length of 100000 characters", e.getMessage());
+		}
 	}
 }

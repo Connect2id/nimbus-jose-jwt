@@ -263,6 +263,21 @@ public class X509CertUtilsTest extends TestCase {
 		
 		assertEquals(Base64URL.encode(hash), thumbPrint);
 	}
+
+
+	public void testSHA1Thumbprint()
+		throws Exception {
+
+		X509Certificate cert = X509CertUtils.parse(PEM_CERT);
+
+		MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
+		byte[] hash = sha1.digest(cert.getEncoded());
+		assertEquals(160, ByteUtils.bitLength(hash));
+
+		Base64URL thumbPrint = X509CertUtils.computeSHA1Thumbprint(cert);
+
+		assertEquals(Base64URL.encode(hash), thumbPrint);
+	}
 	
 	
 	public void testPEMRoundTrip() {

@@ -1834,7 +1834,43 @@ version 9.40 (2024-06-06)
       critPolicy.getDeferredCriticalHeaderParams(), not
       critPolicy.getProcessedCriticalHeaderParams() (iss #612).
 
-11.0 (2026-06-18)
+10.9 (2026-04-02)
+    * Adds X509CertUtils.computeSHA1Thumbprint(X509Certificate) method to
+      compute the SHA-1 thumbprint of an X.509 certificate for the "x5t" (X.509
+      certificate SHA-1 thumbprint) JWK and JOSE header parameter.
+
+10.9.1 (2026-05-31)
+    * Fixes health status reporting when RefreshAheadCachingJWKSetSource,
+      JWKSetSourceWithHealthStatusReporting and OutageTolerantJWKSetSource are
+      used together. A failed refresh-ahead background update could previously
+      cause JWKSetSourceWithHealthStatusReporting to mark the JWK set source as
+      UNHEALTHY, even though OutageTolerantJWKSetSource was still within its
+      configured outage tolerance window and regular JWT validation could
+      continue using the cached JWK set. Refresh-ahead failures that are
+      covered by outage tolerance no longer cause the health status to become
+      unhealthy before the outage tolerance period has been exceeded (iss
+      #619).
+
+10.10 (2026-09-17)
+    * Adds JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH for the default maximum
+      allowed length of decompressed plain text, in bytes. Used to establish an
+      active (dynamic) safety limit against zip-bomb attacks. Set to 1 mio bytes
+      (iss #611).
+    * Adds MaxDecompressedPlainTextLength implementing JWEDecrypterOption, to
+      enable applications to override the default
+      JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH (iss #611).
+    * Adds explicit non-null checks to DeflateUtils (iss #611).
+    * Fixes potential native memory resource leak in DeflateUtils when Deflater
+      or Inflater instances were not guaranteed to call .end() if stream
+      closing or processing threw an exception (iss #611).
+    * Optimizes DeflateUtils resource management and memory allocation by
+      guaranteeing native stream cleanup, validating inputs, and pre-allocating
+      decompression buffers (iss #611).
+    * Updates to com.google.code.gson:gson:2.14.0
+    * Updates to com.google.crypto.tink:tink:1.23.0
+    * Updates to BouncyCastle 1.86
+
+11.0 (2026-09-xx)
     * Compile source and target bumped from Java 7 to Java 8.
     * Optimises JWS input composition for unencoded payloads (RFC 7797) to
       conserve memory and CPU cycles. Introduces a helper JWSInput interface

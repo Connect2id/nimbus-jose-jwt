@@ -18,11 +18,6 @@
 package com.nimbusds.jose.crypto.impl;
 
 
-import java.security.SecureRandom;
-import java.util.*;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
-
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.jca.JWEJCAContext;
 import com.nimbusds.jose.util.Base64URL;
@@ -30,12 +25,17 @@ import com.nimbusds.jose.util.ByteUtils;
 import com.nimbusds.jose.util.Container;
 import com.nimbusds.jose.util.IntegerOverflowException;
 
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.security.SecureRandom;
+import java.util.*;
+
 
 /**
  * JWE content encryption / decryption provider.
  *
  * @author Vladimir Dzhuvinov
- * @version 2023-03-21
+ * @version 2026-09-16
  */
 public class ContentCryptoProvider {
 
@@ -293,6 +293,7 @@ public class ContentCryptoProvider {
 	 *
 	 * @throws JOSEException If decryption failed.
 	 */
+        @Deprecated
 	public static byte[] decrypt(final JWEHeader header,
 				     final Base64URL encryptedKey,
 				     final Base64URL iv,
@@ -302,7 +303,50 @@ public class ContentCryptoProvider {
 				     final JWEJCAContext jcaProvider)
 		throws JOSEException {
 
-		return decrypt(header, null, encryptedKey, iv, cipherText, authTag, cek, jcaProvider);
+		return decrypt(header, null, encryptedKey, iv, cipherText, authTag, cek, jcaProvider, JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH);
+	}
+
+
+	/**
+	 * Decrypts the specified cipher text.
+	 *
+	 * @param header                          The JWE header. Must not be
+	 *                                        {@code null}.
+	 * @param encryptedKey                    The encrypted key,
+	 *                                        {@code null} if not
+	 *                                        specified.
+	 * @param iv                              The initialisation vector
+	 *                                        (IV). Must not be
+	 *                                        {@code null}.
+	 * @param cipherText                      The cipher text. Must not be
+	 *                                        {@code null}.
+	 * @param authTag                         The authentication tag. Must
+	 *                                        not be {@code null}.
+	 * @param cek                             The Content Encryption Key
+	 *                                        (CEK). Must not be
+	 *                                        {@code null}.
+	 * @param jcaProvider                     The JWE JCA provider
+	 *                                        specification. Must not be
+	 *                                        {@code null}.
+	 * @param maxDecompressedPlainTextLength The maximum allowed
+	 *                                        decompressed plain text
+	 *                                        length, in bytes.
+	 *
+	 * @return The clear text.
+	 *
+	 * @throws JOSEException If decryption failed.
+	 */
+	public static byte[] decrypt(final JWEHeader header,
+				     final Base64URL encryptedKey,
+				     final Base64URL iv,
+				     final Base64URL cipherText,
+				     final Base64URL authTag,
+				     final SecretKey cek,
+				     final JWEJCAContext jcaProvider,
+				     final int maxDecompressedPlainTextLength)
+		throws JOSEException {
+
+		return decrypt(header, null, encryptedKey, iv, cipherText, authTag, cek, jcaProvider, maxDecompressedPlainTextLength);
 	}
 
 
@@ -328,6 +372,7 @@ public class ContentCryptoProvider {
 	 *
 	 * @throws JOSEException If decryption failed.
 	 */
+        @Deprecated
 	public static byte[] decrypt(final JWEHeader header,
 				     final byte[] aad,
 				     final Base64URL encryptedKey,
@@ -337,10 +382,58 @@ public class ContentCryptoProvider {
 				     final SecretKey cek,
 				     final JWEJCAContext jcaProvider)
 		throws JOSEException {
+
+		return decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, jcaProvider, JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH);
+	}
+
+
+	/**
+	 * Decrypts the specified cipher text.
+	 *
+	 * @param header                          The JWE header. Must not be
+	 *                                        {@code null}.
+	 * @param aad                             The Additional Authenticated
+	 *                                        Data (AAD), if {@code null}
+	 *                                        the JWE header becomes the
+	 *                                        AAD.
+	 * @param encryptedKey                    The encrypted key,
+	 *                                        {@code null} if not
+	 *                                        specified.
+	 * @param iv                              The initialisation vector
+	 *                                        (IV). Must not be
+	 *                                        {@code null}.
+	 * @param cipherText                      The cipher text. Must not be
+	 *                                        {@code null}.
+	 * @param authTag                         The authentication tag. Must
+	 *                                        not be {@code null}.
+	 * @param cek                             The Content Encryption Key
+	 *                                        (CEK). Must not be
+	 *                                        {@code null}.
+	 * @param jcaProvider                     The JWE JCA provider
+	 *                                        specification. Must not be
+	 *                                        {@code null}.
+	 * @param maxDecompressedPlainTextLength The maximum allowed
+	 *                                        decompressed plain text
+	 *                                        length, in bytes.
+	 *
+	 * @return The clear text.
+	 *
+	 * @throws JOSEException If decryption failed.
+	 */
+	public static byte[] decrypt(final JWEHeader header,
+				     final byte[] aad,
+				     final Base64URL encryptedKey,
+				     final Base64URL iv,
+				     final Base64URL cipherText,
+				     final Base64URL authTag,
+				     final SecretKey cek,
+				     final JWEJCAContext jcaProvider,
+				     final int maxDecompressedPlainTextLength)
+		throws JOSEException {
 		
 		if (aad == null) {
 			// The AAD is the JWE header
-			return decrypt(header, AAD.compute(header), encryptedKey, iv, cipherText, authTag, cek, jcaProvider);
+			return decrypt(header, AAD.compute(header), encryptedKey, iv, cipherText, authTag, cek, jcaProvider, maxDecompressedPlainTextLength);
 		}
 
 		checkCEKLength(cek, header.getEncryptionMethod());
@@ -405,6 +498,6 @@ public class ContentCryptoProvider {
 
 
 		// Apply decompression if requested
-		return DeflateHelper.applyDecompression(header, plainText);
+		return DeflateHelper.applyDecompression(header, plainText, maxDecompressedPlainTextLength);
 	}
 }

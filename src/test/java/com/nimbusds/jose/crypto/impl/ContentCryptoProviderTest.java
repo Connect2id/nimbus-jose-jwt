@@ -176,4 +176,85 @@ public class ContentCryptoProviderTest extends TestCase {
 		assertEquals(ByteUtils.byteLength(256), ContentCryptoProvider.generateCEK(EncryptionMethod.A128CBC_HS256_DEPRECATED, randomGen).getEncoded().length);
 		assertEquals(ByteUtils.byteLength(512), ContentCryptoProvider.generateCEK(EncryptionMethod.A256CBC_HS512_DEPRECATED, randomGen).getEncoded().length);
 	}
+
+
+	public void testDecryptWithCustomMaxDecompressedPlainTextLength()
+		throws Exception {
+
+		final JWEHeader header = new JWEHeader.Builder(JWEAlgorithm.DIR, EncryptionMethod.A128GCM)
+			.compressionAlgorithm(CompressionAlgorithm.DEF)
+			.build();
+		final byte[] clearText = "Hello world!".getBytes(StandardCharset.UTF_8);
+		byte[] cekBytes = new byte[16];
+		new SecureRandom().nextBytes(cekBytes);
+		SecretKey cek = new SecretKeySpec(cekBytes, "AES");
+		final Base64URL encryptedKey = null;
+		final JWEJCAContext jcaProvider = new JWEJCAContext();
+
+		JWECryptoParts jweParts = ContentCryptoProvider.encrypt(
+			header,
+			clearText,
+			cek,
+			encryptedKey,
+			jcaProvider);
+
+		// Test 8-arg method within limit
+		byte[] decrypted = ContentCryptoProvider.decrypt(
+			header,
+			encryptedKey,
+			jweParts.getInitializationVector(),
+			jweParts.getCipherText(),
+			jweParts.getAuthenticationTag(),
+			cek,
+			jcaProvider,
+			clearText.length);
+		assertArrayEquals(clearText, decrypted);
+
+		// Test 8-arg method exceeding limit
+		try {
+			ContentCryptoProvider.decrypt(
+				header,
+				encryptedKey,
+				jweParts.getInitializationVector(),
+				jweParts.getCipherText(),
+				jweParts.getAuthenticationTag(),
+				cek,
+				jcaProvider,
+				clearText.length - 1);
+			fail();
+		} catch (JOSEException e) {
+			assertEquals("Couldn't decompress plain text: Decompressed plain text exceeds the maximum allowed length of " + (clearText.length - 1) + " bytes", e.getMessage());
+		}
+
+		// Test 9-arg method with explicit aad within limit
+		byte[] aad = AAD.compute(header);
+		byte[] decrypted9 = ContentCryptoProvider.decrypt(
+			header,
+			aad,
+			encryptedKey,
+			jweParts.getInitializationVector(),
+			jweParts.getCipherText(),
+			jweParts.getAuthenticationTag(),
+			cek,
+			jcaProvider,
+			clearText.length);
+		assertArrayEquals(clearText, decrypted9);
+
+		// Test 9-arg method with explicit aad exceeding limit
+		try {
+			ContentCryptoProvider.decrypt(
+				header,
+				aad,
+				encryptedKey,
+				jweParts.getInitializationVector(),
+				jweParts.getCipherText(),
+				jweParts.getAuthenticationTag(),
+				cek,
+				jcaProvider,
+				clearText.length - 1);
+			fail();
+		} catch (JOSEException e) {
+			assertEquals("Couldn't decompress plain text: Decompressed plain text exceeds the maximum allowed length of " + (clearText.length - 1) + " bytes", e.getMessage());
+		}
+	}
 }

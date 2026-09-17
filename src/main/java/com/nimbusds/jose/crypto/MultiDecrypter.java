@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -19,6 +19,7 @@ package com.nimbusds.jose.crypto;
 
 
 import java.net.URI;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -85,7 +86,7 @@ import net.jcip.annotations.ThreadSafe;
  * </ul>
  *
  * @author Egor Puzanov
- * @version 2026-02-19
+ * @version 2026-09-16
  */
 @ThreadSafe
 public class MultiDecrypter extends MultiCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
@@ -140,6 +141,12 @@ public class MultiDecrypter extends MultiCryptoProvider implements JWEDecrypter,
 
 
 	/**
+	 * The configured options, empty set if none.
+	 */
+	private final Set<JWEDecrypterOption> opts;
+
+
+	/**
 	 * Creates a new multi-recipient decrypter.
 	 *
 	 * @param jwk The JSON Web Key (JWK). Must contain a private part. Must
@@ -152,7 +159,7 @@ public class MultiDecrypter extends MultiCryptoProvider implements JWEDecrypter,
 	public MultiDecrypter(final JWK jwk)
 		throws JOSEException, KeyLengthException {
 
-		this(jwk, null);
+		this(jwk, null, Collections.<JWEDecrypterOption>emptySet());
 	}
 
 
@@ -172,6 +179,30 @@ public class MultiDecrypter extends MultiCryptoProvider implements JWEDecrypter,
 	public MultiDecrypter(final JWK jwk, final Set<String> defCritHeaders)
 		throws JOSEException, KeyLengthException {
 
+		this(jwk, defCritHeaders, Collections.<JWEDecrypterOption>emptySet());
+	}
+
+
+	/**
+	 * Creates a new multi-recipient decrypter.
+	 *
+	 * @param jwk            The JSON Web Key (JWK). Must contain a private
+	 *                       part. Must not be {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 *
+	 * @throws KeyLengthException If the symmetric key length is not
+	 *                            compatible.
+	 * @throws JOSEException      If an internal exception is encountered.
+	 */
+	public MultiDecrypter(final JWK jwk,
+			      final Set<String> defCritHeaders,
+			      final Set<JWEDecrypterOption> opts)
+		throws JOSEException, KeyLengthException {
+
 		super(null);
 
 		if (jwk == null) {
@@ -184,6 +215,8 @@ public class MultiDecrypter extends MultiCryptoProvider implements JWEDecrypter,
 		this.x5t = jwk.getX509CertThumbprint();
 		this.x5t256 = jwk.getX509CertSHA256Thumbprint();
 		this.thumbprint = jwk.computeThumbprint();
+
+		this.opts = opts != null ? opts : Collections.<JWEDecrypterOption>emptySet();
 
 		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
 	}
@@ -323,15 +356,15 @@ public class MultiDecrypter extends MultiCryptoProvider implements JWEDecrypter,
 		critPolicy.ensureHeaderPasses(recipientHeader);
 
 		if (KeyType.RSA.equals(kty) && RSADecrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
-			decrypter = new RSADecrypter(jwk.toRSAKey().toRSAPrivateKey(), defCritHeaders);
+			decrypter = new RSADecrypter(jwk.toRSAKey().toRSAPrivateKey(), defCritHeaders, opts);
 		} else if (KeyType.EC.equals(kty) && ECDHDecrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
-			decrypter = new ECDHDecrypter(jwk.toECKey().toECPrivateKey(), defCritHeaders);
+			decrypter = new ECDHDecrypter(jwk.toECKey().toECPrivateKey(), defCritHeaders, opts);
 		} else if (KeyType.OCT.equals(kty) && AESDecrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
-			decrypter = new AESDecrypter(jwk.toOctetSequenceKey().toSecretKey("AES"), defCritHeaders);
+			decrypter = new AESDecrypter(jwk.toOctetSequenceKey().toSecretKey("AES"), defCritHeaders, opts);
 		} else if (KeyType.OCT.equals(kty) && DirectDecrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
-			decrypter = new DirectDecrypter(jwk.toOctetSequenceKey().toSecretKey("AES"), defCritHeaders);
+			decrypter = new DirectDecrypter(jwk.toOctetSequenceKey().toSecretKey("AES"), defCritHeaders, opts);
 		} else if (KeyType.OKP.equals(kty) && X25519Decrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
-			decrypter = new X25519Decrypter(jwk.toOctetKeyPair(), defCritHeaders);
+			decrypter = new X25519Decrypter(jwk.toOctetKeyPair(), defCritHeaders, opts);
 		} else {
 			throw new JOSEException("Unsupported algorithm");
 		}
