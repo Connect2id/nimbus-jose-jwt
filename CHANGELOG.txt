@@ -1850,3 +1850,19 @@ version 9.40 (2024-06-06)
       covered by outage tolerance no longer cause the health status to become
       unhealthy before the outage tolerance period has been exceeded (iss
       #619).
+
+10.10 (2026-09-17)
+    * Adds JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH for the default maximum
+      allowed length of decompressed plain text, in bytes. Used to establish an
+      active (dynamic) safety limit against zip-bomb attacks. Set to 1 mio bytes
+      (iss #611).
+    * Adds MaxDecompressedPlainTextLength implementing JWEDecrypterOption, to
+      enable applications to override the default
+      JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH (iss #611).
+    * Adds explicit non-null checks to DeflateUtils (iss #611).
+    * Fixes potential native memory resource leak in DeflateUtils when Deflater
+      or Inflater instances were not guaranteed to call .end() if stream
+      closing or processing threw an exception (iss #611).
+    * Optimizes DeflateUtils resource management and memory allocation by
+      guaranteeing native stream cleanup, validating inputs, and pre-allocating
+      decompression buffers (iss #611).
