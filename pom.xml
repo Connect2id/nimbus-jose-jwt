@@ -117,8 +117,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
                 <configuration>
-                    <source>1.8</source>
-                    <target>1.8</target>
+                    <release>8</release>
                     <fork>true</fork>
                     <compilerArgument>-Xlint</compilerArgument>
                 </configuration>
@@ -139,6 +138,10 @@
                         </goals>
                         <configuration>
                             <release>9</release>
+                            <compilerArgs>
+                                <arg>--patch-module</arg>
+                                <arg>com.nimbusds.jose.jwt=${project.build.outputDirectory}</arg>
+                            </compilerArgs>
                             <compileSourceRoots>
                                 <compileSourceRoot>${project.basedir}/src/main/java9</compileSourceRoot>
                             </compileSourceRoots>
