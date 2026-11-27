@@ -1869,3 +1869,6 @@ version 9.40 (2024-06-06)
     * Updates to com.google.code.gson:gson:2.14.0
     * Updates to com.google.crypto.tink:tink:1.23.0
     * Updates to BouncyCastle 1.86
+
+10.11 (2026-11-27)
+    * ECKey allows creation of keys with unsupported EC curve names.
