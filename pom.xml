@@ -5,7 +5,7 @@
 
     <groupId>com.nimbusds</groupId>
     <artifactId>nimbus-jose-jwt</artifactId>
-    <version>10.11-SNAPSHOT</version>
+    <version>10.11</version>
     <packaging>jar</packaging>
 
     <name>Nimbus JOSE+JWT</name>
@@ -32,7 +32,7 @@
         <connection>scm:git:https://bitbucket.org/connect2id/nimbus-jose-jwt.git</connection>
         <developerConnection>scm:git:git@bitbucket.org:connect2id/nimbus-jose-jwt.git</developerConnection>
         <url>https://bitbucket.org/connect2id/nimbus-jose-jwt</url>
-        <tag>HEAD</tag>
+        <tag>10.11</tag>
     </scm>
 
     <developers>
@@ -223,10 +223,9 @@
                         </goals>
                         <configuration>
                             <target>
-                                <jar destfile="${project.build.directory}/${project.build.finalName}.jar"
-                                     update="true">
+                                <jar destfile="${project.build.directory}/${project.build.finalName}.jar" update="true">
                                     <fileset dir="${project.build.outputDirectory}">
-                                        <include name="module-info.class"/>
+                                        <include name="module-info.class" />
                                     </fileset>
                                 </jar>
                             </target>
