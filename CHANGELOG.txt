@@ -1870,7 +1870,10 @@ version 9.40 (2024-06-06)
     * Updates to com.google.crypto.tink:tink:1.23.0
     * Updates to BouncyCastle 1.86
 
-11.0 (2026-09-xx)
+10.11 (2026-11-27)
+    * ECKey allows creation of keys with unsupported EC curve names.
+
+11.0 (2026-11-xx)
     * Compile source and target bumped from Java 7 to Java 8.
     * Optimises JWS input composition for unencoded payloads (RFC 7797) to
       conserve memory and CPU cycles. Introduces a helper JWSInput interface
