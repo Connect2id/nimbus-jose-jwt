@@ -1877,8 +1877,8 @@ version 9.40 (2024-06-06)
     * Compile source and target bumped from Java 7 to Java 8.
     * Optimises JWS input composition for unencoded payloads (RFC 7797) to
       conserve memory and CPU cycles. Introduces a helper JWSInput interface
-      with a ByteArrayJWSInput and ComposedJWSInput implementations for the JWS
-      input composition when the payloaded is encoded and when not (iss #613).
+      with a ByteArrayJWSInput and ComposedJWSInput implementation for the JWS
+      input composition when the payload is encoded and when not (iss #613).
     * Adds JWTClaimsSet.getInstantClaims, getExpirationInstant,
       getNotBeforeInstant and getIssueInstant methods. Adds
       JWTClaimsSet.Builder.expirationInstant, notBeforeInstant and issueInstant
