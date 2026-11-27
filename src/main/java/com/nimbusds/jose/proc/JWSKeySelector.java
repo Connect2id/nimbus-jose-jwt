@@ -59,6 +59,7 @@ import java.util.List;
  * @author Vladimir Dzhuvinov
  * @version 2016-06-21
  */
+@FunctionalInterface
 public interface JWSKeySelector<C extends SecurityContext>  {
 
 

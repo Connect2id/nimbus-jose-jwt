@@ -108,15 +108,12 @@ public class DefaultJWSMinterTest extends TestCase {
 				.build();
 
 		final JWKSource<SecurityContext> jwkSource = new ImmutableJWKSet<>(new JWKSet(Arrays.asList(one, two)));
-		final JWKSource<SecurityContext> custom = new JWKSource<SecurityContext>() {
-			@Override
-			public List<JWK> get(JWKSelector jwkSelector, SecurityContext context) throws KeySourceException {
-				List<JWK> jwks = jwkSource.get(jwkSelector, context);
-				if (jwks.isEmpty()) {
-					return jwks;
-				}
-				return Collections.singletonList(jwks.get(jwks.size() - 1));
+		final JWKSource<SecurityContext> custom = (jwkSelector, context) -> {
+			List<JWK> jwks = jwkSource.get(jwkSelector, context);
+			if (jwks.isEmpty()) {
+				return jwks;
 			}
+			return Collections.singletonList(jwks.get(jwks.size() - 1));
 		};
 		final ConfigurableJWSMinter<SecurityContext> minter = new DefaultJWSMinter<>();
 		minter.setJWKSource(custom);

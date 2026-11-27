@@ -92,23 +92,13 @@ public class DefaultJWTProcessorTest extends TestCase {
 
 		ConfigurableJWTProcessor<SimpleSecurityContext> processor = new DefaultJWTProcessor<>();
 
-		processor.setJWSKeySelector(new JWSKeySelector<SimpleSecurityContext>() {
-			@Override
-			public List<? extends Key> selectJWSKeys(JWSHeader header, SimpleSecurityContext context) {
-				return Collections.singletonList(key);
-			}
+		processor.setJWSKeySelector((header, context) -> Collections.singletonList(key));
+
+		processor.setJWTClaimsSetVerifier((claimsSet, context) -> {
+			if (claimsSet.getIssuer() == null || !claimsSet.getIssuer().equals("https://openid.c2id.com"))
+				throw new BadJWTException("Unexpected/missing issuer");
 		});
 
-		processor.setJWTClaimsSetVerifier(new JWTClaimsSetVerifier<SimpleSecurityContext>() {
-			@Override
-			public void verify(JWTClaimsSet claimsSet, SimpleSecurityContext context)
-				throws BadJWTException {
-				
-				if (claimsSet.getIssuer() == null || !claimsSet.getIssuer().equals("https://openid.c2id.com"))
-					throw new BadJWTException("Unexpected/missing issuer");
-			}
-		});
-		
 		assertNotNull(processor.getJWTClaimsSetVerifier());
 
 		assertEquals("alice", processor.process(jwt.serialize(), null).getSubject());

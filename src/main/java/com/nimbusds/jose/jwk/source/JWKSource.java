@@ -35,6 +35,7 @@ import com.nimbusds.jose.proc.SecurityContext;
  * @author Vladimir Dzhuvinov
  * @version 2016-06-21
  */
+@FunctionalInterface
 public interface JWKSource <C extends SecurityContext> {
 	
 

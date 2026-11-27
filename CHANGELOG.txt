@@ -1885,6 +1885,8 @@ version 9.40 (2024-06-06)
       methods.
     * Adds JSONObjectUtils.getEpochSecondAsInstant static method.
     * Overrides equals and hashCode in Payload.
+    * Adds @FunctionalInterface to JWKSource, JWSKeySelector, and
+      JWTClaimsSetVerifier.
     * Fixes health status reporting when RefreshAheadCachingJWKSetSource,
       JWKSetSourceWithHealthStatusReporting and OutageTolerantJWKSetSource are
       used together. A failed refresh-ahead background update could previously
