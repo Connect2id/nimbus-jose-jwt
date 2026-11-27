@@ -138,10 +138,6 @@
                         </goals>
                         <configuration>
                             <release>9</release>
-                            <compilerArgs>
-                                <arg>--patch-module</arg>
-                                <arg>com.nimbusds.jose.jwt=${project.build.outputDirectory}</arg>
-                            </compilerArgs>
                             <compileSourceRoots>
                                 <compileSourceRoot>${project.basedir}/src/main/java9</compileSourceRoot>
                             </compileSourceRoots>

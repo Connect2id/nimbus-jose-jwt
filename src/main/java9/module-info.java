@@ -1,6 +1,7 @@
 module com.nimbusds.jose.jwt {
 
-	requires jdk.crypto.ec; // TODO: remove when this project targets JDK > 22, see JDK-8312267
+	// SunEC is in jdk.crypto.ec on JDK 9–21 and in java.base since JDK 22.
+	requires jdk.crypto.ec;
 	requires jdk.crypto.cryptoki;
 	requires java.sql;
 
