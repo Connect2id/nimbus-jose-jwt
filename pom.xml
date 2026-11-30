@@ -45,6 +45,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <module.name>com.nimbusds.jose.jwt</module.name>
     </properties>
 
     <dependencies>
@@ -117,21 +118,24 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
                 <configuration>
-                    <release>8</release>
                     <fork>true</fork>
                     <compilerArgument>-Xlint</compilerArgument>
                 </configuration>
                 <executions>
+                    <!-- Main Java 8-compatible classes -->
                     <execution>
                         <id>default-compile</id>
                         <configuration>
-                            <compileSourceRoots>
-                                <compileSourceRoot>${project.build.sourceDirectory}</compileSourceRoot>
-                            </compileSourceRoots>
+                            <release>8</release>
+                            <excludes>
+                                <exclude>module-info.java</exclude>
+                            </excludes>
                         </configuration>
                     </execution>
+
+                    <!-- Root module descriptor for Java 9-22 -->
                     <execution>
-                        <id>java9</id>
+                        <id>compile-module-info-java9</id>
                         <phase>compile</phase>
                         <goals>
                             <goal>compile</goal>
@@ -141,7 +145,31 @@
                             <compileSourceRoots>
                                 <compileSourceRoot>${project.basedir}/src/main/java9</compileSourceRoot>
                             </compileSourceRoots>
-                            <multiReleaseOutput>true</multiReleaseOutput>
+                            <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                            <compilerArgs>
+                                <arg>--patch-module</arg>
+                                <arg>${module.name}=${project.build.outputDirectory}</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+
+                    <!-- Versioned module descriptor for Java 23+ -->
+                    <execution>
+                        <id>compile-module-info-java23</id>
+                        <phase>compile</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                        <configuration>
+                            <release>9</release>
+                            <compileSourceRoots>
+                                <compileSourceRoot>${project.basedir}/src/main/java23</compileSourceRoot>
+                            </compileSourceRoots>
+                            <outputDirectory>${project.build.outputDirectory}/META-INF/versions/23</outputDirectory>
+                            <compilerArgs>
+                                <arg>--patch-module</arg>
+                                <arg>${module.name}=${project.build.outputDirectory}</arg>
+                            </compilerArgs>
                         </configuration>
                     </execution>
                 </executions>
@@ -183,6 +211,30 @@
                         <goals>
                             <goal>shade</goal>
                         </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <id>add-root-module-info-after-shade</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <jar destfile="${project.build.directory}/${project.build.finalName}.jar"
+                                     update="true">
+                                    <fileset dir="${project.build.outputDirectory}">
+                                        <include name="module-info.class"/>
+                                    </fileset>
+                                </jar>
+                            </target>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

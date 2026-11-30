@@ -1872,6 +1872,9 @@ version 9.40 (2024-06-06)
 
 10.11 (2026-11-27)
     * ECKey allows creation of keys with unsupported EC curve names.
+    * Supports JPMS descriptors for Java 23+. Adds a Java 23 multi-release
+      module descriptor without the jdk.crypto.ec dependency, which is no
+      longer available on newer JDKs.
 
 11.0 (2026-11-xx)
     * Compile source and target bumped from Java 7 to Java 8.
