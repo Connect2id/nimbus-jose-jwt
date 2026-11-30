@@ -1875,6 +1875,7 @@ version 9.40 (2024-06-06)
     * Supports JPMS descriptors for Java 23+. Adds a Java 23 multi-release
       module descriptor without the jdk.crypto.ec dependency, which is no
       longer available on newer JDKs.
+    * Updates to BouncyCastle 1.87
 
 11.0 (2026-11-xx)
     * Compile source and target bumped from Java 7 to Java 8.
