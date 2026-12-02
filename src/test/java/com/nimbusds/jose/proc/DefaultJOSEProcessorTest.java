@@ -20,27 +20,29 @@ package com.nimbusds.jose.proc;
 
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.DirectEncrypter;
+import com.nimbusds.jose.crypto.EdDSASigner;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
-import com.nimbusds.jose.jwk.OctetSequenceKey;
-import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.*;
 import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jwt.JWTClaimNames;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import junit.framework.TestCase;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import java.security.Key;
-import java.security.SecureRandom;
-import java.security.Security;
+import java.security.*;
 import java.util.*;
 
 
 /**
  * Tests the default JOSE processor.
  *
- * @version 2025-01-02
+ * @version 2026-12-02
  */
 public class DefaultJOSEProcessorTest extends TestCase {
 
@@ -883,4 +885,81 @@ public class DefaultJOSEProcessorTest extends TestCase {
 			assertEquals("JOSE header typ (type) at+jose not allowed", e.getMessage());
 		}
 	}
+
+
+        public void testProcessEdDSASignatures() throws Exception {
+
+                Provider provider = BouncyCastleProviderSingleton.getInstance();
+                boolean providerAdded = Security.addProvider(provider) != -1;
+                try {
+                        KeyPair ed25519 = KeyPairGenerator.getInstance("Ed25519", provider).generateKeyPair();
+                        KeyPair ed448 = KeyPairGenerator.getInstance("Ed448", provider).generateKeyPair();
+                        OctetKeyPair ed25519JWK = toEdPublicJWK(Curve.Ed25519, ed25519, 32);
+                        OctetKeyPair ed448JWK = toEdPublicJWK(Curve.Ed448, ed448, 57);
+                        JWKSet jwkSet = new JWKSet(Arrays.asList(ed448JWK, ed25519JWK));
+                        JWSVerificationKeySelector<SecurityContext> selector = new JWSVerificationKeySelector<>(
+                                JWSAlgorithm.Family.ED, new ImmutableJWKSet<>(jwkSet));
+
+                        assertEquals(1, selector.selectJWSKeys(new JWSHeader(JWSAlgorithm.Ed25519), null).size());
+                        assertEquals(1, selector.selectJWSKeys(new JWSHeader(JWSAlgorithm.Ed448), null).size());
+                        assertEquals(2, selector.selectJWSKeys(new JWSHeader(JWSAlgorithm.EdDSA), null).size());
+
+                        DefaultJOSEProcessor<SecurityContext> joseProcessor = new DefaultJOSEProcessor<>();
+                        joseProcessor.setJWSKeySelector(selector);
+                        joseProcessor.getJWSVerifierFactory().getJCAContext().setProvider(provider);
+                        DefaultJWTProcessor<SecurityContext> jwtProcessor = new DefaultJWTProcessor<>();
+                        jwtProcessor.setJWSKeySelector(selector);
+
+                        for (JWSAlgorithm algorithm : JWSAlgorithm.Family.ED) {
+                                JWTClaimsSet claims = new JWTClaimsSet.Builder().subject("alice").build();
+                                SignedJWT jwt = new SignedJWT(new JWSHeader(algorithm), claims);
+                                // Legacy EdDSA must try the Ed448 candidate before the signing key.
+                                KeyPair signingKey = JWSAlgorithm.Ed448.equals(algorithm) ? ed448 : ed25519;
+                                EdDSASigner signer = new EdDSASigner(signingKey.getPrivate());
+                                signer.getJCAContext().setProvider(provider);
+                                jwt.sign(signer);
+                                String compact = jwt.serialize();
+
+                                assertEquals("alice", joseProcessor.process(compact, null).toJSONObject().get("sub"));
+                                assertEquals("alice", jwtProcessor.process(compact, null).getSubject());
+
+                                String tampered = jwt.getHeader().toBase64URL()
+                                        + "." + Base64URL.encode("{\"sub\":\"bob\"}") + "." + jwt.getSignature();
+                                try {
+                                        jwtProcessor.process(tampered, null);
+                                        fail("Accepted a tampered " + algorithm + " JWT");
+                                } catch (BadJWSException expected) {
+                                        assertEquals("Signed JWT rejected: Invalid signature", expected.getMessage());
+                                }
+                        }
+                } finally {
+                        if (providerAdded) {
+                                Security.removeProvider(provider.getName());
+                        }
+                }
+        }
+
+
+        public void testEdDSAJCASignerRejectsWrongCurve() throws Exception {
+
+                Provider provider = BouncyCastleProviderSingleton.getInstance();
+                KeyPair keyPair = KeyPairGenerator.getInstance("Ed448", provider).generateKeyPair();
+                EdDSASigner signer = new EdDSASigner(keyPair.getPrivate());
+                signer.getJCAContext().setProvider(provider);
+
+                try {
+                        new JWSObject(new JWSHeader(JWSAlgorithm.Ed25519), new Payload("hello")).sign(signer);
+                        fail("Accepted an Ed448 private key for Ed25519");
+                } catch (JOSEException e) {
+                        assertTrue(e.getCause() instanceof InvalidKeyException);
+                }
+        }
+
+
+        private static OctetKeyPair toEdPublicJWK(final Curve curve, final KeyPair keyPair, final int keyLength) {
+
+                byte[] encoded = keyPair.getPublic().getEncoded();
+                byte[] publicBytes = Arrays.copyOfRange(encoded, encoded.length - keyLength, encoded.length);
+                return new OctetKeyPair.Builder(curve, Base64URL.encode(publicBytes)).build();
+        }
 }
