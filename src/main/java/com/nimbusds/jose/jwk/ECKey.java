@@ -160,7 +160,7 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		
 		
 		/**
-		 * The private EC key, as PKCS#11 handle, optional.
+		 * The JCA private key reference, optional.
 		 */
 		private PrivateKey priv;
 
