@@ -1876,3 +1876,7 @@ version 9.40 (2024-06-06)
       module descriptor without the jdk.crypto.ec dependency, which is no
       longer available on newer JDKs.
     * Updates to BouncyCastle 1.87
+
+10.11.1 (2026-12-02)
+    * Updates DefaultJWTClaimsVerifier to reject null values for required JWT
+      claims (iss #650).

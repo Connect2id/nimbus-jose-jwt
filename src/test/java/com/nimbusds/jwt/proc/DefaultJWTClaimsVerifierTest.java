@@ -427,6 +427,19 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 	}
 
 
+        public void testRequiresEXP_nullValue() {
+
+                DefaultJWTClaimsVerifier verifier = new DefaultJWTClaimsVerifier(null, null, Collections.singleton(JWTClaimNames.EXPIRATION_TIME));
+
+                try {
+                        verifier.verify(new JWTClaimsSet.Builder().claim(JWTClaimNames.EXPIRATION_TIME, null).build(), null);
+                        fail();
+                } catch (BadJWTException e) {
+                        assertEquals("JWT missing required claims: [exp]", e.getMessage());
+                }
+        }
+
+
 	public void testRequiresEXP_illegalValue() throws BadJWTException {
 
 		DefaultJWTClaimsVerifier verifier = new DefaultJWTClaimsVerifier(null, null, Collections.singleton(JWTClaimNames.EXPIRATION_TIME));
@@ -440,6 +453,19 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 			assertEquals("JWT missing required claims: [exp]", e.getMessage());
 		}
 	}
+
+
+        public void testRequiresClaim_nullValue() {
+
+                DefaultJWTClaimsVerifier verifier = new DefaultJWTClaimsVerifier(null, null, Collections.singleton(JWTClaimNames.SUBJECT));
+
+                try {
+                        verifier.verify(new JWTClaimsSet.Builder().claim(JWTClaimNames.SUBJECT, null).build(), null);
+                        fail();
+                } catch (BadJWTException e) {
+                        assertEquals("JWT missing required claims: [sub]", e.getMessage());
+                }
+        }
 
 
 	public void testRequiresMultiple() throws BadJWTException {
@@ -635,6 +661,27 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 	}
 
 
+	public void testExactMatchAgainstDiffValueClaim() {
+
+		JWTClaimsSet exactMatches = new JWTClaimsSet.Builder()
+			.issuer("bob")
+			.build();
+
+		DefaultJWTClaimsVerifier verifier = new DefaultJWTClaimsVerifier(exactMatches, Collections.emptySet());
+
+		JWTClaimsSet jwtClaimsSet = new JWTClaimsSet.Builder()
+			.issuer("alice")
+			.build();
+
+		try {
+			verifier.verify(jwtClaimsSet, null);
+			fail();
+		} catch (BadJWTException e) {
+			assertEquals("JWT iss claim value rejected", e.getMessage());
+		}
+	}
+
+
 	public void testExactMatchAgainstNullValueClaim() {
 
 		JWTClaimsSet exactMatches = new JWTClaimsSet.Builder()
@@ -651,7 +698,7 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 			verifier.verify(jwtClaimsSet, null);
 			fail();
 		} catch (BadJWTException e) {
-			assertEquals("JWT iss claim value rejected", e.getMessage());
+			assertEquals("JWT missing required claims: [iss]", e.getMessage());
 		}
 	}
 }
