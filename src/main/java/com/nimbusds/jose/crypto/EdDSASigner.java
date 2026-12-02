@@ -36,12 +36,28 @@ import java.util.Objects;
 
 
 /**
- * Signs JWS objects with Ed25519, Ed448 or legacy EdDSA using a JCA
- * {@link Signature} engine. For legacy EdDSA, the private key determines
- * the curve.
+ * Edwards-curve Digital Signature Algorithm (EdDSA) signer of
+ * {@link com.nimbusds.jose.JWSObject JWS objects}. Expects a private
+ * Ed25519 or Ed448 key as a {@link PrivateKey} or an {@link OctetKeyPair}.
  *
- * <p>Uses the provider specified in the JCA context, or the default JCA
- * provider lookup if none is specified.
+ * <p>See <a href="https://www.rfc-editor.org/rfc/rfc8037.html">RFC 8037</a>
+ * and <a href="https://www.rfc-editor.org/rfc/rfc9864.html#section-2.2">RFC
+ * 9864, section 2.2</a> for more information.
+ *
+ * <p>This class is thread-safe.
+ *
+ * <p>Supports the following algorithms:
+ *
+ * <ul>
+ *     <li>{@link JWSAlgorithm#Ed25519}
+ *     <li>{@link JWSAlgorithm#Ed448}
+ *     <li>{@link JWSAlgorithm#EdDSA} (legacy, with the curve determined
+ *         by the private key)
+ * </ul>
+ *
+ * <p>Signing uses a JCA {@link Signature} engine from the provider
+ * specified in the JCA context, or default JCA provider lookup if none
+ * is specified.
  */
 @ThreadSafe
 public final class EdDSASigner extends BaseJWSProvider implements JWSSigner {
