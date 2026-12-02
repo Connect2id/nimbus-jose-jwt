@@ -22,16 +22,19 @@ import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSSigner;
+import com.nimbusds.jose.crypto.impl.AlgorithmSupportMessage;
 import com.nimbusds.jose.crypto.impl.BaseJWSProvider;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.OctetKeyPair;
 import com.nimbusds.jose.util.Base64URL;
 import net.jcip.annotations.ThreadSafe;
 
-import java.security.GeneralSecurityException;
+import java.security.InvalidKeyException;
+import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.Signature;
+import java.security.SignatureException;
 import java.util.Objects;
 
 
@@ -58,6 +61,9 @@ import java.util.Objects;
  * <p>Signing uses a JCA {@link Signature} engine from the provider
  * specified in the JCA context, or default JCA provider lookup if none
  * is specified.
+ *
+ * @author Vladimir Dzhuvinov
+ * @version 2026-12-02
  */
 @ThreadSafe
 public final class EdDSASigner extends BaseJWSProvider implements JWSSigner {
@@ -105,7 +111,7 @@ public final class EdDSASigner extends BaseJWSProvider implements JWSSigner {
 			throw new JOSEException("Unsupported EdDSA curve: " + curve);
 		}
 		if (! jwk.isPrivate()) {
-			throw new JOSEException("The OctetKeyPair doesn't contain a private key");
+			throw new JOSEException("The OKP JWK doesn't contain a private part");
 		}
 		return jwk.toPrivateKey();
 	}
@@ -117,7 +123,7 @@ public final class EdDSASigner extends BaseJWSProvider implements JWSSigner {
 
 		JWSAlgorithm algorithm = header.getAlgorithm();
 		if (! supportedJWSAlgorithms().contains(algorithm)) {
-			throw new JOSEException("Unsupported JWS algorithm: " + algorithm);
+			throw new JOSEException(AlgorithmSupportMessage.unsupportedJWSAlgorithm(algorithm, supportedJWSAlgorithms()));
 		}
 
 		Provider provider = getJCAContext().getProvider();
@@ -129,8 +135,12 @@ public final class EdDSASigner extends BaseJWSProvider implements JWSSigner {
 			signer.initSign(privateKey);
 			signer.update(signingInput);
 			return Base64URL.encode(signer.sign());
-		} catch (GeneralSecurityException e) {
-			throw new JOSEException("Couldn't sign with " + algorithm + ": " + e.getMessage(), e);
+		} catch (NoSuchAlgorithmException e) {
+			throw new JOSEException("Unsupported EdDSA algorithm: " + e.getMessage(), e);
+		} catch (InvalidKeyException e) {
+			throw new JOSEException("Invalid private EdDSA key: " + e.getMessage(), e);
+		} catch (SignatureException e) {
+			throw new JOSEException("EdDSA signature exception: " + e.getMessage(), e);
 		}
 	}
 }

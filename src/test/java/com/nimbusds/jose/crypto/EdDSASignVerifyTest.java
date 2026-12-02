@@ -104,12 +104,14 @@ public class EdDSASignVerifyTest extends TestCase {
 			}
 
 			JWSHeader wrongCurve = new JWSHeader(wrongCurveAlgorithm);
-			assertThrows(JOSEException.class, () -> signer.sign(wrongCurve, message));
+			JOSEException wrongKey = assertThrows(JOSEException.class, () -> signer.sign(wrongCurve, message));
+			assertTrue(wrongKey.getMessage().startsWith("Invalid private EdDSA key: "));
 			assertFalse(verifier.verify(wrongCurve, message, expected));
 
 			JWSHeader unsupported = new JWSHeader(JWSAlgorithm.HS256);
-			assertThrows(JOSEException.class, () -> signer.sign(unsupported, message));
-			assertThrows(JOSEException.class, () -> verifier.verify(unsupported, message, expected));
+			String unsupportedMessage = "Unsupported JWS algorithm HS256, must be EdDSA, Ed25519 or Ed448";
+			assertEquals(unsupportedMessage, assertThrows(JOSEException.class, () -> signer.sign(unsupported, message)).getMessage());
+			assertEquals(unsupportedMessage, assertThrows(JOSEException.class, () -> verifier.verify(unsupported, message, expected)).getMessage());
 		} finally {
 			if (added) {
 				Security.removeProvider(provider.getName());
@@ -134,9 +136,11 @@ public class EdDSASignVerifyTest extends TestCase {
 		byte[] message = new byte[0];
 		JOSEException signError = assertThrows(JOSEException.class, () -> signer.sign(header, message));
 		assertTrue(signError.getCause() instanceof NoSuchAlgorithmException);
+		assertTrue(signError.getMessage().startsWith("Unsupported EdDSA algorithm: "));
 		JOSEException verifyError = assertThrows(JOSEException.class,
 			() -> verifier.verify(header, message, Base64URL.encode(new byte[64])));
 		assertTrue(verifyError.getCause() instanceof NoSuchAlgorithmException);
+		assertEquals(signError.getMessage(), verifyError.getMessage());
 	}
 
 
@@ -186,7 +190,8 @@ public class EdDSASignVerifyTest extends TestCase {
 		assertTrue(JWSObject.parse(compact).verify(verifier));
 		assertTrue(JWSObject.parse(compact).verify(new EdDSAVerifier(publicJWK.toPublicKey(), deferred)));
 
-		assertThrows(JOSEException.class, () -> new EdDSASigner(publicJWK));
+		JOSEException missingPrivate = assertThrows(JOSEException.class, () -> new EdDSASigner(publicJWK));
+		assertEquals("The OKP JWK doesn't contain a private part", missingPrivate.getMessage());
 		assertThrows(JOSEException.class, () -> new EdDSAVerifier(jwk));
 	}
 

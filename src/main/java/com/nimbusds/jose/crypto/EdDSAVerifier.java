@@ -23,6 +23,7 @@ import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSVerifier;
+import com.nimbusds.jose.crypto.impl.AlgorithmSupportMessage;
 import com.nimbusds.jose.crypto.impl.BaseJWSProvider;
 import com.nimbusds.jose.crypto.impl.CriticalHeaderParamsDeferral;
 import com.nimbusds.jose.jwk.Curve;
@@ -63,6 +64,9 @@ import java.util.Set;
  * <p>Verification uses a JCA {@link Signature} engine from the provider
  * specified in the JCA context, or default JCA provider lookup if none
  * is specified.
+ *
+ * @author Vladimir Dzhuvinov
+ * @version 2026-12-02
  */
 @ThreadSafe
 public final class EdDSAVerifier extends BaseJWSProvider implements JWSVerifier, CriticalHeaderParamsAware {
@@ -172,7 +176,7 @@ public final class EdDSAVerifier extends BaseJWSProvider implements JWSVerifier,
 
 		JWSAlgorithm algorithm = header.getAlgorithm();
 		if (! supportedJWSAlgorithms().contains(algorithm)) {
-			throw new JOSEException("Unsupported JWS algorithm: " + algorithm);
+			throw new JOSEException(AlgorithmSupportMessage.unsupportedJWSAlgorithm(algorithm, supportedJWSAlgorithms()));
 		}
 
 		if (! critPolicy.headerPasses(header)) {
@@ -191,7 +195,7 @@ public final class EdDSAVerifier extends BaseJWSProvider implements JWSVerifier,
 		} catch (InvalidKeyException | SignatureException e) {
 			return false;
 		} catch (NoSuchAlgorithmException e) {
-			throw new JOSEException("JCA signature algorithm unavailable: " + algorithm, e);
+			throw new JOSEException("Unsupported EdDSA algorithm: " + e.getMessage(), e);
 		}
 	}
 }
