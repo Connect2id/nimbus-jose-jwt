@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2018, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -51,7 +51,7 @@ import java.security.GeneralSecurityException;
  * </ul>
  *
  * @author Tim McLean
- * @version 2024-05-07
+ * @version 2026-12-02
  */
 @ThreadSafe
 public class Ed25519Signer extends EdDSAProvider implements JWSSigner {
@@ -81,8 +81,8 @@ public class Ed25519Signer extends EdDSAProvider implements JWSSigner {
 			throw new JOSEException("Ed25519Signer only supports OctetKeyPairs with crv=Ed25519");
 		}
 
-		if (! privateKey.isPrivate()) {
-			throw new JOSEException("The OctetKeyPair doesn't contain a private part");
+		if (privateKey.getD() == null) {
+			throw new JOSEException("The OctetKeyPair doesn't contain a private d value");
 		}
 
 		this.privateKey = privateKey;

@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2018, Connect2id Ltd and contributors.
+ * Copyright 2012-2026, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -20,6 +20,7 @@ package com.nimbusds.jose.crypto;
 
 import com.google.crypto.tink.subtle.Ed25519Sign;
 import com.nimbusds.jose.*;
+import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.OctetKeyPair;
 import com.nimbusds.jose.util.Base64URL;
@@ -37,7 +38,7 @@ import java.util.Set;
 /**
  * @author Tim McLean
  * @version Vladimir Dzhuvinov
- * @version 2026-02-19
+ * @version 2026-12-02
  */
 public class Ed25519SignVerifyTest extends TestCase {
 
@@ -76,7 +77,7 @@ public class Ed25519SignVerifyTest extends TestCase {
 			fail("should fail if public key provided");
 
 		} catch (JOSEException e) {
-			assertEquals("The OctetKeyPair doesn't contain a private part", e.getMessage());
+			assertEquals("The OctetKeyPair doesn't contain a private d value", e.getMessage());
 		}
 		
 		try {
@@ -84,6 +85,20 @@ public class Ed25519SignVerifyTest extends TestCase {
 		} catch (JOSEException e) {
 			fail();
 		}
+	}
+
+
+	public void testSignerRejectsPrivateKeyReferenceWithoutD() throws Exception {
+
+		OctetKeyPair key = generateOKP();
+		OctetKeyPair reference = new OctetKeyPair.Builder(key)
+			.privateKey(key.toPrivateKey(BouncyCastleProviderSingleton.getInstance()))
+			.build();
+		assertTrue(reference.isPrivate());
+		assertNull(reference.getD());
+
+		JOSEException e = Assert.assertThrows(JOSEException.class, () -> new Ed25519Signer(reference));
+		assertEquals("The OctetKeyPair doesn't contain a private d value", e.getMessage());
 	}
 
 
