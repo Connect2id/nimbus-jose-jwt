@@ -70,12 +70,14 @@ public class KeyConverterTest extends TestCase {
 	public void testConvertNull() {
 
 		assertTrue(KeyConverter.toJavaKeys(null).isEmpty());
+		assertTrue(KeyConverter.toJavaPublicKeys(null).isEmpty());
 	}
 
 
 	public void testConvertEmpty() {
 
 		assertTrue(KeyConverter.toJavaKeys(Collections.<JWK>emptyList()).isEmpty());
+		assertTrue(KeyConverter.toJavaPublicKeys(Collections.<JWK>emptyList()).isEmpty());
 	}
 
 
@@ -100,6 +102,10 @@ public class KeyConverterTest extends TestCase {
 			PublicKey publicKey = publicJWK.toPublicKey();
 			assertEquals(Arrays.asList(publicKey, secretJWK.toSecretKey(), publicKey, privateKey), keys);
 			assertSame(privateKey, keys.get(3));
+
+			OctetKeyPair invalidPublicJWK = new OctetKeyPair.Builder(Curve.Ed25519, Base64URL.encode(new byte[31])).build();
+			assertEquals(Arrays.asList(publicKey, publicKey), KeyConverter.toJavaPublicKeys(
+				Arrays.asList(invalidJWK, invalidPublicJWK, secretJWK, referenceJWK)));
 		} finally {
 			if (providerAdded) {
 				Security.removeProvider(provider.getName());
@@ -149,5 +155,7 @@ public class KeyConverterTest extends TestCase {
 		Assert.assertArrayEquals(octJWK.toSecretKey().getEncoded(), outList.get(4).getEncoded());
 
 		assertEquals(5, outList.size());
+		assertEquals(Arrays.asList(rsaJWK.toRSAPublicKey(), ecJWK.toECPublicKey()),
+			KeyConverter.toJavaPublicKeys(jwkList));
 	}
 }

@@ -20,6 +20,7 @@ package com.nimbusds.jose.jwk;
 
 import java.security.Key;
 import java.security.KeyPair;
+import java.security.PublicKey;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
@@ -35,20 +36,20 @@ public class KeyConverter {
 
 	/**
 	 * Converts JSON Web Keys (JWKs) to Java keys in input order.
-         *
-	 * <p>{@link AsymmetricJWK Asymmetric JWKs}, including
-         * {@link RSAKey RSA}, {@link ECKey EC} and {@link OctetKeyPair OKP}
-         * keys, contribute a {@link java.security.PublicKey} followed by a
-	 * {@link java.security.PrivateKey} if present. {@link SecretJWK
-         * Secret JWKs} contribute a {@link javax.crypto.SecretKey}.
 	 *
-	 * <p>If conversion throws a {@link JOSEException}, the entire JWK is
-	 * skipped and conversion continues with the remaining input.
+	 * <p>Each {@link AsymmetricJWK asymmetric JWK} contributes a
+	 * {@link PublicKey} followed by a {@link java.security.PrivateKey},
+	 * if present. Each {@link SecretJWK secret JWK} contributes a
+	 * {@link javax.crypto.SecretKey}.
+	 *
+	 * <p>A JWK is skipped if its conversion throws a {@link JOSEException}.
 	 *
 	 * @param jwkList The JWK list. May be {@code null}.
 	 *
 	 * @return The converted keys, or an empty list if the input is
 	 *         {@code null} or no keys could be converted.
+	 *
+	 * @see #toJavaPublicKeys(List)
 	 */
 	public static List<Key> toJavaKeys(final List<JWK> jwkList) {
 
@@ -70,6 +71,45 @@ public class KeyConverter {
 				}
 			} catch (JOSEException e) {
 				// ignore and continue
+			}
+		}
+		return out;
+	}
+
+
+	/**
+	 * Converts JSON Web Keys (JWKs) to Java public keys in input order.
+	 *
+	 * <p>Each {@link AsymmetricJWK asymmetric JWK} contributes a
+	 * {@link PublicKey} if available. Only the public part of the JWK is
+	 * used.
+	 *
+	 * <p>A JWK is skipped if its conversion throws a {@link JOSEException}.
+	 *
+	 * @param jwkList The JWK list. May be {@code null}.
+	 *
+	 * @return The converted public keys, or an empty list if the input is
+	 *         {@code null} or no public keys could be converted.
+	 *
+	 * @see #toJavaKeys(List)
+	 */
+	public static List<PublicKey> toJavaPublicKeys(final List<? extends JWK> jwkList) {
+
+		if (jwkList == null) {
+			return Collections.emptyList();
+		}
+
+		List<PublicKey> out = new LinkedList<>();
+		for (JWK jwk : jwkList) {
+			if (jwk instanceof AsymmetricJWK) {
+				try {
+					PublicKey publicKey = ((AsymmetricJWK)jwk).toPublicKey();
+					if (publicKey != null) {
+						out.add(publicKey);
+					}
+				} catch (JOSEException e) {
+					// Skip unusable public keys.
+				}
 			}
 		}
 		return out;
