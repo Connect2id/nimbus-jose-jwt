@@ -37,6 +37,9 @@ import java.security.GeneralSecurityException;
  * Expects an {@link OctetKeyPair} with {@code "crv"} Ed25519.
  * Uses the Edwards-curve Digital Signature Algorithm (EdDSA).
  *
+ * <p>Requires Google Tink ({@code com.google.crypto.tink:tink}) at
+ * runtime for Ed25519 signing.
+ *
  * <p>See <a href="https://tools.ietf.org/html/rfc8037">RFC 8037</a>
  * for more information.
  *
