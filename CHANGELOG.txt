@@ -1900,6 +1900,11 @@ version 9.40 (2024-06-06)
       OctetKeyPair.Builder and a new public constructor. Private key
       references are omitted from JWK JSON. Deprecates the previous
       constructor that accepts a private "d" value without a key reference.
+    * Adds JCA-based EdDSASigner and EdDSAVerifier for Ed25519, Ed448 and
+      legacy EdDSA JWS algorithms.
+    * Updates DefaultJWSVerifierFactory and JWSVerificationKeySelector to
+      support EdDSA signature verification in the default JOSE and JWT
+      processors. Requires an EdDSA-capable JCA provider.
     * Fixes health status reporting when RefreshAheadCachingJWKSetSource,
       JWKSetSourceWithHealthStatusReporting and OutageTolerantJWKSetSource are
       used together. A failed refresh-ahead background update could previously

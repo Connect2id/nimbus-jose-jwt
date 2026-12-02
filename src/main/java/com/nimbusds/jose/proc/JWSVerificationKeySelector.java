@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2019, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,6 +18,7 @@
 package com.nimbusds.jose.proc;
 
 
+import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.KeySourceException;
@@ -25,6 +26,7 @@ import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKMatcher;
 import com.nimbusds.jose.jwk.JWKSelector;
 import com.nimbusds.jose.jwk.KeyConverter;
+import com.nimbusds.jose.jwk.OctetKeyPair;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import net.jcip.annotations.ThreadSafe;
 
@@ -37,10 +39,12 @@ import java.util.*;
 /**
  * Key selector for verifying JWS objects, where the key candidates are
  * retrieved from a {@link JWKSource JSON Web Key (JWK) source}.
+ * EdDSA key selection requires an installed JCA provider supporting the
+ * key's curve.
  *
  * @author Vladimir Dzhuvinov
  * @author Marco Vermeulen
- * @version 2024-04-20
+ * @version 2026-12-02
  */
 @ThreadSafe
 public class JWSVerificationKeySelector<C extends SecurityContext> extends AbstractJWKSelectorWithSource<C> implements JWSKeySelector<C> {
@@ -150,6 +154,19 @@ public class JWSVerificationKeySelector<C extends SecurityContext> extends Abstr
 		List<JWK> jwkMatches = getJWKSource().get(new JWKSelector(jwkMatcher), context);
 
 		List<Key> sanitizedKeyList = new LinkedList<>();
+
+		if (JWSAlgorithm.Family.ED.contains(jwsHeader.getAlgorithm()) && jwkMatches != null) {
+			for (JWK jwk : jwkMatches) {
+				if (jwk instanceof OctetKeyPair) {
+					try {
+						sanitizedKeyList.add(((OctetKeyPair)jwk).toPublicKey());
+					} catch (JOSEException e) {
+						// Skip unusable candidates, as in KeyConverter.
+					}
+				}
+			}
+			return sanitizedKeyList;
+		}
 
 		for (Key key: KeyConverter.toJavaKeys(jwkMatches)) {
 			if (key instanceof PublicKey || key instanceof SecretKey) {
