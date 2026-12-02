@@ -22,7 +22,11 @@ import java.math.BigInteger;
 import java.security.Key;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.PrivateKey;
+import java.security.Provider;
+import java.security.PublicKey;
 import java.security.SecureRandom;
+import java.security.Security;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPrivateKey;
@@ -36,6 +40,8 @@ import java.util.Collections;
 import java.util.List;
 import javax.crypto.SecretKey;
 
+import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
+import com.nimbusds.jose.util.Base64URL;
 import junit.framework.TestCase;
 import org.junit.Assert;
 
@@ -70,6 +76,35 @@ public class KeyConverterTest extends TestCase {
 	public void testConvertEmpty() {
 
 		assertTrue(KeyConverter.toJavaKeys(Collections.<JWK>emptyList()).isEmpty());
+	}
+
+
+	public void testConvertMixedWithOKP() throws Exception {
+
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		boolean providerAdded = Security.addProvider(provider) != -1;
+		try {
+			OctetKeyPair rawJWK = new OctetKeyPair.Builder(Curve.Ed25519,
+				new Base64URL("11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"))
+				.d(new Base64URL("nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A"))
+				.build();
+			OctetKeyPair publicJWK = rawJWK.toPublicJWK();
+			OctetKeyPair invalidJWK = new OctetKeyPair.Builder(rawJWK)
+				.d(Base64URL.encode(new byte[31]))
+				.build();
+			PrivateKey privateKey = rawJWK.toPrivateKey(provider);
+			OctetKeyPair referenceJWK = new OctetKeyPair.Builder(rawJWK).privateKey(privateKey).build();
+			OctetSequenceKey secretJWK = new OctetSequenceKey.Builder(new byte[32]).build();
+
+			List<Key> keys = KeyConverter.toJavaKeys(Arrays.asList(publicJWK, invalidJWK, secretJWK, referenceJWK));
+			PublicKey publicKey = publicJWK.toPublicKey();
+			assertEquals(Arrays.asList(publicKey, secretJWK.toSecretKey(), publicKey, privateKey), keys);
+			assertSame(privateKey, keys.get(3));
+		} finally {
+			if (providerAdded) {
+				Security.removeProvider(provider.getName());
+			}
+		}
 	}
 
 

@@ -34,17 +34,21 @@ public class KeyConverter {
 	
 
 	/**
-	 * Converts the specified list of JSON Web Keys (JWK) their standard
-	 * Java class representation. Asymmetric {@link RSAKey RSA} and
-	 * {@link ECKey EC key} pairs are converted to
-	 * {@link java.security.PublicKey} and {@link java.security.PrivateKey}
-	 * (if specified) objects. {@link OctetSequenceKey secret JWKs} are
-	 * converted to {@link javax.crypto.SecretKey} objects. Key conversion
-	 * exceptions are silently ignored.
+	 * Converts JSON Web Keys (JWKs) to Java keys in input order.
+         *
+	 * <p>{@link AsymmetricJWK Asymmetric JWKs}, including
+         * {@link RSAKey RSA}, {@link ECKey EC} and {@link OctetKeyPair OKP}
+         * keys, contribute a {@link java.security.PublicKey} followed by a
+	 * {@link java.security.PrivateKey} if present. {@link SecretJWK
+         * Secret JWKs} contribute a {@link javax.crypto.SecretKey}.
+	 *
+	 * <p>If conversion throws a {@link JOSEException}, the entire JWK is
+	 * skipped and conversion continues with the remaining input.
 	 *
 	 * @param jwkList The JWK list. May be {@code null}.
 	 *
-	 * @return The converted keys, empty set if none or {@code null}.
+	 * @return The converted keys, or an empty list if the input is
+	 *         {@code null} or no keys could be converted.
 	 */
 	public static List<Key> toJavaKeys(final List<JWK> jwkList) {
 
