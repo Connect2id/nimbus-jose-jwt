@@ -1172,5 +1172,24 @@ public class OctetKeyPairTest extends TestCase {
                 assertEquals(curve + " private key OID", expectedOID, privateAlgorithm.getAlgorithm());
                 assertNull(curve + " public key parameters", publicAlgorithm.getParameters());
                 assertNull(curve + " private key parameters", privateAlgorithm.getParameters());
+
+                KeyPair exported = jwk.toKeyPair();
+                assertEquals(jwk.toPublicKey(), exported.getPublic());
+                assertEquals(jwk.toPrivateKey(), exported.getPrivate());
+
+                OctetKeyPair publicJWK = jwk.toPublicJWK();
+                KeyPair publicPair = publicJWK.toKeyPair();
+                assertEquals(exported.getPublic(), publicPair.getPublic());
+                assertNull(publicPair.getPrivate());
+
+                OctetKeyPair referenceJWK = new OctetKeyPair.Builder(jwk).privateKey(keyPair.getPrivate()).build();
+                KeyPair referencePair = referenceJWK.toKeyPair();
+                assertEquals(exported.getPublic(), referencePair.getPublic());
+                assertSame(keyPair.getPrivate(), referencePair.getPrivate());
+
+                assertEquals(Collections.singletonList(exported.getPublic()),
+                             KeyConverter.toJavaKeys(Collections.singletonList(publicJWK)));
+                assertEquals(Arrays.asList(exported.getPublic(), exported.getPrivate()),
+                             KeyConverter.toJavaKeys(Collections.singletonList(jwk)));
         }
 }

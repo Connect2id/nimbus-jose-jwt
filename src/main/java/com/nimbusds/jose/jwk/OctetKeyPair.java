@@ -1107,12 +1107,12 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		return 0x6f;
 	}
 	
-	
+
 	@Override
 	public KeyPair toKeyPair()
 		throws JOSEException {
-		
-		throw new JOSEException("Export to java.security.KeyPair not supported");
+
+		return new KeyPair(toPublicKey(), toPrivateKey());
 	}
 	
 	
