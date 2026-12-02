@@ -303,13 +303,17 @@ public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWT
 				throw new BadJWTException("JWT missing required aud claim");
 			}
 		}
-		
-		// Check if all required claims are present
-		if (! claimsSet.getClaims().keySet().containsAll(requiredClaims)) {
-			SortedSet<String> missingClaims = new TreeSet<>(requiredClaims);
-			missingClaims.removeAll(claimsSet.getClaims().keySet());
-			throw new BadJWTException("JWT missing required claims: " + missingClaims);
-		}
+
+                // Check if all required claims are present
+                SortedSet<String> missingClaims = new TreeSet<>();
+                for (String requiredClaim: requiredClaims) {
+                        if (! claimsSet.getClaims().containsKey(requiredClaim) || claimsSet.getClaim(requiredClaim) == null) {
+                                missingClaims.add(requiredClaim);
+                        }
+                }
+                if (! missingClaims.isEmpty()) {
+                        throw new BadJWTException("JWT missing required claims: " + missingClaims);
+                }
 		
 		// Check if prohibited claims are present
 		SortedSet<String> presentProhibitedClaims = new TreeSet<>();
