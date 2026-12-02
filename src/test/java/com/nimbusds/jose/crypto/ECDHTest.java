@@ -21,9 +21,11 @@ package com.nimbusds.jose.crypto;
 import javax.crypto.SecretKey;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertThrows;
 
 import junit.framework.TestCase;
 
+import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.crypto.impl.ECDH;
 import com.nimbusds.jose.jwk.Curve;
@@ -35,7 +37,7 @@ import com.nimbusds.jose.util.Base64URL;
 /**
  * Tests the ECDH key agreement derivation.
  *
- * @version 2022-01-24
+ * @version 2026-12-02
  */
 public class ECDHTest extends TestCase{
 
@@ -119,6 +121,15 @@ public class ECDHTest extends TestCase{
 
 		byte[] expected = new Base64URL("Sl2dW6TOLeFyjjv0gDUPJeB-IclH0Z4zdvCbPB4WF0I").decode();
 		assertArrayEquals(sharedSecret.getEncoded(), expected);
+
+		OctetKeyPair keyReference = new OctetKeyPair.Builder(ephemeralKey)
+			.privateKey(ephemeralKey.toPrivateKey(BouncyCastleProviderSingleton.getInstance()))
+			.build();
+		assertTrue(keyReference.isPrivate());
+		assertNull(keyReference.getD());
+
+		JOSEException e = assertThrows(JOSEException.class, () -> ECDH.deriveSharedSecret(receiverKey, keyReference));
+		assertEquals("Expected private key but received OKP without 'd' value", e.getMessage());
 	}
 
 
