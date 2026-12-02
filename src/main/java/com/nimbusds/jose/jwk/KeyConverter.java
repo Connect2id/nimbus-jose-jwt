@@ -24,6 +24,7 @@ import java.security.PublicKey;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import javax.crypto.SecretKey;
 
 import com.nimbusds.jose.JOSEException;
 
@@ -48,8 +49,6 @@ public class KeyConverter {
 	 *
 	 * @return The converted keys, or an empty list if the input is
 	 *         {@code null} or no keys could be converted.
-	 *
-	 * @see #toJavaPublicKeys(List)
 	 */
 	public static List<Key> toJavaKeys(final List<JWK> jwkList) {
 
@@ -90,8 +89,6 @@ public class KeyConverter {
 	 *
 	 * @return The converted public keys, or an empty list if the input is
 	 *         {@code null} or no public keys could be converted.
-	 *
-	 * @see #toJavaKeys(List)
 	 */
 	public static List<PublicKey> toJavaPublicKeys(final List<? extends JWK> jwkList) {
 
@@ -109,6 +106,36 @@ public class KeyConverter {
 					}
 				} catch (JOSEException e) {
 					// Skip unusable public keys.
+				}
+			}
+		}
+		return out;
+	}
+
+
+	/**
+	 * Converts JSON Web Keys (JWKs) to Java secret keys in input order.
+	 *
+	 * <p>Each {@link SecretJWK secret JWK} contributes a {@link SecretKey}
+	 * if available.
+	 *
+	 * @param jwkList The JWK list. May be {@code null}.
+	 *
+	 * @return The converted secret keys, or an empty list if the input is
+	 *         {@code null} or no secret keys could be converted.
+	 */
+	public static List<SecretKey> toJavaSecretKeys(final List<? extends JWK> jwkList) {
+
+		if (jwkList == null) {
+			return Collections.emptyList();
+		}
+
+		List<SecretKey> out = new LinkedList<>();
+		for (JWK jwk : jwkList) {
+			if (jwk instanceof SecretJWK) {
+				SecretKey secretKey = ((SecretJWK)jwk).toSecretKey();
+				if (secretKey != null) {
+					out.add(secretKey);
 				}
 			}
 		}

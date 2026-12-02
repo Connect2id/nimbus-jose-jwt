@@ -71,13 +71,15 @@ public class KeyConverterTest extends TestCase {
 
 		assertTrue(KeyConverter.toJavaKeys(null).isEmpty());
 		assertTrue(KeyConverter.toJavaPublicKeys(null).isEmpty());
+		assertTrue(KeyConverter.toJavaSecretKeys(null).isEmpty());
 	}
 
 
 	public void testConvertEmpty() {
 
-		assertTrue(KeyConverter.toJavaKeys(Collections.<JWK>emptyList()).isEmpty());
-		assertTrue(KeyConverter.toJavaPublicKeys(Collections.<JWK>emptyList()).isEmpty());
+		assertTrue(KeyConverter.toJavaKeys(Collections.emptyList()).isEmpty());
+		assertTrue(KeyConverter.toJavaPublicKeys(Collections.emptyList()).isEmpty());
+		assertTrue(KeyConverter.toJavaSecretKeys(Collections.emptyList()).isEmpty());
 	}
 
 
@@ -157,5 +159,8 @@ public class KeyConverterTest extends TestCase {
 		assertEquals(5, outList.size());
 		assertEquals(Arrays.asList(rsaJWK.toRSAPublicKey(), ecJWK.toECPublicKey()),
 			KeyConverter.toJavaPublicKeys(jwkList));
+		OctetSequenceKey otherSecretJWK = new OctetSequenceKey.Builder(new byte[64]).build();
+		assertEquals(Arrays.asList(octJWK.toSecretKey(), otherSecretJWK.toSecretKey()),
+			KeyConverter.toJavaSecretKeys(Arrays.asList(rsaJWK, octJWK, ecJWK, otherSecretJWK)));
 	}
 }
