@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2019, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -23,11 +23,14 @@ import java.security.Key;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
+import java.security.Provider;
 import java.security.SecureRandom;
+import java.security.Security;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -35,6 +38,7 @@ import java.util.Set;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.jwk.*;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.util.Base64URL;
@@ -210,6 +214,22 @@ public class JWSVerificationKeySelectorTest extends TestCase {
 		assertTrue(candidates.isEmpty());
 	}
 
+	public void testSelectSecretKeysForHMACAlgorithms() throws Exception {
+
+		OctetSequenceKey secretJWK = new OctetSequenceKey.Builder(new byte[64]).build();
+		// A custom source can return candidates beyond those requested by the matcher.
+		RSAKey rsaJWK = new RSAKey.Builder((RSAPublicKey)KeyPairGenerator.getInstance("RSA")
+			.generateKeyPair().getPublic()).build();
+		JWSVerificationKeySelector<SecurityContext> selector = new JWSVerificationKeySelector<>(
+			JWSAlgorithm.Family.HMAC_SHA, (jwkSelector, context) -> Arrays.asList(rsaJWK, secretJWK));
+
+		for (JWSAlgorithm algorithm : JWSAlgorithm.Family.HMAC_SHA) {
+			assertEquals(Collections.singletonList(secretJWK.toSecretKey()),
+				selector.selectJWSKeys(new JWSHeader(algorithm), null));
+		}
+	}
+
+
 	public void testForUnsupported()
 			throws Exception {
 
@@ -228,6 +248,28 @@ public class JWSVerificationKeySelectorTest extends TestCase {
 		List<Key> candidates = keySelector.selectJWSKeys(new JWSHeader.Builder(unsupported).keyID("1").build(), null);
 		assertTrue(candidates.isEmpty());
 	}
+
+	public void testSelectEdDSAPublicKeyWithUnusablePrivateMaterial() throws Exception {
+
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		boolean providerAdded = Security.addProvider(provider) != -1;
+		try {
+			OctetKeyPair jwk = new OctetKeyPair.Builder(Curve.Ed25519,
+				new Base64URL("11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"))
+				.d(Base64URL.encode(new byte[31]))
+				.build();
+			JWSVerificationKeySelector<SecurityContext> selector = new JWSVerificationKeySelector<>(
+				JWSAlgorithm.Ed25519, new ImmutableJWKSet<>(new JWKSet(jwk)));
+
+			assertEquals(Collections.singletonList(jwk.toPublicKey()),
+				selector.selectJWSKeys(new JWSHeader(JWSAlgorithm.Ed25519), null));
+		} finally {
+			if (providerAdded) {
+				Security.removeProvider(provider.getName());
+			}
+		}
+	}
+
 
 	public void testForBackwardCompatibility() {
 		Set<JWSAlgorithm> jwsAlgs = new HashSet<>();

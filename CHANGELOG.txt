@@ -1905,6 +1905,12 @@ version 9.40 (2024-06-06)
     * Updates DefaultJWSVerifierFactory and JWSVerificationKeySelector to
       support EdDSA signature verification in the default JOSE and JWT
       processors. Requires an EdDSA-capable JCA provider.
+    * Adds KeyConverter.toJavaPublicKeys and toJavaSecretKeys for converting
+      JWKs to public and secret JCA keys, respectively.
+    * Updates JWSVerificationKeySelector to convert only the public key for
+      RSA, ECDSA and EdDSA, and only the secret key for HMAC. A JWK with a
+      usable public key remains a candidate if its private key cannot be
+      imported.
     * Fixes health status reporting when RefreshAheadCachingJWKSetSource,
       JWKSetSourceWithHealthStatusReporting and OutageTolerantJWKSetSource are
       used together. A failed refresh-ahead background update could previously

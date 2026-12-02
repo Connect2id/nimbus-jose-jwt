@@ -18,7 +18,6 @@
 package com.nimbusds.jose.proc;
 
 
-import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.KeySourceException;
@@ -26,7 +25,6 @@ import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKMatcher;
 import com.nimbusds.jose.jwk.JWKSelector;
 import com.nimbusds.jose.jwk.KeyConverter;
-import com.nimbusds.jose.jwk.OctetKeyPair;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import net.jcip.annotations.ThreadSafe;
 
@@ -141,7 +139,8 @@ public class JWSVerificationKeySelector<C extends SecurityContext> extends Abstr
 	public List<Key> selectJWSKeys(final JWSHeader jwsHeader, final C context)
 		throws KeySourceException {
 
-		if (! jwsAlgs.contains(jwsHeader.getAlgorithm())) {
+		JWSAlgorithm algorithm = jwsHeader.getAlgorithm();
+		if (! jwsAlgs.contains(algorithm)) {
 			// Unexpected JWS alg
 			return Collections.emptyList();
 		}
@@ -153,21 +152,15 @@ public class JWSVerificationKeySelector<C extends SecurityContext> extends Abstr
 
 		List<JWK> jwkMatches = getJWKSource().get(new JWKSelector(jwkMatcher), context);
 
-		List<Key> sanitizedKeyList = new LinkedList<>();
-
-		if (JWSAlgorithm.Family.ED.contains(jwsHeader.getAlgorithm()) && jwkMatches != null) {
-			for (JWK jwk : jwkMatches) {
-				if (jwk instanceof OctetKeyPair) {
-					try {
-						sanitizedKeyList.add(((OctetKeyPair)jwk).toPublicKey());
-					} catch (JOSEException e) {
-						// Skip unusable candidates, as in KeyConverter.
-					}
-				}
-			}
-			return sanitizedKeyList;
+		if (JWSAlgorithm.Family.SIGNATURE.contains(algorithm)) {
+			return new LinkedList<>(KeyConverter.toJavaPublicKeys(jwkMatches));
+		}
+		if (JWSAlgorithm.Family.HMAC_SHA.contains(algorithm)) {
+			return new LinkedList<>(KeyConverter.toJavaSecretKeys(jwkMatches));
 		}
 
+		// Preserve the conversion path for custom algorithms and matchers.
+		List<Key> sanitizedKeyList = new LinkedList<>();
 		for (Key key: KeyConverter.toJavaKeys(jwkMatches)) {
 			if (key instanceof PublicKey || key instanceof SecretKey) {
 				sanitizedKeyList.add(key);
