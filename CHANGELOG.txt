@@ -1893,6 +1893,13 @@ version 9.40 (2024-06-06)
       JWTClaimsSetVerifier.
     * Updates Curve.forJWSAlgorithm to support Ed25519 and Ed448 JWS
       algorithms.
+    * Adds JCA public and private key export to OctetKeyPair for Ed25519,
+      Ed448, X25519 and X448 using RFC 8410 encodings. Adds a Provider overload
+      for toPrivateKey.
+    * Adds support for JCA private key references, including PKCS#11 keys, to
+      OctetKeyPair.Builder and a new public constructor. Private key
+      references are omitted from JWK JSON. Deprecates the previous
+      constructor that accepts a private "d" value without a key reference.
     * Fixes health status reporting when RefreshAheadCachingJWKSetSource,
       JWKSetSourceWithHealthStatusReporting and OutageTolerantJWKSetSource are
       used together. A failed refresh-ahead background update could previously

@@ -20,16 +20,27 @@ package com.nimbusds.jose.jwk;
 
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.jwk.gen.OctetKeyPairGenerator;
 import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.util.DateUtils;
 import junit.framework.TestCase;
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.ASN1OctetString;
+import org.bouncycastle.asn1.edec.EdECObjectIdentifiers;
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
+import org.bouncycastle.crypto.params.Ed448PrivateKeyParameters;
+import org.bouncycastle.crypto.params.X25519PrivateKeyParameters;
+import org.bouncycastle.crypto.params.X448PrivateKeyParameters;
 import org.junit.Assert;
 
+import javax.crypto.KeyAgreement;
 import java.net.URI;
-import java.security.KeyStore;
+import java.security.*;
 import java.text.ParseException;
 import java.util.*;
 
@@ -40,30 +51,21 @@ import static org.junit.Assert.assertNotEquals;
  * Tests the Octet Key Pair JWK class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2024-10-31
+ * @version 2026-12-02
  */
 public class OctetKeyPairTest extends TestCase {
-	
-	
-	// Test parameters are from JWK spec
+
+
+	// From https://www.rfc-editor.org/rfc/rfc8037.html#appendix-A.1
 	private static final class EXAMPLE_OKP_ED25519 {
-		
-		
 		public static final Curve CRV = Curve.Ed25519;
-		
-		
 		public static final Base64URL X = new Base64URL("11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo");
-		
-		
 		public static final Base64URL D = new Base64URL("nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A");
 	}
 	
-	
+	// From https://www.rfc-editor.org/rfc/rfc8037.html#appendix-A.7
 	private static final class EXAMPLE_OKP_X448 {
-		
 		public static final Curve CRV = Curve.X448;
-		
-		
 		public static final Base64URL X = new Base64URL("PreoKbDNIPW8_AtZm2_sz22kYnEHvbDU80W0MCfYuXL8PjT7QjKhPKcG3LV67D2uB73BxnvzNgk");
 	}
 	
@@ -809,7 +811,8 @@ public class OctetKeyPairTest extends TestCase {
 	}
 
 
-	public void testToRevokedJWK() throws JOSEException {
+	public void testToRevokedJWK()
+                throws JOSEException {
 
 		OctetKeyPair jwk = new OctetKeyPairGenerator(Curve.X25519).generate();
 
@@ -821,7 +824,8 @@ public class OctetKeyPairTest extends TestCase {
 	}
 
 
-	public void testToRevokedJWK_fullySpecced() throws Exception {
+	public void testToRevokedJWK_fullySpecced()
+                throws Exception {
 
 		URI x5u = new URI("http://example.com/jwk.json");
 		Base64URL x5t = new Base64URL("abc");
@@ -870,7 +874,8 @@ public class OctetKeyPairTest extends TestCase {
 	}
 
 
-	public void testToRevokedJWK_alreadyRevoked() throws JOSEException {
+	public void testToRevokedJWK_alreadyRevoked()
+                throws JOSEException {
 
 		OctetKeyPair jwk = new OctetKeyPairGenerator(Curve.X25519).generate();
 
@@ -891,7 +896,8 @@ public class OctetKeyPairTest extends TestCase {
 	}
 
 
-	public void testToRevokedJWK_nullKeyRevocation() throws JOSEException {
+	public void testToRevokedJWK_nullKeyRevocation()
+                throws JOSEException {
 
 		OctetKeyPair jwk = new OctetKeyPairGenerator(Curve.X25519).generate();
 
@@ -902,4 +908,269 @@ public class OctetKeyPairTest extends TestCase {
 			assertNull(e.getMessage());
 		}
 	}
+
+
+        public void testJCAKeyReference() throws Exception {
+
+                assertJCAKeyReference(Curve.Ed25519, 32);
+                assertJCAKeyReference(Curve.Ed448, 57);
+                assertJCAKeyReference(Curve.X25519, 32);
+                assertJCAKeyReference(Curve.X448, 56);
+        }
+
+
+        private static void assertJCAKeyReference(final Curve curve, final int keyLength)
+                throws Exception {
+
+                KeyPair keyPair = KeyPairGenerator.getInstance(curve.getName(),
+                                                               BouncyCastleProviderSingleton.getInstance())
+                                                  .generateKeyPair();
+                PrivateKey privateKey = keyPair.getPrivate();
+                byte[] encoded = keyPair.getPublic().getEncoded();
+                Base64URL x = Base64URL.encode(Arrays.copyOfRange(encoded, encoded.length - keyLength, encoded.length));
+                Base64URL d = Base64URL.encode(new byte[keyLength]);
+                OctetKeyPair jwk = new OctetKeyPair.Builder(curve, x)
+                        .privateKey(privateKey)
+                        .build();
+
+                assertTrue(jwk.isPrivate());
+                assertSame(privateKey, jwk.toPrivateKey());
+                assertNull(jwk.getD());
+                assertNull(jwk.getDecodedD());
+                assertFalse(jwk.toJSONObject().containsKey("d"));
+
+                OctetKeyPair constructed = new OctetKeyPair(curve, x, null, privateKey,
+                                                            null, null, null, null, null, null, null, null, null, null, null, null, null);
+                assertEquals(jwk, constructed);
+                try {
+                        new OctetKeyPair(curve, x, d, privateKey,
+                                         null, null, null, null, null, null, null, null, null, null, null, null, null);
+                        fail("Expected conflicting private key representations to be rejected");
+                } catch (IllegalArgumentException e) {
+                        assertEquals("Specify either the private d value or a JCA private key reference", e.getMessage());
+                }
+
+                OctetKeyPair copy = new OctetKeyPair.Builder(jwk).build();
+                assertEquals(jwk, copy);
+                assertSame(privateKey, copy.toPrivateKey());
+
+                OctetKeyPair publicJWK = jwk.toPublicJWK();
+                assertFalse(publicJWK.isPrivate());
+                assertNull(publicJWK.toPrivateKey());
+                assertEquals(publicJWK, OctetKeyPair.parse(jwk.toJSONString()));
+                assertNotEquals(publicJWK, jwk);
+
+                OctetKeyPair withSeed = new OctetKeyPair.Builder(jwk).d(d).build();
+                assertEquals(d, withSeed.getD());
+                assertEquals(jwk, new OctetKeyPair.Builder(withSeed).privateKey(privateKey).build());
+                assertEquals(publicJWK, new OctetKeyPair.Builder(jwk).privateKey(null).build());
+        }
+
+
+        public void testImportEdDSAPrivateParams()
+                throws Exception {
+
+                Provider provider = BouncyCastleProviderSingleton.getInstance();
+                boolean providerAdded = Security.addProvider(provider) != -1;
+                try {
+                        OctetKeyPair ed25519 = new OctetKeyPair.Builder(EXAMPLE_OKP_ED25519.CRV, EXAMPLE_OKP_ED25519.X)
+                                .d(EXAMPLE_OKP_ED25519.D)
+                                .build();
+                        assertImportedKeyCanSign(ed25519, ed25519.toPrivateKey(), provider);
+
+                        Ed448PrivateKeyParameters ed448Params = new Ed448PrivateKeyParameters(new byte[57]);
+                        OctetKeyPair ed448 = new OctetKeyPair.Builder(Curve.Ed448, Base64URL.encode(ed448Params.generatePublicKey().getEncoded()))
+                                .d(Base64URL.encode(ed448Params.getEncoded()))
+                                .build();
+                        assertImportedKeyCanSign(ed448, ed448.toPrivateKey(provider), provider);
+                } finally {
+                        if (providerAdded) {
+                                Security.removeProvider(provider.getName());
+                        }
+                }
+        }
+
+
+        private static void assertImportedKeyCanSign(final OctetKeyPair jwk, final PrivateKey key, final Provider provider)
+                throws Exception {
+
+                byte[] message = {1, 2, 3};
+                Signature signature = Signature.getInstance(jwk.getCurve().getName(), provider);
+                signature.initSign(key);
+                signature.update(message);
+                byte[] signed = signature.sign();
+                signature.initVerify(jwk.toPublicKey());
+                signature.update(message);
+                assertTrue(signature.verify(signed));
+        }
+
+
+        public void testExportRejectsInvalidKeyLengths() {
+                assertInvalidKeyLengths(Curve.Ed25519, 32);
+                assertInvalidKeyLengths(Curve.Ed448, 57);
+                assertInvalidKeyLengths(Curve.X25519, 32);
+                assertInvalidKeyLengths(Curve.X448, 56);
+        }
+
+
+        private static void assertInvalidKeyLengths(final Curve curve, final int keyLength) {
+                Base64URL x = Base64URL.encode(new byte[keyLength]);
+
+                for (int invalidLength : new int[]{keyLength - 1, keyLength + 1}) {
+                        Base64URL invalidParam = Base64URL.encode(new byte[invalidLength]);
+                        OctetKeyPair publicJWK = new OctetKeyPair.Builder(curve, invalidParam).build();
+                        JOSEException invalidX = Assert.assertThrows(JOSEException.class, () -> publicJWK.toPublicKey());
+                        assertEquals("Invalid public key length for curve " + curve, invalidX.getMessage());
+
+                        OctetKeyPair privateJWK = new OctetKeyPair.Builder(curve, x).d(invalidParam).build();
+                        JOSEException invalidD = Assert.assertThrows(JOSEException.class, () -> privateJWK.toPrivateKey());
+                        assertEquals("Invalid private key length for curve " + curve, invalidD.getMessage());
+                }
+        }
+
+
+        public void testImportXDHKeyParams()
+                throws Exception {
+
+                Provider provider = BouncyCastleProviderSingleton.getInstance();
+                boolean providerAdded = Security.addProvider(provider) != -1;
+                try {
+                        X25519PrivateKeyParameters x25519 = new X25519PrivateKeyParameters(new byte[32]);
+                        assertImportedKeyCanAgree(Curve.X25519, x25519.generatePublicKey().getEncoded(), x25519.getEncoded(), provider);
+
+                        X448PrivateKeyParameters x448 = new X448PrivateKeyParameters(new byte[56]);
+                        assertImportedKeyCanAgree(Curve.X448, x448.generatePublicKey().getEncoded(), x448.getEncoded(), provider);
+                } finally {
+                        if (providerAdded) {
+                                Security.removeProvider(provider.getName());
+                        }
+                }
+        }
+
+
+        private static void assertImportedKeyCanAgree(final Curve curve, final byte[] x, final byte[] d, final Provider provider)
+                throws Exception {
+
+                OctetKeyPair jwk = new OctetKeyPair.Builder(curve, Base64URL.encode(x)).d(Base64URL.encode(d)).build();
+                PrivateKey imported = jwk.toPrivateKey(provider);
+                KeyPair peer = KeyPairGenerator.getInstance(curve.getName(), provider).generateKeyPair();
+
+                KeyAgreement agreement = KeyAgreement.getInstance(curve.getName(), provider);
+                agreement.init(imported);
+                agreement.doPhase(peer.getPublic(), true);
+                byte[] secret = agreement.generateSecret();
+
+                agreement.init(peer.getPrivate());
+                agreement.doPhase(jwk.toPublicKey(), true);
+                assertTrue(Arrays.equals(secret, agreement.generateSecret()));
+                assertSame(imported, new OctetKeyPair.Builder(jwk).privateKey(imported).build().toPrivateKey());
+        }
+
+
+        public void testRejectsIncompatibleJCAKeyReferences() {
+                OctetKeyPair.Builder ed25519 = new OctetKeyPair.Builder(Curve.Ed25519, EXAMPLE_OKP_ED25519.X);
+                OctetKeyPair.Builder x25519 = new OctetKeyPair.Builder(Curve.X25519, Base64URL.encode(new byte[32]));
+
+                Assert.assertThrows(IllegalArgumentException.class, () -> ed25519.privateKey(opaqueKey("XDH")));
+                Assert.assertThrows(IllegalArgumentException.class, () -> x25519.privateKey(opaqueKey("EdDSA")));
+                Assert.assertThrows(IllegalArgumentException.class, () -> x25519.privateKey(opaqueKey("X448")));
+        }
+
+
+        public void testPrivateKeyExportWithExplicitProvider()
+                throws Exception {
+                Provider emptyProvider = new Provider("Empty", 1.0, "Test provider with no key factories") {
+                        private static final long serialVersionUID = 1L;
+                };
+                OctetKeyPair.Builder builder = new OctetKeyPair.Builder(Curve.Ed25519, EXAMPLE_OKP_ED25519.X);
+                OctetKeyPair rawJWK = builder.d(EXAMPLE_OKP_ED25519.D).build();
+                JOSEException error = Assert.assertThrows(JOSEException.class, () -> rawJWK.toPrivateKey(emptyProvider));
+                assertTrue(error.getCause() instanceof NoSuchAlgorithmException);
+
+                PrivateKey privateKey = opaqueKey("EdDSA");
+                OctetKeyPair referenceJWK = builder.privateKey(privateKey).build();
+                assertSame(privateKey, referenceJWK.toPrivateKey(emptyProvider));
+        }
+
+
+        public void testOpaquePrivateKeyLifecycle()
+                throws Exception {
+                PrivateKey privateKey = opaqueKey("EdDSA");
+                OctetKeyPair jwk = new OctetKeyPair.Builder(Curve.Ed25519, EXAMPLE_OKP_ED25519.X)
+                        .privateKey(privateKey)
+                        .build();
+
+                assertSame(privateKey, jwk.toPrivateKey());
+                assertFalse(jwk.toJSONObject().containsKey("d"));
+                assertNull(jwk.toPublicJWK().toPrivateKey());
+
+                OctetKeyPair copy = new OctetKeyPair.Builder(jwk).build();
+                assertEquals(jwk, copy);
+                assertEquals(jwk.hashCode(), copy.hashCode());
+
+                OctetKeyPair revoked = jwk.toRevokedJWK(KEY_REVOCATION);
+                assertEquals(KEY_REVOCATION, revoked.getKeyRevocation());
+                assertSame(privateKey, revoked.toPrivateKey());
+        }
+
+
+        private static PrivateKey opaqueKey(final String algorithm) {
+                return new PrivateKey() {
+                        private static final long serialVersionUID = 1L;
+
+                        @Override
+                        public String getAlgorithm() {
+                                return algorithm;
+                        }
+
+                        @Override
+                        public String getFormat() {
+                                return null;
+                        }
+
+                        @Override
+                        public byte[] getEncoded() {
+                                throw new AssertionError("Private key encoding must not be accessed");
+                        }
+                };
+        }
+
+
+        public void testExportedKeyAlgorithmIdentifiers() throws Exception {
+
+                Provider provider = BouncyCastleProviderSingleton.getInstance();
+                boolean providerAdded = Security.addProvider(provider) != -1;
+                try {
+                        assertKeyAlgorithmIdentifiers(Curve.Ed25519, EdECObjectIdentifiers.id_Ed25519, provider);
+                        assertKeyAlgorithmIdentifiers(Curve.Ed448, EdECObjectIdentifiers.id_Ed448, provider);
+                        assertKeyAlgorithmIdentifiers(Curve.X25519, EdECObjectIdentifiers.id_X25519, provider);
+                        assertKeyAlgorithmIdentifiers(Curve.X448, EdECObjectIdentifiers.id_X448, provider);
+                } finally {
+                        if (providerAdded) {
+                                Security.removeProvider(provider.getName());
+                        }
+                }
+        }
+
+
+        private static void assertKeyAlgorithmIdentifiers(final Curve curve, final ASN1ObjectIdentifier expectedOID,
+                                                         final Provider provider)
+                throws Exception {
+
+                KeyPair keyPair = KeyPairGenerator.getInstance(curve.getName(), provider).generateKeyPair();
+                SubjectPublicKeyInfo publicInfo = SubjectPublicKeyInfo.getInstance(keyPair.getPublic().getEncoded());
+                PrivateKeyInfo privateInfo = PrivateKeyInfo.getInstance(keyPair.getPrivate().getEncoded());
+                Base64URL x = Base64URL.encode(publicInfo.getPublicKeyData().getOctets());
+                Base64URL d = Base64URL.encode(ASN1OctetString.getInstance(privateInfo.parsePrivateKey()).getOctets());
+                OctetKeyPair jwk = new OctetKeyPair.Builder(curve, x).d(d).build();
+
+                AlgorithmIdentifier publicAlgorithm = SubjectPublicKeyInfo.getInstance(jwk.toPublicKey().getEncoded()).getAlgorithm();
+                AlgorithmIdentifier privateAlgorithm = PrivateKeyInfo.getInstance(jwk.toPrivateKey(provider).getEncoded())
+                        .getPrivateKeyAlgorithm();
+
+                assertEquals(curve + " public key OID", expectedOID, publicAlgorithm.getAlgorithm());
+                assertEquals(curve + " private key OID", expectedOID, privateAlgorithm.getAlgorithm());
+                assertNull(curve + " public key parameters", publicAlgorithm.getParameters());
+                assertNull(curve + " private key parameters", privateAlgorithm.getParameters());
+        }
 }
