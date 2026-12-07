@@ -25,11 +25,8 @@ import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import org.bouncycastle.jcajce.spec.MLDSAParameterSpec;
 
-import java.security.InvalidAlgorithmParameterException;
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
-import java.security.NoSuchAlgorithmException;
-import java.security.Provider;
+import java.security.*;
+import java.security.spec.AlgorithmParameterSpec;
 import java.util.Objects;
 
 
@@ -44,7 +41,13 @@ import java.util.Objects;
  *     <li>{@link JWSAlgorithm#ML_DSA_87}
  * </ul>
  *
- * @version 2026-05-04
+ * <p>A configured key store takes precedence over an explicitly configured
+ * provider. When neither is set, uses the JCA provider search with
+ * BouncyCastle as a fallback.
+ *
+ * @author Robert Stupp
+ * @author Vladimir Dzhuvinov
+ * @version 2026-12-07
  */
 public class MLDSAKeyGenerator extends JWKGenerator<MLDSAKey> {
 
@@ -52,30 +55,28 @@ public class MLDSAKeyGenerator extends JWKGenerator<MLDSAKey> {
 	/**
 	 * The ML-DSA JWS algorithm.
 	 */
-	private final JWSAlgorithm algorithm;
+	private final JWSAlgorithm alg;
 
 
 	/**
 	 * Creates a new ML-DSA JWK generator.
 	 *
-	 * @param algorithm The ML-DSA JWS algorithm. Must not be
-	 *                  {@code null}.
+	 * @param alg The ML-DSA JWS algorithm. Must not be {@code null}.
 	 */
-	public MLDSAKeyGenerator(final JWSAlgorithm algorithm) {
+	public MLDSAKeyGenerator(final JWSAlgorithm alg) {
 
-		if (! JWSAlgorithm.Family.ML_DSA.contains(Objects.requireNonNull(algorithm))) {
+		if (! JWSAlgorithm.Family.ML_DSA.contains(Objects.requireNonNull(alg))) {
 			throw new IllegalArgumentException("The JWS algorithm must be ML-DSA");
 		}
 
-		this.algorithm = algorithm;
-		this.alg = algorithm;
+		this.alg = alg;
 	}
 
 
 	@Override
 	public MLDSAKeyGenerator algorithm(final Algorithm alg) {
 
-		if (alg != null && ! algorithm.equals(alg)) {
+		if (alg != null && ! this.alg.equals(alg)) {
 			throw new IllegalArgumentException("The JWS algorithm must match the ML-DSA key algorithm");
 		}
 
@@ -88,21 +89,14 @@ public class MLDSAKeyGenerator extends JWKGenerator<MLDSAKey> {
 	public MLDSAKey generate()
 		throws JOSEException {
 
-		final Provider resolvedProvider = keyStore != null ?
-			keyStore.getProvider() :
-			provider != null ? provider : BouncyCastleProviderSingleton.getInstance();
+		final Provider resolvedProvider = keyStore != null ? keyStore.getProvider() : provider;
+		final AlgorithmParameterSpec parameterSpec = toParameterSpec(alg);
 
 		final KeyPairGenerator generator;
 		try {
-			generator = KeyPairGenerator.getInstance("ML-DSA", resolvedProvider);
-
-			MLDSAParameterSpec parameterSpec = toParameterSpec(algorithm);
-			if (secureRandom != null) {
-				generator.initialize(parameterSpec, secureRandom);
-			} else {
-				generator.initialize(parameterSpec);
-			}
-
+			generator = resolvedProvider != null ?
+				initGenerator(KeyPairGenerator.getInstance("ML-DSA", resolvedProvider), parameterSpec) :
+				initDefaultGenerator(parameterSpec);
 		} catch (NoSuchAlgorithmException | InvalidAlgorithmParameterException e) {
 			throw new JOSEException(e.getMessage(), e);
 		}
@@ -112,7 +106,7 @@ public class MLDSAKeyGenerator extends JWKGenerator<MLDSAKey> {
 		MLDSAKey mldsaKey = new MLDSAKey.Builder(keyPair)
 			.keyUse(use)
 			.keyOperations(ops)
-			.algorithm(algorithm)
+			.algorithm(alg)
 			.keyID(kid)
 			.expirationTime(exp)
 			.notBeforeTime(nbf)
@@ -130,21 +124,49 @@ public class MLDSAKeyGenerator extends JWKGenerator<MLDSAKey> {
 	}
 
 
-	private static MLDSAParameterSpec toParameterSpec(final JWSAlgorithm algorithm)
+	private KeyPairGenerator initDefaultGenerator(final AlgorithmParameterSpec parameterSpec)
+		throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
+
+		try {
+			return initGenerator(KeyPairGenerator.getInstance("ML-DSA"), parameterSpec);
+		} catch (NoSuchAlgorithmException | InvalidAlgorithmParameterException e) {
+			try {
+				return initGenerator(
+					KeyPairGenerator.getInstance("ML-DSA", BouncyCastleProviderSingleton.getInstance()), parameterSpec);
+			} catch (NoSuchAlgorithmException | InvalidAlgorithmParameterException fallbackError) {
+				fallbackError.addSuppressed(e);
+				throw fallbackError;
+			}
+		}
+	}
+
+
+	private KeyPairGenerator initGenerator(final KeyPairGenerator generator,
+                                               final AlgorithmParameterSpec parameterSpec)
+		throws InvalidAlgorithmParameterException {
+
+		if (secureRandom != null) {
+			generator.initialize(parameterSpec, secureRandom);
+		} else {
+			generator.initialize(parameterSpec);
+		}
+		return generator;
+	}
+
+
+	private static AlgorithmParameterSpec toParameterSpec(final JWSAlgorithm algorithm)
 		throws JOSEException {
 
-		if (JWSAlgorithm.ML_DSA_44.equals(algorithm)) {
-			return MLDSAParameterSpec.ml_dsa_44;
+		try {
+			return Class.forName("java.security.spec.NamedParameterSpec")
+				.asSubclass(AlgorithmParameterSpec.class)
+				.getConstructor(String.class)
+				.newInstance(algorithm.getName());
+		} catch (ClassNotFoundException e) {
+			// NamedParameterSpec was introduced in Java 11.
+			return MLDSAParameterSpec.fromName(algorithm.getName());
+		} catch (ReflectiveOperationException e) {
+			throw new JOSEException("Couldn't initialise ML-DSA parameters: " + e.getMessage(), e);
 		}
-
-		if (JWSAlgorithm.ML_DSA_65.equals(algorithm)) {
-			return MLDSAParameterSpec.ml_dsa_65;
-		}
-
-		if (JWSAlgorithm.ML_DSA_87.equals(algorithm)) {
-			return MLDSAParameterSpec.ml_dsa_87;
-		}
-
-		throw new JOSEException("Unsupported ML-DSA JWS algorithm: " + algorithm);
 	}
 }

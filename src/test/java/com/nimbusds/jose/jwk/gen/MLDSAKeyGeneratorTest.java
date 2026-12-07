@@ -28,7 +28,11 @@ import com.nimbusds.jose.jwk.ThumbprintUtils;
 import com.nimbusds.jwt.util.DateUtils;
 import junit.framework.TestCase;
 
+import java.security.KeyStore;
+import java.security.NoSuchAlgorithmException;
+import java.security.Provider;
 import java.security.SecureRandom;
+import java.security.Security;
 import java.util.Collections;
 import java.util.Date;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,6 +44,7 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 	private static final Date EXP = DateUtils.fromSecondsSinceEpoch(13_000_000L);
 	private static final Date NBF = DateUtils.fromSecondsSinceEpoch(12_000_000L);
 	private static final Date IAT = DateUtils.fromSecondsSinceEpoch(11_000_000L);
+	private static final Provider PROVIDER_WITHOUT_ML_DSA = new Provider("NoMLDSA", 1.0, "Test provider") {};
 
 
 	public void testRejectUnsupportedAlgorithm() {
@@ -92,6 +97,53 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 
 		assertTrue(mldsaJWK.size() > 0);
 		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaJWK.getAlgorithm());
+	}
+
+
+	public void testWithJDKProvider()
+		throws JOSEException {
+
+		Provider jdkProvider = Security.getProvider("SUN");
+		if (jdkProvider == null || jdkProvider.getService("KeyPairGenerator", "ML-DSA") == null) {
+			return;
+		}
+
+		for (JWSAlgorithm algorithm : MLDSATestSupport.ALGORITHMS) {
+			MLDSAKey jwk = new MLDSAKeyGenerator(algorithm)
+				.provider(jdkProvider)
+				.generate();
+
+			assertEquals(algorithm, new MLDSAKey(jwk.toPublicKey()).getAlgorithm());
+		}
+	}
+
+
+	public void testKeyStoreProviderOverridesExplicitProvider()
+		throws Exception {
+
+		KeyStore keyStore = KeyStore.getInstance("BKS", MLDSATestSupport.provider());
+		keyStore.load(null, null);
+
+		MLDSAKey jwk = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65)
+			.provider(PROVIDER_WITHOUT_ML_DSA)
+			.keyStore(keyStore)
+			.generate();
+
+		assertEquals(JWSAlgorithm.ML_DSA_65, jwk.getAlgorithm());
+		assertSame(keyStore, jwk.getKeyStore());
+	}
+
+
+	public void testUnsupportedExplicitProviderFailsWithoutFallback() {
+
+		try {
+			new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65)
+				.provider(PROVIDER_WITHOUT_ML_DSA)
+				.generate();
+			fail();
+		} catch (JOSEException e) {
+			assertTrue(e.getCause() instanceof NoSuchAlgorithmException);
+		}
 	}
 
 
