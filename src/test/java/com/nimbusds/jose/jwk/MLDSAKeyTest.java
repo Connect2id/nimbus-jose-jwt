@@ -33,6 +33,7 @@ import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.PublicKey;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.text.ParseException;
 import java.time.Instant;
@@ -45,6 +46,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.mockito.Mockito.*;
 
 
 /**
@@ -54,6 +56,52 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  * @version 2026-05-04
  */
 public class MLDSAKeyTest extends TestCase {
+
+
+	public void testParseCertificateEncodesOnce() throws Exception {
+
+		KeyPair pair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
+		X509Certificate realCert = MLDSATestSupport.generateSelfSignedCertificate(JWSAlgorithm.ML_DSA_65, pair);
+		X509Certificate cert = mock(X509Certificate.class);
+		when(cert.getPublicKey()).thenReturn(pair.getPublic());
+		when(cert.getSerialNumber()).thenReturn(realCert.getSerialNumber());
+		when(cert.getEncoded()).thenReturn(realCert.getEncoded());
+		MLDSAKey.parse(cert);
+		verify(cert, times(1)).getEncoded();
+	}
+
+
+	public void testParseCertificateWrapsRuntimeException() throws Exception {
+
+		X509Certificate cert = mock(X509Certificate.class);
+		when(cert.getPublicKey()).thenReturn(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic());
+		when(cert.getSerialNumber()).thenReturn(java.math.BigInteger.ONE);
+		when(cert.getEncoded()).thenThrow(new IllegalStateException("failure"));
+		JOSEException exception = assertException(JOSEException.class, new TestAction() {
+			@Override
+			public void run() throws Exception {
+				MLDSAKey.parse(cert);
+			}
+		});
+		assertEquals("Couldn't parse X.509 certificate: failure", exception.getMessage());
+		assertTrue(exception.getCause() instanceof IllegalStateException);
+	}
+
+
+	public void testParseCertificateEncodingFailure() throws Exception {
+
+		X509Certificate cert = mock(X509Certificate.class);
+		when(cert.getPublicKey()).thenReturn(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic());
+		when(cert.getEncoded()).thenThrow(new CertificateEncodingException("failure"));
+		JOSEException exception = assertException(JOSEException.class, new TestAction() {
+			@Override
+			public void run() throws Exception {
+				MLDSAKey.parse(cert);
+			}
+		});
+		assertEquals("Couldn't encode x5c parameter: failure", exception.getMessage());
+		assertTrue(exception.getCause() instanceof CertificateEncodingException);
+	}
 
 
 	public void testNonPrivateMethodsDoNotExposeBouncyCastleTypes() {

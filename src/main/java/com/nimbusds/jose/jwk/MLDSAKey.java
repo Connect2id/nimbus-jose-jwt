@@ -877,10 +877,24 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 
 	/**
-	 * Parses a public ML-DSA JWK from the specified X.509 certificate.
+	 * Parses a public ML-DSA JWK from the specified X.509 certificate. The
+	 * subject public key determines the JWK, independently of the
+	 * certificate signature algorithm.
 	 *
-	 * <p><strong>Important:</strong> The X.509 certificate is not
-	 * validated!
+	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
+	 * signature is validated!
+	 *
+	 * <p>Sets the following JWK parameters:
+	 *
+	 * <ul>
+	 *     <li>The ML-DSA algorithm from the subject public key.
+	 *     <li>The JWK use inferred by {@link KeyUse#from}.
+	 *     <li>The JWK ID from the X.509 serial number (in base 10).
+	 *     <li>The JWK X.509 certificate chain (this certificate only).
+	 *     <li>The JWK X.509 certificate SHA-256 thumbprint.
+	 *     <li>The certificate validity dates as expiration and not-before
+	 *         times.
+	 * </ul>
 	 *
 	 * @param cert The X.509 certificate. Must not be {@code null}.
 	 *
@@ -891,26 +905,30 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public static MLDSAKey parse(final X509Certificate cert)
 		throws JOSEException {
 
-		if (! isMLDSAPublicKey(cert.getPublicKey())) {
+		PublicKey publicKey = cert.getPublicKey();
+		if (! isMLDSAPublicKey(publicKey)) {
 			throw new JOSEException("The public key of the X.509 certificate is not ML-DSA");
 		}
 
 		try {
 			MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+			byte[] certificateBytes = cert.getEncoded();
 
-			return new Builder(cert.getPublicKey())
+			return new Builder(publicKey)
 				.keyUse(KeyUse.from(cert))
 				.keyID(cert.getSerialNumber().toString(10))
-				.x509CertChain(Collections.singletonList(Base64.encode(cert.getEncoded())))
-				.x509CertSHA256Thumbprint(Base64URL.encode(sha256.digest(cert.getEncoded())))
+				.x509CertChain(Collections.singletonList(Base64.encode(certificateBytes)))
+				.x509CertSHA256Thumbprint(Base64URL.encode(sha256.digest(certificateBytes)))
 				.expirationTime(cert.getNotAfter())
 				.notBeforeTime(cert.getNotBefore())
 				.build();
 
 		} catch (NoSuchAlgorithmException e) {
-			throw new JOSEException("Couldn't encode x5t parameter: " + e.getMessage(), e);
+			throw new JOSEException("Couldn't compute x5t#S256 parameter: " + e.getMessage(), e);
 		} catch (CertificateEncodingException e) {
 			throw new JOSEException("Couldn't encode x5c parameter: " + e.getMessage(), e);
+		} catch (RuntimeException e) {
+			throw new JOSEException("Couldn't parse X.509 certificate: " + e.getMessage(), e);
 		}
 	}
 
