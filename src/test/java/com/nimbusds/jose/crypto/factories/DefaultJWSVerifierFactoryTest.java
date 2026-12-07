@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,19 +18,7 @@
 package com.nimbusds.jose.crypto.factories;
 
 
-import java.security.SecureRandom;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
-
-import junit.framework.TestCase;
-
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jose.JWSObject;
-import com.nimbusds.jose.MLDSATestSupport;
-import com.nimbusds.jose.Payload;
-import com.nimbusds.jose.JWSProvider;
-import com.nimbusds.jose.JWSVerifier;
+import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.MLDSASigner;
 import com.nimbusds.jose.crypto.MLDSAVerifier;
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
@@ -39,6 +27,11 @@ import com.nimbusds.jose.jca.JCAContext;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import com.nimbusds.jose.proc.JWSVerifierFactory;
 import com.nimbusds.jose.util.ByteUtils;
+import junit.framework.TestCase;
+
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import java.security.SecureRandom;
 
 
 /**
@@ -64,12 +57,14 @@ public class DefaultJWSVerifierFactoryTest extends TestCase {
 		assertTrue(factory.supportedJWSAlgorithms().containsAll(JWSAlgorithm.Family.HMAC_SHA));
 		assertTrue(factory.supportedJWSAlgorithms().containsAll(JWSAlgorithm.Family.RSA));
 		assertTrue(factory.supportedJWSAlgorithms().containsAll(JWSAlgorithm.Family.EC));
+                assertTrue(factory.supportedJWSAlgorithms().containsAll(JWSAlgorithm.Family.ED));
 		assertTrue(factory.supportedJWSAlgorithms().containsAll(MLDSAVerifier.SUPPORTED_ALGORITHMS));
 		assertEquals(JWSAlgorithm.Family.HMAC_SHA.size()
 			+ JWSAlgorithm.Family.RSA.size()
 			+ JWSAlgorithm.Family.EC.size()
-			+ MLDSAVerifier.SUPPORTED_ALGORITHMS.size()
-			, factory.supportedJWSAlgorithms().size());
+                        + JWSAlgorithm.Family.ED.size()
+			+ MLDSAVerifier.SUPPORTED_ALGORITHMS.size(),
+                        factory.supportedJWSAlgorithms().size());
 	}
 
 

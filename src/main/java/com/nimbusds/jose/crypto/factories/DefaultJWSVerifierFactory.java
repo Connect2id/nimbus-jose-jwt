@@ -18,6 +18,13 @@
 package com.nimbusds.jose.crypto.factories;
 
 
+import com.nimbusds.jose.*;
+import com.nimbusds.jose.crypto.*;
+import com.nimbusds.jose.jca.JCAContext;
+import com.nimbusds.jose.proc.JWSVerifierFactory;
+import net.jcip.annotations.ThreadSafe;
+
+import javax.crypto.SecretKey;
 import java.security.Key;
 import java.security.PublicKey;
 import java.security.interfaces.ECPublicKey;
@@ -25,16 +32,6 @@ import java.security.interfaces.RSAPublicKey;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import javax.crypto.SecretKey;
-
-import com.nimbusds.jose.*;
-import com.nimbusds.jose.crypto.ECDSAVerifier;
-import com.nimbusds.jose.crypto.MLDSAVerifier;
-import com.nimbusds.jose.crypto.MACVerifier;
-import com.nimbusds.jose.crypto.RSASSAVerifier;
-import com.nimbusds.jose.jca.JCAContext;
-import com.nimbusds.jose.proc.JWSVerifierFactory;
-import net.jcip.annotations.ThreadSafe;
 
 
 /**
@@ -43,8 +40,11 @@ import net.jcip.annotations.ThreadSafe;
  * <p>Supports all standard JWS algorithms implemented in the
  * {@link com.nimbusds.jose.crypto} package.
  *
+ * <p>EdDSA verification uses {@link EdDSAVerifier} and requires a JCA provider
+ * that implements the requested signature algorithm.
+ *
  * @author Vladimir Dzhuvinov
- * @version 2020-10-30
+ * @version 2026-12-02
  */
 @ThreadSafe
 public class DefaultJWSVerifierFactory implements JWSVerifierFactory {
@@ -60,8 +60,9 @@ public class DefaultJWSVerifierFactory implements JWSVerifierFactory {
 		Set<JWSAlgorithm> algs = new LinkedHashSet<>();
 		algs.addAll(MACVerifier.SUPPORTED_ALGORITHMS);
 		algs.addAll(RSASSAVerifier.SUPPORTED_ALGORITHMS);
-		algs.addAll(ECDSAVerifier.SUPPORTED_ALGORITHMS);
-		algs.addAll(MLDSAVerifier.SUPPORTED_ALGORITHMS);
+                algs.addAll(JWSAlgorithm.Family.ED);
+                algs.addAll(ECDSAVerifier.SUPPORTED_ALGORITHMS);
+                algs.addAll(MLDSAVerifier.SUPPORTED_ALGORITHMS);
 		SUPPORTED_ALGORITHMS = Collections.unmodifiableSet(algs);
 	}
 
@@ -124,13 +125,17 @@ public class DefaultJWSVerifierFactory implements JWSVerifierFactory {
 
 		} else if (MLDSAVerifier.SUPPORTED_ALGORITHMS.contains(header.getAlgorithm())) {
 
+                        PublicKey publicKey = (PublicKey)key;
+
+                        verifier = new MLDSAVerifier(publicKey);
+
+		} else if (JWSAlgorithm.Family.ED.contains(header.getAlgorithm())) {
+
 			if (!(key instanceof PublicKey)) {
 				throw new KeyTypeException(PublicKey.class);
 			}
 
-			PublicKey publicKey = (PublicKey)key;
-
-			verifier = new MLDSAVerifier(publicKey);
+			verifier = new EdDSAVerifier((PublicKey)key);
 
 		} else {
 

@@ -40,6 +40,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
  * @version 2016-07-25
  * @since 4.23
  */
+@FunctionalInterface
 public interface JWTClaimsSetVerifier <C extends SecurityContext> {
 	
 	

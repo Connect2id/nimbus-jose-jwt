@@ -211,7 +211,7 @@ public class ECDH {
 			throw new JOSEException("Expected public key OKP with crv=X25519");
 		}
 
-		if (! privateKey.isPrivate()) {
+		if (privateKey.getD() == null) {
 			throw new JOSEException("Expected private key but received OKP without 'd' value");
 		}
 

@@ -21,6 +21,7 @@ package com.nimbusds.jose.crypto.impl;
 import com.nimbusds.jose.CompressionAlgorithm;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWEHeader;
+import com.nimbusds.jose.JWEObject;
 import com.nimbusds.jose.util.DeflateUtils;
 import net.jcip.annotations.ThreadSafe;
 
@@ -87,6 +88,28 @@ public class DeflateHelper {
 	public static byte[] applyDecompression(final JWEHeader jweHeader, final byte[] bytes)
 		throws JOSEException {
 
+		return applyDecompression(jweHeader, bytes, JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH);
+	}
+
+
+	/**
+	 * Applies decompression to the specified plain text if requested.
+	 *
+	 * @param jweHeader The JWE header. Must not be {@code null}.
+	 * @param bytes     The plain text bytes. Must not be {@code null}.
+	 * @param maxLength The maximum allowed length of the decompressed plain
+	 *                  text, in bytes. Must be positive.
+	 *
+	 * @return The output bytes, decompressed if requested.
+	 *
+	 * @throws JOSEException If decompression failed or the requested
+	 *                       compression algorithm is not supported.
+	 */
+	public static byte[] applyDecompression(final JWEHeader jweHeader,
+						final byte[] bytes,
+						final int maxLength)
+		throws JOSEException {
+
 		CompressionAlgorithm compressionAlg = jweHeader.getCompressionAlgorithm();
 
 		if (compressionAlg == null) {
@@ -96,7 +119,7 @@ public class DeflateHelper {
 		} else if (compressionAlg.equals(CompressionAlgorithm.DEF)) {
 
 			try {
-				return DeflateUtils.decompress(bytes);
+				return DeflateUtils.decompress(bytes, maxLength);
 
 			} catch (Exception e) {
 

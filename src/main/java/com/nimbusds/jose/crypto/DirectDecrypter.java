@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,12 +18,14 @@
 package com.nimbusds.jose.crypto;
 
 
+import java.util.Collections;
 import java.util.Set;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.impl.*;
+import com.nimbusds.jose.crypto.opts.OptionUtils;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
 import com.nimbusds.jose.util.Base64URL;
 import net.jcip.annotations.ThreadSafe;
@@ -66,7 +68,7 @@ import net.jcip.annotations.ThreadSafe;
  * 
  * @author Vladimir Dzhuvinov
  * @author Egor Puzanov
- * @version 2026-02-19
+ * @version 2026-09-16
  */
 @ThreadSafe
 public class DirectDecrypter extends DirectCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
@@ -82,6 +84,12 @@ public class DirectDecrypter extends DirectCryptoProvider implements JWEDecrypte
 	 * The critical header policy.
 	 */
 	private final CriticalHeaderParamsDeferral critPolicy = new CriticalHeaderParamsDeferral();
+
+
+	/**
+	 * The configured options, empty set if none.
+	 */
+	private final Set<JWEDecrypterOption> opts;
 
 
 	/**
@@ -113,7 +121,7 @@ public class DirectDecrypter extends DirectCryptoProvider implements JWEDecrypte
 	 *                        be {@code null}.
 	 * @param promiscuousMode If {@code true} set the decrypter in
 	 *                        promiscuous mode to permit decryption of any
-	 *                        JWE with the supplied symmetric key. The that
+	 *                        JWE with the supplied symmetric key. In that
 	 *                        mode the JWE algorithm checks for
 	 *                        ("alg":"dir") and encrypted key not being
 	 *                        present will be skipped.
@@ -124,9 +132,7 @@ public class DirectDecrypter extends DirectCryptoProvider implements JWEDecrypte
 	public DirectDecrypter(final SecretKey key, final boolean promiscuousMode)
 		throws KeyLengthException {
 
-		super(key);
-		
-		this.promiscuousMode = promiscuousMode;
+		this(key, null, promiscuousMode, Collections.<JWEDecrypterOption>emptySet());
 	}
 
 
@@ -202,7 +208,7 @@ public class DirectDecrypter extends DirectCryptoProvider implements JWEDecrypte
 	 *                       processing, empty set or {@code null} if none.
 	 *@param promiscuousMode If {@code true} set the decrypter in
 	 *                       promiscuous mode to permit decryption of any
-	 *                       JWE with the supplied symmetric key. The that
+	 *                       JWE with the supplied symmetric key. In that
 	 *                       mode the JWE algorithm checks for
 	 *                       ("alg":"dir") and encrypted key not being
 	 *                       present will be skipped.
@@ -215,9 +221,165 @@ public class DirectDecrypter extends DirectCryptoProvider implements JWEDecrypte
 			       final boolean promiscuousMode)
 		throws KeyLengthException {
 
+		this(key, defCritHeaders, promiscuousMode, Collections.<JWEDecrypterOption>emptySet());
+	}
+
+
+	/**
+	 * Creates a new direct decrypter.
+	 *
+	 * @param key            The symmetric key. Its algorithm should be
+	 *                       "AES". Must be 128 bits (16 bytes), 192 bits
+	 *                       (24 bytes), 256 bits (32 bytes), 384 bits (48
+	 *                       bytes) or 512 bits (64 bytes) long. Must not
+	 *                       be {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param promiscuousMode If {@code true} set the decrypter in
+	 *                       promiscuous mode to permit decryption of any
+	 *                       JWE with the supplied symmetric key. The that
+	 *                       mode the JWE algorithm checks for
+	 *                       ("alg":"dir") and encrypted key not being
+	 *                       present will be skipped.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 *
+	 * @throws KeyLengthException If the symmetric key length is not
+	 *                            compatible.
+	 */
+	public DirectDecrypter(final SecretKey key,
+			       final Set<String> defCritHeaders,
+			       final boolean promiscuousMode,
+			       final Set<JWEDecrypterOption> opts)
+		throws KeyLengthException {
+
 		super(key);
 		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
 		this.promiscuousMode = promiscuousMode;
+		this.opts = opts != null ? opts : Collections.<JWEDecrypterOption>emptySet();
+	}
+
+
+	/**
+	 * Creates a new direct decrypter.
+	 *
+	 * @param key            The symmetric key. Its algorithm should be
+	 *                       "AES". Must be 128 bits (16 bytes), 192 bits
+	 *                       (24 bytes), 256 bits (32 bytes), 384 bits (48
+	 *                       bytes) or 512 bits (64 bytes) long. Must not
+	 *                       be {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 *
+	 * @throws KeyLengthException If the symmetric key length is not
+	 *                            compatible.
+	 */
+	public DirectDecrypter(final SecretKey key,
+			       final Set<String> defCritHeaders,
+			       final Set<JWEDecrypterOption> opts)
+		throws KeyLengthException {
+
+		this(key, defCritHeaders, false, opts);
+	}
+
+
+	/**
+	 * Creates a new direct decrypter with the option to set it in
+	 * promiscuous mode.
+	 *
+	 * @param key             The symmetric key. Its algorithm should be
+	 *                        "AES". Must be 128 bits (16 bytes), 192 bits
+	 *                        (24 bytes), 256 bits (32 bytes), 384 bits (48
+	 *                        bytes) or 512 bits (64 bytes) long. Must not
+	 *                        be {@code null}.
+	 * @param promiscuousMode If {@code true} set the decrypter in
+	 *                        promiscuous mode to permit decryption of any
+	 *                        JWE with the supplied symmetric key. In that
+	 *                        mode the JWE algorithm checks for
+	 *                        ("alg":"dir") and encrypted key not being
+	 *                        present will be skipped.
+	 * @param opts            The decryption options, empty or {@code null}
+	 *                        if none.
+	 *
+	 * @throws KeyLengthException If the symmetric key length is not
+	 *                            compatible.
+	 */
+	public DirectDecrypter(final SecretKey key,
+			       final boolean promiscuousMode,
+			       final Set<JWEDecrypterOption> opts)
+		throws KeyLengthException {
+
+		this(key, null, promiscuousMode, opts);
+	}
+
+
+	/**
+	 * Creates a new direct decrypter.
+	 *
+	 * @param keyBytes The symmetric key, as a byte array. Must be 128 bits
+	 *                 (16 bytes), 192 bits (24 bytes), 256 bits (32
+	 *                 bytes), 384 bits (48 bytes) or 512 bits (64 bytes)
+	 *                 long. Must not be {@code null}.
+	 * @param opts     The decryption options, empty or {@code null} if
+	 *                 none.
+	 *
+	 * @throws KeyLengthException If the symmetric key length is not
+	 *                            compatible.
+	 */
+	public DirectDecrypter(final byte[] keyBytes,
+			       final Set<JWEDecrypterOption> opts)
+		throws KeyLengthException {
+
+		this(new SecretKeySpec(keyBytes, "AES"), null, false, opts);
+	}
+
+
+	/**
+	 * Creates a new direct decrypter.
+	 *
+	 * @param octJWK The symmetric key, as a JWK. Must be 128 bits (16
+	 *               bytes), 192 bits (24 bytes), 256 bits (32 bytes), 384
+	 *               bits (48 bytes) or 512 bits (64 bytes) long. Must not
+	 *               be {@code null}.
+	 * @param opts   The decryption options, empty or {@code null} if none.
+	 *
+	 * @throws KeyLengthException If the symmetric key length is not
+	 *                            compatible.
+	 */
+	public DirectDecrypter(final OctetSequenceKey octJWK,
+			       final Set<JWEDecrypterOption> opts)
+		throws KeyLengthException {
+
+		this(octJWK.toSecretKey("AES"), null, false, opts);
+	}
+
+
+	/**
+	 * Creates a new direct decrypter.
+	 *
+	 * @param octJWK         The symmetric key, as a JWK. Must be 128 bits
+	 *                       (16 bytes), 192 bits (24 bytes), 256 bits (32
+	 *                       bytes), 384 bits (48 bytes) or 512 bits (64
+	 *                       bytes) long. Must not be {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 *
+	 * @throws KeyLengthException If the symmetric key length is not
+	 *                            compatible.
+	 */
+	public DirectDecrypter(final OctetSequenceKey octJWK,
+			       final Set<String> defCritHeaders,
+			       final Set<JWEDecrypterOption> opts)
+		throws KeyLengthException {
+
+		this(octJWK.toSecretKey("AES"), defCritHeaders, false, opts);
 	}
 
 
@@ -303,6 +465,8 @@ public class DirectDecrypter extends DirectCryptoProvider implements JWEDecrypte
 
 		critPolicy.ensureHeaderPasses(header);
 
-		return ContentCryptoProvider.decrypt(header, aad, null, iv, cipherText, authTag, getKey(), getJCAContext());
+		int maxDecompressedLength = OptionUtils.resolveMaxDecompressedPlainTextLength(opts);
+
+		return ContentCryptoProvider.decrypt(header, aad, null, iv, cipherText, authTag, getKey(), getJCAContext(), maxDecompressedLength);
 	}
 }

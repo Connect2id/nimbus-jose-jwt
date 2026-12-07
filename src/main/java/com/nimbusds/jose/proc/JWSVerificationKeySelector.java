@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2019, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -37,10 +37,12 @@ import java.util.*;
 /**
  * Key selector for verifying JWS objects, where the key candidates are
  * retrieved from a {@link JWKSource JSON Web Key (JWK) source}.
+ * EdDSA key selection requires an installed JCA provider supporting the
+ * key's curve.
  *
  * @author Vladimir Dzhuvinov
  * @author Marco Vermeulen
- * @version 2024-04-20
+ * @version 2026-12-02
  */
 @ThreadSafe
 public class JWSVerificationKeySelector<C extends SecurityContext> extends AbstractJWKSelectorWithSource<C> implements JWSKeySelector<C> {
@@ -137,7 +139,8 @@ public class JWSVerificationKeySelector<C extends SecurityContext> extends Abstr
 	public List<Key> selectJWSKeys(final JWSHeader jwsHeader, final C context)
 		throws KeySourceException {
 
-		if (! jwsAlgs.contains(jwsHeader.getAlgorithm())) {
+		JWSAlgorithm algorithm = jwsHeader.getAlgorithm();
+		if (! jwsAlgs.contains(algorithm)) {
 			// Unexpected JWS alg
 			return Collections.emptyList();
 		}
@@ -149,8 +152,15 @@ public class JWSVerificationKeySelector<C extends SecurityContext> extends Abstr
 
 		List<JWK> jwkMatches = getJWKSource().get(new JWKSelector(jwkMatcher), context);
 
-		List<Key> sanitizedKeyList = new LinkedList<>();
+		if (JWSAlgorithm.Family.SIGNATURE.contains(algorithm)) {
+			return new LinkedList<>(KeyConverter.toJavaPublicKeys(jwkMatches));
+		}
+		if (JWSAlgorithm.Family.HMAC_SHA.contains(algorithm)) {
+			return new LinkedList<>(KeyConverter.toJavaSecretKeys(jwkMatches));
+		}
 
+		// Preserve the conversion path for custom algorithms and matchers.
+		List<Key> sanitizedKeyList = new LinkedList<>();
 		for (Key key: KeyConverter.toJavaKeys(jwkMatches)) {
 			if (key instanceof PublicKey || key instanceof SecretKey) {
 				sanitizedKeyList.add(key);

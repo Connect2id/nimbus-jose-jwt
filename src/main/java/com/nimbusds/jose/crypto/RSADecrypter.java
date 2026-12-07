@@ -74,7 +74,7 @@ import java.util.Set;
  * @author Vladimir Dzhuvinov
  * @author Dimitar A. Stoikov
  * @author Egor Puzanov
- * @version 2025-07-19
+ * @version 2026-09-16
  */
 @ThreadSafe
 public class RSADecrypter extends RSACryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
@@ -136,6 +136,52 @@ public class RSADecrypter extends RSACryptoProvider implements JWEDecrypter, Cri
 		throws JOSEException {
 
 		this(RSAKeyUtils.toRSAPrivateKey(rsaJWK));
+	}
+
+
+	/**
+	 * Creates a new RSA decrypter.
+	 *
+	 * @param rsaJWK The RSA JSON Web Key (JWK). Must contain or reference
+	 *               a private part. Its length must be at least 2048 bits.
+	 *               Note that the length of an RSA key in a PKCS#11 store
+	 *               cannot be checked. Must not be {@code null}.
+	 * @param opts   The decryption options, empty or {@code null} if none.
+	 *
+	 * @throws JOSEException If the RSA JWK doesn't contain a private part
+	 *                       or its extraction failed.
+	 */
+	public RSADecrypter(final RSAKey rsaJWK,
+			    final Set<JWEDecrypterOption> opts)
+		throws JOSEException {
+
+		this(RSAKeyUtils.toRSAPrivateKey(rsaJWK), null, opts);
+	}
+
+
+	/**
+	 * Creates a new RSA decrypter.
+	 *
+	 * @param rsaJWK         The RSA JSON Web Key (JWK). Must contain or
+	 *                       reference a private part. Its length must be at
+	 *                       least 2048 bits. Note that the length of an
+	 *                       RSA key in a PKCS#11 store cannot be checked.
+	 *                       Must not be {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 *
+	 * @throws JOSEException If the RSA JWK doesn't contain a private part
+	 *                       or its extraction failed.
+	 */
+	public RSADecrypter(final RSAKey rsaJWK,
+			    final Set<String> defCritHeaders,
+			    final Set<JWEDecrypterOption> opts)
+		throws JOSEException {
+
+		this(RSAKeyUtils.toRSAPrivateKey(rsaJWK), defCritHeaders, opts);
 	}
 
 
@@ -367,7 +413,9 @@ public class RSADecrypter extends RSACryptoProvider implements JWEDecrypter, Cri
 			throw new JOSEException(AlgorithmSupportMessage.unsupportedJWEAlgorithm(alg, SUPPORTED_ALGORITHMS));
 		}
 
-		return ContentCryptoProvider.decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, getJCAContext());
+		int maxDecompressedLength = OptionUtils.resolveMaxDecompressedPlainTextLength(opts);
+
+		return ContentCryptoProvider.decrypt(header, aad, encryptedKey, iv, cipherText, authTag, cek, getJCAContext(), maxDecompressedLength);
 	}
 	
 	

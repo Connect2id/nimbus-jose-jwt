@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2025, Connect2id Ltd and contributors.
+ * Copyright 2012-2026, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -19,6 +19,7 @@ package com.nimbusds.jose.crypto.opts;
 
 
 import com.nimbusds.jose.JWEDecrypterOption;
+import com.nimbusds.jose.JWEObject;
 import com.nimbusds.jose.JWSSignerOption;
 import junit.framework.TestCase;
 
@@ -78,5 +79,19 @@ public class OptionUtilsTest extends TestCase {
 		opts.add(new JWEDecrypterOption() {});
 
 		assertFalse(OptionUtils.optionIsPresent(opts, AllowWeakRSAKey.class));
+	}
+
+
+	public void testResolveMaxDecompressedPlainTextLength() {
+
+		assertEquals(JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH, OptionUtils.resolveMaxDecompressedPlainTextLength(null));
+		assertEquals(JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH, OptionUtils.resolveMaxDecompressedPlainTextLength(Collections.<JWEDecrypterOption>emptySet()));
+
+		Set<JWEDecrypterOption> opts = new HashSet<>();
+		opts.add(AllowWeakRSAKey.getInstance());
+		assertEquals(JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH, OptionUtils.resolveMaxDecompressedPlainTextLength(opts));
+
+		opts.add(new MaxDecompressedPlainTextLength(50_000));
+		assertEquals(50_000, OptionUtils.resolveMaxDecompressedPlainTextLength(opts));
 	}
 }

@@ -19,6 +19,7 @@ package com.nimbusds.jose.crypto.opts;
 
 
 import com.nimbusds.jose.JWSSignerOption;
+import com.nimbusds.jose.JWEObject;
 import com.nimbusds.jose.Option;
 import com.nimbusds.jose.crypto.impl.RSAKeyUtils;
 
@@ -32,7 +33,7 @@ import static com.nimbusds.jose.jwk.gen.RSAKeyGenerator.MIN_KEY_SIZE_BITS;
  * Utilities for processing JOSE options.
  *
  * @author Vladimir Dzhuvinov
- * @version 2025-07-17
+ * @version 2026-09-16
  */
 public class OptionUtils {
 	
@@ -60,6 +61,28 @@ public class OptionUtils {
 		}
 		
 		return false;
+	}
+
+
+	/**
+	 * Resolves the maximum decompressed plain text length from the
+	 * specified options.
+	 *
+	 * @param opts The options, {@code null} if none.
+	 *
+	 * @return The maximum decompressed plain text length.
+	 */
+	public static int resolveMaxDecompressedPlainTextLength(final Set<? extends Option> opts) {
+
+		if (opts != null) {
+			for (Option opt : opts) {
+				if (opt instanceof MaxDecompressedPlainTextLength) {
+					return ((MaxDecompressedPlainTextLength) opt).getMaxLength();
+				}
+			}
+		}
+
+		return JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH;
 	}
 
 

@@ -350,6 +350,10 @@ public final class Curve implements Serializable {
 			return Collections.singleton(P_384);
 		} else if (JWSAlgorithm.ES512.equals(alg)) {
 			return Collections.singleton(P_521);
+		} else if (JWSAlgorithm.Ed25519.equals(alg)) {
+			return Collections.singleton(Ed25519);
+		} else if (JWSAlgorithm.Ed448.equals(alg)) {
+			return Collections.singleton(Ed448);
 		} else if (JWSAlgorithm.EdDSA.equals(alg)) {
 			return Collections.unmodifiableSet(
 				new HashSet<>(Arrays.asList(

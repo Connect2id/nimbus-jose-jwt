@@ -35,8 +35,8 @@ The library handles the following JOSE algorithms:
 * HMAC integrity protection: `HS256`, `HS384` and `HS512`
 * RSASSA-PKCS1-V1_5 signatures: `RS256`, `RS384` and `RS512`
 * RSASSA-PSS signatures: `PS256`, `PS384` and `PS512`
-* EC signatures: `ES256`, `ES256K`, `ES384` and `ES512`
-* Edwards-curve signatures: `EdDSA` and `Ed25519`
+* ECDSA signatures: `ES256`, `ES256K`, `ES384` and `ES512`
+* EdDSA signatures: `Ed25519`, `Ed448` and legacy `EdDSA`
 * Post-quantum ML-DSA signatures: `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87`
 * Key encryption with RSAES-PKCS1-V1_5: `RSA1_5` (deprecated)
 * Key encryption with RSAES OAEP: `RSA-OAEP`, `RSA-OAEP-256` and `RSA-OAEP-512`
@@ -73,20 +73,21 @@ The library handles the following JOSE algorithms:
 * RFC 7797 - JSON Web Signature (JWS) Unencoded Payload Option
 * RFC 8037 - CFRG Elliptic Curve Diffie-Hellman (ECDH) and Signatures in JSON 
   Object Signing and Encryption (JOSE)
+* RFC 8410 - X.509 and PKCS#8 key encodings for Ed25519, Ed448, X25519 and X448
 * RFC 8812 - CBOR Object Signing and Encryption (COSE) and JSON Object Signing  
   and Encryption (JOSE) Registrations for Web Authentication (WebAuthn) 
   Algorithms
 * RFC 9278 - JSON Web Key (JWK) Thumbprint URI
+* RFC 9864 - Fully-Specified Algorithms for JOSE and COSE (Ed25519 and Ed448)
 * OpenID Federation 1.0
+* RFC 9964 - ML-DSA for JSON Object Signing and Encryption (JOSE) and CBOR 
+  Object Signing and Encryption (COSE) 
 * draft-madden-jose-ecdh-1pu-04 - Public Key Authenticated Encryption for JOSE: 
   ECDH-1PU
 * draft-amringer-jose-chacha-02 - Chacha derived AEAD algorithms in JSON Object 
   Signing and Encryption (JOSE) (note, support for XC20P only)
 * draft-irtf-cfrg-xchacha-03 - XChaCha: eXtended-nonce ChaCha and 
   AEAD_XChaCha20_Poly1305
-* draft-ietf-jose-fully-specified-algorithms-02 - Fully-Specified Algorithms 
-  for JOSE and COSE
-* draft-ietf-cose-dilithium - ML-DSA for JOSE and COSE
 
 
 ## System requirements and dependencies
@@ -101,8 +102,9 @@ The Nimbus JOSE+JWT library requires Java 8+ and has minimal dependencies.
   imported together with the BouncyCastle FIPS provider!
 * (optional) BouncyCastle FIPS as a FIPS 140-2, Level 1 compliant JCA provider.
   Must not be imported together with the plain BouncyCastle provider!
-* (optional) Tink for OKP generation, EdDSA with Ed25519, ECDH with X25519 and 
-  content encryption with XC20P.
+* (optional) Tink for OKP generation, the Tink-backed `Ed25519Signer` and
+  `Ed25519Verifier`, ECDH with X25519 and content encryption with XC20P. The
+  Tink version used by this library requires Java 11 or later.
 
 For Maven add:
 ```

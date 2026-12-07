@@ -36,6 +36,9 @@ import java.util.Set;
 /**
  * Octet Key Pair (OKP) JSON Web Key (JWK) generator.
  *
+ * <p>Requires Google Tink ({@code com.google.crypto.tink:tink}) at
+ * runtime to generate X25519 and Ed25519 key pairs.
+ *
  * <p>Supported curves:
  *
  * <ul>

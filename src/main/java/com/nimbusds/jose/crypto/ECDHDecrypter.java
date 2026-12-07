@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -23,6 +23,7 @@ import com.nimbusds.jose.crypto.impl.AAD;
 import com.nimbusds.jose.crypto.impl.CriticalHeaderParamsDeferral;
 import com.nimbusds.jose.crypto.impl.ECDH;
 import com.nimbusds.jose.crypto.impl.ECDHCryptoProvider;
+import com.nimbusds.jose.crypto.opts.OptionUtils;
 import com.nimbusds.jose.crypto.utils.ECChecks;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.ECKey;
@@ -83,7 +84,7 @@ import java.util.Set;
  *
  * @author Vladimir Dzhuvinov
  * @author Egor Puzanov
- * @version 2026-02-19
+ * @version 2026-09-16
  */
 public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
 
@@ -116,6 +117,12 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 
 
 	/**
+	 * The configured options, empty set if none.
+	 */
+	private final Set<JWEDecrypterOption> opts;
+
+
+	/**
 	 * Creates a new Elliptic Curve Diffie-Hellman decrypter.
 	 *
 	 * @param privateKey The private EC key. Must not be {@code null}.
@@ -125,7 +132,7 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 	public ECDHDecrypter(final ECPrivateKey privateKey)
 		throws JOSEException {
 
-		this(privateKey, null);
+		this(privateKey, (Set<String>) null, Collections.<JWEDecrypterOption>emptySet());
 	}
 
 
@@ -140,6 +147,45 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 	public ECDHDecrypter(final ECKey ecJWK)
 		throws JOSEException {
 
+		this(ecJWK, null, Collections.<JWEDecrypterOption>emptySet());
+	}
+
+
+	/**
+	 * Creates a new Elliptic Curve Diffie-Hellman decrypter.
+	 *
+	 * @param ecJWK The EC JSON Web Key (JWK). Must contain a private
+	 *              part. Must not be {@code null}.
+	 * @param opts  The decryption options, empty or {@code null} if none.
+	 *
+	 * @throws JOSEException If the elliptic curve is not supported.
+	 */
+	public ECDHDecrypter(final ECKey ecJWK,
+			     final Set<JWEDecrypterOption> opts)
+		throws JOSEException {
+
+		this(ecJWK, null, opts);
+	}
+
+
+	/**
+	 * Creates a new Elliptic Curve Diffie-Hellman decrypter.
+	 *
+	 * @param ecJWK          The EC JSON Web Key (JWK). Must contain a
+	 *                       private part. Must not be {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 *
+	 * @throws JOSEException If the elliptic curve is not supported.
+	 */
+	public ECDHDecrypter(final ECKey ecJWK,
+			     final Set<String> defCritHeaders,
+			     final Set<JWEDecrypterOption> opts)
+		throws JOSEException {
+
 		super(ecJWK.getCurve(), null);
 
 		if (! ecJWK.isPrivate()) {
@@ -147,6 +193,8 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 		}
 
 		this.privateKey = ecJWK.toECPrivateKey();
+		this.opts = opts != null ? opts : Collections.<JWEDecrypterOption>emptySet();
+		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
 	}
 
 
@@ -163,7 +211,28 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 	public ECDHDecrypter(final ECPrivateKey privateKey, final Set<String> defCritHeaders)
 		throws JOSEException {
 
-		this(privateKey, defCritHeaders, Curve.forECParameterSpec(privateKey.getParams()));
+		this(privateKey, defCritHeaders, Collections.<JWEDecrypterOption>emptySet());
+	}
+
+
+	/**
+	 * Creates a new Elliptic Curve Diffie-Hellman decrypter.
+	 *
+	 * @param privateKey     The private EC key. Must not be {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 *
+	 * @throws JOSEException If the elliptic curve is not supported.
+	 */
+	public ECDHDecrypter(final ECPrivateKey privateKey,
+			     final Set<String> defCritHeaders,
+			     final Set<JWEDecrypterOption> opts)
+		throws JOSEException {
+
+		this(privateKey, defCritHeaders, Curve.forECParameterSpec(privateKey.getParams()), opts);
 	}
 
 
@@ -186,11 +255,39 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 			     final Curve curve)
 		throws JOSEException {
 
+		this(privateKey, defCritHeaders, curve, Collections.<JWEDecrypterOption>emptySet());
+	}
+
+
+	/**
+	 * Creates a new Elliptic Curve Diffie-Hellman decrypter. This
+	 * constructor can also accept a private EC key located in a PKCS#11
+	 * store that doesn't expose the private key parameters (such as a
+	 * smart card or HSM).
+	 *
+	 * @param privateKey     The private EC key. Must not be {@code null}.
+	 * @param defCritHeaders The names of the critical header parameters
+	 *                       that are deferred to the application for
+	 *                       processing, empty set or {@code null} if none.
+	 * @param curve          The key curve. Must not be {@code null}.
+	 * @param opts           The decryption options, empty or {@code null}
+	 *                       if none.
+	 *
+	 * @throws JOSEException If the elliptic curve is not supported.
+	 */
+	public ECDHDecrypter(final PrivateKey privateKey,
+			     final Set<String> defCritHeaders,
+			     final Curve curve,
+			     final Set<JWEDecrypterOption> opts)
+		throws JOSEException {
+
 		super(curve, null);
 
 		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
 
 		this.privateKey = privateKey;
+
+		this.opts = opts != null ? opts : Collections.<JWEDecrypterOption>emptySet();
 	}
 
 
@@ -303,6 +400,8 @@ public class ECDHDecrypter extends ECDHCryptoProvider implements JWEDecrypter, C
 			privateKey,
 			getJCAContext().getKeyEncryptionProvider());
 
-		return decryptWithZ(header, aad, Z, encryptedKey, iv, cipherText, authTag);
+		int maxDecompressedLength = OptionUtils.resolveMaxDecompressedPlainTextLength(opts);
+
+		return decryptWithZ(header, aad, Z, encryptedKey, iv, cipherText, authTag, maxDecompressedLength);
 	}
 }

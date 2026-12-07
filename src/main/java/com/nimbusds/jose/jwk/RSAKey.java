@@ -345,10 +345,8 @@ public final class RSAKey extends JWK implements AsymmetricJWK {
 		private List<OtherPrimesInfo> oth;
 		
 		
-		// Private RSA key, as PKCS#11 handle
-		
 		/**
-		 * The private RSA key, as PKCS#11 handle.
+		 * The JCA private key reference, optional.
 		 */
 		private PrivateKey priv;
 

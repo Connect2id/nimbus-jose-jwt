@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2024, Connect2id Ltd and contributors.
+ * Copyright 2012-2026, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -27,11 +27,16 @@ import com.nimbusds.jose.util.JSONObjectUtils;
 import net.jcip.annotations.Immutable;
 
 import java.net.URI;
+import java.security.GeneralSecurityException;
+import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyStore;
 import java.security.PrivateKey;
+import java.security.Provider;
 import java.security.PublicKey;
 import java.security.cert.X509Certificate;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.X509EncodedKeySpec;
 import java.text.ParseException;
 import java.util.*;
 
@@ -84,7 +89,7 @@ import java.util.*;
  * </pre>
  *
  * @author Vladimir Dzhuvinov
- * @version 2024-10-31
+ * @version 2026-12-02
  */
 @Immutable
 public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
@@ -133,6 +138,12 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		 * The private 'd' parameter, optional.
 		 */
 		private Base64URL d;
+
+
+		/**
+		 * The JCA private key reference, optional.
+		 */
+		private PrivateKey privateKey;
 		
 		
 		/**
@@ -240,6 +251,7 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 			crv = okpJWK.crv;
 			x = okpJWK.x;
 			d = okpJWK.d;
+			privateKey = okpJWK.privateKey;
 			use = okpJWK.getKeyUse();
 			ops = okpJWK.getKeyOperations();
 			alg = okpJWK.getAlgorithm();
@@ -267,6 +279,37 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		public Builder d(final Base64URL d) {
 			
 			this.d = d;
+			if (d != null) {
+				privateKey = null;
+			}
+			return this;
+		}
+
+
+		/**
+		 * Sets the private OKP key, typically for a key located in a
+		 * PKCS#11 store that doesn't expose the private key parameters
+		 * (such as a smart card or HSM).
+		 *
+		 * <p>A non-null reference replaces any previously supplied
+                 * {@code d} value. Using a PKCS#11 key requires a compatible
+                 * JCA provider.
+		 *
+		 * @param privateKey The private key reference, or {@code null}
+                 *                   to clear the reference. The key algorithm
+                 *                   must be the JWK curve name or its
+                 *                   algorithm family ({@code EdDSA} or
+                 *                   {@code XDH}).
+		 *
+		 * @return This builder.
+		 */
+		public Builder privateKey(final PrivateKey privateKey) {
+
+			if (privateKey != null) {
+				validatePrivateKey(crv, privateKey);
+				d = null;
+			}
+			this.privateKey = privateKey;
 			return this;
 		}
 		
@@ -531,13 +574,11 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		public OctetKeyPair build() {
 			
 			try {
-				if (d == null) {
-					// Public key
-					return new OctetKeyPair(crv, x, use, ops, alg, kid, x5u, x5t, x5t256, x5c, exp, nbf, iat, revocation, ks);
-				}
-				
-				// Public / private key pair with 'd'
-				return new OctetKeyPair(crv, x, d, use, ops, alg, kid, x5u, x5t, x5t256, x5c, exp, nbf, iat, revocation, ks);
+				return new OctetKeyPair(crv, x, d, privateKey,
+                                                        use, ops, alg, kid,
+                                                        x5u, x5t, x5t256, x5c,
+                                                        exp, nbf, iat, revocation,
+                                                        ks);
 				
 			} catch (IllegalArgumentException e) {
 				throw new IllegalStateException(e.getMessage(), e);
@@ -578,6 +619,12 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	 * against the Base64 decoding procedure.
 	 */
 	private final byte[] decodedD;
+
+
+	/**
+	 * The JCA private key reference, or {@code null}.
+	 */
+	private final PrivateKey privateKey;
 
 
 	/**
@@ -725,20 +772,7 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 			    final Date exp, final Date nbf, final Date iat, final KeyRevocation revocation,
 			    final KeyStore ks) {
 
-		super(KeyType.OKP, use, ops, alg, kid, x5u, x5t, x5t256, x5c, exp, nbf, iat, revocation, ks);
-
-		Objects.requireNonNull(crv, "The curve must not be null");
-		if (! SUPPORTED_CURVES.contains(crv)) {
-			throw new IllegalArgumentException("Unknown / unsupported curve: " + crv);
-		}
-
-		this.crv = crv;
-
-		this.x = Objects.requireNonNull(x, "The " + JWKParameterNames.OKP_PUBLIC_KEY + " parameter must not be null");
-		decodedX = x.decode();
-
-		d = null;
-		decodedD = null;
+		this(crv, x, null, null, use, ops, alg, kid, x5u, x5t, x5t256, x5c, exp, nbf, iat, revocation, ks);
 	}
 	
 	
@@ -817,7 +851,48 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	 * @param ks         Reference to the underlying key store,
 	 *                   {@code null} if not specified.
 	 */
+	@Deprecated
 	public OctetKeyPair(final Curve crv, final Base64URL x, final Base64URL d,
+			    final KeyUse use, final Set<KeyOperation> ops, final Algorithm alg, final String kid,
+			    final URI x5u, final Base64URL x5t, final Base64URL x5t256, final List<Base64> x5c,
+			    final Date exp, final Date nbf, final Date iat, final KeyRevocation revocation,
+			    final KeyStore ks) {
+
+		this(crv, x, Objects.requireNonNull(d, "The " + JWKParameterNames.OKP_PRIVATE_KEY + " parameter must not be null"),
+			null, use, ops, alg, kid, x5u, x5t, x5t256, x5c, exp, nbf, iat, revocation, ks);
+	}
+
+
+	/**
+	 * Creates an Octet Key Pair JSON Web Key (JWK). Supply either the
+	 * private {@code d} value or a JCA private key reference for a private
+	 * JWK, or omit both for a public JWK.
+	 *
+	 * @param crv        The cryptographic curve. Must not be {@code null}.
+	 * @param x          The public {@code x} value. Must not be
+         *                   {@code null}.
+	 * @param d          The private {@code d} value, or {@code null}.
+	 * @param privateKey The matching JCA private key reference, or
+	 *                   {@code null}. Its algorithm must be the JWK curve
+	 *                   name or its family ({@code EdDSA} or {@code XDH}).
+	 * @param use        The key use, or {@code null} if unspecified.
+	 * @param ops        The key operations, or {@code null} if
+         *                   unspecified.
+	 * @param alg        The intended JOSE algorithm, or {@code null}.
+	 * @param kid        The key ID, or {@code null}.
+	 * @param x5u        The X.509 certificate URL, or {@code null}.
+	 * @param x5t        The X.509 certificate SHA-1 thumbprint, or
+         *                   {@code null}.
+	 * @param x5t256     The X.509 certificate SHA-256 thumbprint, or
+         *                   {@code null}.
+	 * @param x5c        The X.509 certificate chain, or {@code null}.
+	 * @param exp        The key expiration time, or {@code null}.
+	 * @param nbf        The key not-before time, or {@code null}.
+	 * @param iat        The key issued-at time, or {@code null}.
+	 * @param revocation The key revocation, or {@code null}.
+	 * @param ks         The underlying key store, or {@code null}.
+	 */
+	public OctetKeyPair(final Curve crv, final Base64URL x, final Base64URL d, final PrivateKey privateKey,
 			    final KeyUse use, final Set<KeyOperation> ops, final Algorithm alg, final String kid,
 			    final URI x5u, final Base64URL x5t, final Base64URL x5t256, final List<Base64> x5c,
 			    final Date exp, final Date nbf, final Date iat, final KeyRevocation revocation,
@@ -834,8 +909,26 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		this.x = Objects.requireNonNull(x, "The " + JWKParameterNames.OKP_PUBLIC_KEY + " parameter must not be null");
 		decodedX = x.decode();
 
-		this.d = Objects.requireNonNull(d, "The " + JWKParameterNames.OKP_PRIVATE_KEY + " parameter must not be null");
-		decodedD = d.decode();
+		if (privateKey != null) {
+			if (d != null) {
+				throw new IllegalArgumentException("Specify either the private d value or a JCA private key reference");
+			}
+			validatePrivateKey(crv, privateKey);
+		}
+
+		this.d = d;
+		decodedD = d == null ? null : d.decode();
+		this.privateKey = privateKey;
+	}
+
+
+	private static void validatePrivateKey(final Curve crv, final PrivateKey privateKey) {
+
+		String algorithm = privateKey.getAlgorithm();
+		String family = Curve.X25519.equals(crv) || Curve.X448.equals(crv) ? "XDH" : "EdDSA";
+		if (! crv.getName().equalsIgnoreCase(algorithm) && ! family.equalsIgnoreCase(algorithm)) {
+			throw new IllegalArgumentException("Expected a " + family + " private key for curve " + crv);
+		}
 	}
 	
 	
@@ -871,8 +964,7 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	/**
 	 * Gets the private 'd' parameter.
 	 *
-	 * @return The private 'd' coordinate, {@code null} if not specified
-	 *         (for a public key).
+	 * @return The private 'd' coordinate, {@code null} if absent.
 	 */
 	public Base64URL getD() {
 		
@@ -883,8 +975,7 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	/**
 	 * Gets the private 'd' parameter, decoded from Base64.
 	 *
-	 * @return The private 'd' coordinate in bytes, {@code null} if not specified
-	 *         (for a public key).
+	 * @return The private 'd' coordinate in bytes, {@code null} if absent.
 	 */
 	public byte[] getDecodedD() {
 
@@ -892,27 +983,136 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	}
 
 
+	/**
+	 * Exports the OKP public key using the default JCA provider.
+	 *
+	 * @return The public key.
+	 *
+	 * @throws JOSEException If the curve or key is unsupported by the
+	 *                       JCA provider.
+	 */
 	@Override
 	public PublicKey toPublicKey()
 		throws JOSEException {
-		
-		throw new JOSEException("Export to java.security.PublicKey not supported");
+
+		int keyLength = getKeyLength();
+
+		byte[] publicBytes = getDecodedX();
+		if (publicBytes.length != keyLength) {
+			throw new JOSEException("Invalid public key length for curve " + crv);
+		}
+
+		// RFC 8410 SubjectPublicKeyInfo with no algorithm parameters.
+		byte[] prefix = {
+			0x30, (byte)(keyLength + 10),
+			0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, getOIDSuffix(),
+			0x03, (byte)(keyLength + 1), 0x00
+		};
+		byte[] encoded = Arrays.copyOf(prefix, prefix.length + keyLength);
+		System.arraycopy(publicBytes, 0, encoded, prefix.length, keyLength);
+
+		try {
+			return KeyFactory.getInstance(crv.getName()).generatePublic(new X509EncodedKeySpec(encoded));
+		} catch (GeneralSecurityException e) {
+			throw new JOSEException("Couldn't export " + crv + " public key", e);
+		}
 	}
 	
-	
+
 	@Override
 	public PrivateKey toPrivateKey()
 		throws JOSEException {
-		
-		throw new JOSEException("Export to java.security.PrivateKey not supported");
+
+		return toPrivateKey(null);
+	}
+
+
+	/**
+	 * Returns the JCA private key reference or imports the private
+         * {@code d} value using the specified JCA provider.
+	 *
+	 * @param provider The provider for importing the key, or {@code null}
+	 *                 for default provider lookup. Ignored for a stored
+	 *                 JCA key reference.
+	 *
+	 * @return The private key, or {@code null} for a public JWK.
+         *
+	 * @throws JOSEException If the private key cannot be imported.
+	 */
+	public PrivateKey toPrivateKey(final Provider provider)
+		throws JOSEException {
+
+		if (decodedD == null) {
+			return privateKey;
+		}
+
+		int keyLength = getKeyLength();
+		if (decodedD.length != keyLength) {
+			throw new JOSEException("Invalid private key length for curve " + crv);
+		}
+
+		// RFC 8410 PKCS#8 PrivateKeyInfo with a nested CurvePrivateKey OCTET STRING.
+		byte[] prefix = {
+			0x30, (byte)(keyLength + 14),
+			0x02, 0x01, 0x00,
+			0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, getOIDSuffix(),
+			0x04, (byte)(keyLength + 2), 0x04, (byte)keyLength
+		};
+		byte[] encoded = Arrays.copyOf(prefix, prefix.length + keyLength);
+		System.arraycopy(decodedD, 0, encoded, prefix.length, keyLength);
+
+		try {
+			KeyFactory factory = provider == null ?
+				KeyFactory.getInstance(crv.getName()) :
+				KeyFactory.getInstance(crv.getName(), provider);
+			return factory.generatePrivate(new PKCS8EncodedKeySpec(encoded));
+		} catch (GeneralSecurityException e) {
+			throw new JOSEException("Couldn't export " + crv + " private key", e);
+		} finally {
+			Arrays.fill(encoded, (byte)0);
+		}
+	}
+
+
+	/**
+	 * Returns the raw public or private key length for this curve.
+	 *
+	 * @return The key length in bytes.
+	 *
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc8032.html#section-5.1.5">RFC 8032, Section 5.1.5 (Ed25519)</a>
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc8032.html#section-5.2.5">RFC 8032, Section 5.2.5 (Ed448)</a>
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc8032.html#section-5.2.2">RFC 8032, Section 5.2.2 (Ed448 point encoding)</a>
+	 * @see <a href="https://www.rfc-editor.org/rfc/rfc7748.html#section-5">RFC 7748, Section 5 (X25519 and X448)</a>
+	 */
+	private int getKeyLength() {
+
+		if (Curve.Ed448.equals(crv)) {
+			return 57;
+		} else if (Curve.X448.equals(crv)) {
+			return 56;
+		}
+		return 32;
+	}
+
+
+	private byte getOIDSuffix() {
+
+		if (Curve.Ed25519.equals(crv)) {
+			return 0x70;
+		} else if (Curve.Ed448.equals(crv)) {
+			return 0x71;
+		} else if (Curve.X25519.equals(crv)) {
+			return 0x6e;
+		}
+		return 0x6f;
 	}
 	
-	
+
 	@Override
 	public KeyPair toKeyPair()
 		throws JOSEException {
-		
-		throw new JOSEException("Export to java.security.KeyPair not supported");
+
+		return new KeyPair(toPublicKey(), toPrivateKey());
 	}
 	
 	
@@ -938,7 +1138,7 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	@Override
 	public boolean isPrivate() {
 		
-		return d != null;
+		return d != null || privateKey != null;
 	}
 	
 	
@@ -1068,7 +1268,7 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 				
 			} else {
 				// Key pair
-				return new OctetKeyPair(crv, x, d,
+				return new OctetKeyPair(crv, x, d, null,
 					JWKMetadata.parseKeyUse(jsonObject),
 					JWKMetadata.parseKeyOperations(jsonObject),
 					JWKMetadata.parseAlgorithm(jsonObject),
@@ -1102,15 +1302,13 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 				Objects.equals(x, that.x) &&
 				Arrays.equals(decodedX, that.decodedX) &&
 				Objects.equals(d, that.d) &&
-				Arrays.equals(decodedD, that.decodedD);
+				Arrays.equals(decodedD, that.decodedD) &&
+				Objects.equals(privateKey, that.privateKey);
 	}
 
 	
 	@Override
 	public int hashCode() {
-		int result = Objects.hash(super.hashCode(), crv, x, d);
-		result = 31 * result + Arrays.hashCode(decodedX);
-		result = 31 * result + Arrays.hashCode(decodedD);
-		return result;
+		return Objects.hash(super.hashCode(), crv, x, d, privateKey);
 	}
 }

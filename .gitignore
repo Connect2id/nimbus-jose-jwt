@@ -13,3 +13,4 @@ target
 .settings
 release.properties
 .factorypath
+/.codex/config.toml

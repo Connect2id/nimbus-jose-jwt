@@ -160,7 +160,7 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		
 		
 		/**
-		 * The private EC key, as PKCS#11 handle, optional.
+		 * The JCA private key reference, optional.
 		 */
 		private PrivateKey priv;
 
@@ -734,7 +734,7 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	private static void ensurePublicCoordinatesOnCurve(final Curve crv, final Base64URL x, final Base64URL y) {
 		
 		if (! SUPPORTED_CURVES.contains(crv)) {
-			throw new IllegalArgumentException("Unknown / unsupported curve: " + crv);
+			return;
 		}
 		
 		if (! ECChecks.isPointOnCurve(x.decodeToBigInteger(), y.decodeToBigInteger(), crv.toECParameterSpec())) {

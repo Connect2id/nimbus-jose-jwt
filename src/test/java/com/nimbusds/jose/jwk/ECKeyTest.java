@@ -144,16 +144,26 @@ public class ECKeyTest extends TestCase {
 	}
 
 
-	public void testUnknownCurve() {
-		
-		try {
-			new ECKey.Builder(new Curve("unknown"), ExampleKeyP256.X, ExampleKeyP256.Y).build();
-			fail();
-		} catch (IllegalStateException e) {
-			assertEquals("Unknown / unsupported curve: unknown", e.getMessage());
-			assertTrue(e.getCause() instanceof IllegalArgumentException);
-		}
-	}
+        public void testUnsupportedCurve()
+                throws ParseException {
+
+                Curve curve = new Curve("999");
+                Base64URL x = new Base64URL("abc");
+                Base64URL y = new Base64URL("def");
+                ECKey ecJWK = new ECKey.Builder(curve, x, y)
+                        .build();
+
+                assertEquals(curve, ecJWK.getCurve());
+                assertEquals(x, ecJWK.getX());
+                assertEquals(y, ecJWK.getY());
+
+                Map<String, Object> jsonObject = ecJWK.toJSONObject();
+
+                ecJWK = ECKey.parse(jsonObject);
+                assertEquals(curve, ecJWK.getCurve());
+                assertEquals(x, ecJWK.getX());
+                assertEquals(y, ecJWK.getY());
+        }
 
 
 	public void testAltECKeyParamLengths() {

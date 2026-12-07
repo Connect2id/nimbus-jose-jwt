@@ -137,6 +137,8 @@ public class CurveTest extends TestCase {
 		assertEquals(Collections.singleton(Curve.SECP256K1), Curve.forJWSAlgorithm(JWSAlgorithm.ES256K));
 		assertEquals(Collections.singleton(Curve.P_384), Curve.forJWSAlgorithm(JWSAlgorithm.ES384));
 		assertEquals(Collections.singleton(Curve.P_521), Curve.forJWSAlgorithm(JWSAlgorithm.ES512));
+		assertEquals(Collections.singleton(Curve.Ed25519), Curve.forJWSAlgorithm(JWSAlgorithm.Ed25519));
+		assertEquals(Collections.singleton(Curve.Ed448), Curve.forJWSAlgorithm(JWSAlgorithm.Ed448));
 		assertEquals(new HashSet<>(Arrays.asList(Curve.Ed25519, Curve.Ed448)), Curve.forJWSAlgorithm(JWSAlgorithm.EdDSA));
 		
 		// Not EC based

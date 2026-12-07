@@ -18,20 +18,23 @@
 package com.nimbusds.jose.util;
 
 
+import com.nimbusds.jose.JWEObject;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Objects;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
-import java.util.zip.InflaterInputStream;
 import java.util.zip.Inflater;
+import java.util.zip.InflaterInputStream;
 
 
 /**
  * Deflate (RFC 1951) utilities.
  *
  * @author Vladimir Dzhuvinov
- * @version 2013-04-16
+ * @version 2016-09-16
  */
 public class DeflateUtils {
 
@@ -57,22 +60,15 @@ public class DeflateUtils {
 	public static byte[] compress(final byte[] bytes)
 		throws IOException {
 
+		Objects.requireNonNull(bytes);
+
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 
-
-		Deflater deflater = null;
-		DeflaterOutputStream def = null;
-		try {
-			deflater = new Deflater(Deflater.DEFLATED, NOWRAP);
-			def = new DeflaterOutputStream(out, deflater);
+		Deflater deflater = new Deflater(Deflater.DEFLATED, NOWRAP);
+		try (DeflaterOutputStream def = new DeflaterOutputStream(out, deflater)) {
 			def.write(bytes);
 		} finally {
-			if(def != null) {
-				def.close();
-			}
-			if(deflater != null) {
-				deflater.end();
-			}
+			deflater.end();
 		}
 
 		return out.toByteArray();
@@ -92,32 +88,56 @@ public class DeflateUtils {
 	public static byte[] decompress(final byte[] bytes)
 			throws IOException {
 
-		Inflater inflater = null;
-		InflaterInputStream inf = null;
-		try {
-			inflater = new Inflater(NOWRAP);
-			inf = new InflaterInputStream(new ByteArrayInputStream(bytes), inflater);
+		return decompress(bytes, JWEObject.MAX_DECOMPRESSED_PLAIN_TEXT_LENGTH);
+	}
 
-			ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+	/**
+	 * Decompresses the specified byte array according to the DEFLATE
+	 * specification (RFC 1951), subject to a maximum output length.
+	 *
+	 * @param bytes The byte array to decompress. Must not be {@code null}.
+	 * @param maxLength The maximum allowed output length, in bytes. Must be
+	 *                  positive.
+	 *
+	 * @return The decompressed bytes.
+	 *
+	 * @throws IOException If decompression failed or the decompressed output
+	 *                     exceeds the specified maximum length.
+	 */
+	public static byte[] decompress(final byte[] bytes, final int maxLength)
+			throws IOException {
+
+		Objects.requireNonNull(bytes);
+
+		if (maxLength <= 0) {
+			throw new IllegalArgumentException("The maximum decompressed length must be a positive integer");
+		}
+
+		// Heuristic initial capacity: compressed size * 2 (typical compression ratio),
+		// bounded between 1 KB and maxLength to avoid excessive pre-allocation.
+		int initialCapacity = (int) Math.min(maxLength, Math.max((long) bytes.length * 2, 1024L));
+
+		Inflater inflater = new Inflater(NOWRAP);
+		try (InflaterInputStream inf = new InflaterInputStream(new ByteArrayInputStream(bytes), inflater)) {
+			ByteArrayOutputStream out = new ByteArrayOutputStream(initialCapacity);
 
 			// Transfer bytes from the compressed array to the output
-			byte[] buf = new byte[1024];
+			byte[] buf = new byte[Math.min(maxLength, 4096)];
 
 			int len;
 
-			while ((len = inf.read(buf)) > 0) {
+			while ((len = inf.read(buf)) != -1) {
+				if ((long) out.size() + len > maxLength) {
+					throw new IOException("Decompressed plain text exceeds the maximum allowed length of " + maxLength + " bytes");
+				}
 
 				out.write(buf, 0, len);
 			}
 
 			return out.toByteArray();
 		} finally {
-			if(inf != null) {
-				inf.close();
-			}
-			if(inflater != null) {
-				inflater.end();
-			}
+			inflater.end();
 		}
 	}
 
