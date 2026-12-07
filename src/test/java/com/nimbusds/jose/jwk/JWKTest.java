@@ -472,17 +472,14 @@ public class JWKTest extends TestCase {
 	}
 
 
-	public void testParseMLDSALegacyKeyType()
-		throws Exception {
+	public void testRejectsUnregisteredMLDSAKeyType() {
 
-		MLDSAKey original = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
-		Map<String, Object> json = original.toJSONObject();
-		json.put("kty", MLDSAKey.LEGACY_KEY_TYPE.getValue());
-
-		JWK jwk = JWK.parse(json);
-		assertEquals(KeyType.AKP, jwk.getKeyType());
-		assertTrue(jwk instanceof MLDSAKey);
-		assertEquals(original, jwk);
+		try {
+			JWK.parse("{\"kty\":\"ML-DSA\",\"alg\":\"ML-DSA-65\"}");
+			fail();
+		} catch (ParseException e) {
+			assertEquals("Unsupported key type \"kty\" parameter: ML-DSA", e.getMessage());
+		}
 	}
 
 

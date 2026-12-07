@@ -1918,9 +1918,8 @@ version 9.40 (2024-06-06)
     * Adds support for the ML-DSA JWS algorithms ML-DSA-44, ML-DSA-65 and
       ML-DSA-87.
 	    * Adds MLDSASigner, MLDSAVerifier, MLDSAKey and MLDSAKeyGenerator.
-	    * Adds support for ML-DSA JWKs using the AKP key type with pub / priv
-	      parameters, retaining parsing compatibility with the earlier ML-DSA
-	      JWK form.
+	    * Adds support for RFC 9964 ML-DSA JWKs using the AKP key type and a
+	      32-byte seed for the private priv parameter.
 	    * Integrates ML-DSA into JWK parsing and loading from JSON, PEM, X.509
 	      and key stores, default JWS signer / verifier factories, JWK
 	      selection and JCA support helpers.

@@ -24,14 +24,19 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jose.util.Base64URL;
 import junit.framework.TestCase;
+import org.bouncycastle.jcajce.interfaces.MLDSAPrivateKey;
+import org.bouncycastle.jcajce.spec.MLDSAParameterSpec;
+import org.bouncycastle.jcajce.spec.MLDSAPrivateKeySpec;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 
 import java.net.URI;
+import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.PublicKey;
+import java.security.Signature;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
@@ -97,6 +102,93 @@ public class MLDSAKeyTest extends TestCase {
 
 		assertEquals(JWSAlgorithm.ML_DSA_65, jwk.getAlgorithm());
 		assertSame(privateKey, jwk.toPrivateKey());
+		IllegalStateException exception = assertException(IllegalStateException.class, jwk::toJSONObject);
+		assertTrue(exception.getMessage().contains("seed is unavailable"));
+		assertFalse(jwk.toPublicJWK().toJSONObject().containsKey("priv"));
+	}
+
+
+	public void testZeroSeedJWKs()
+		throws Exception {
+
+		// The ML-DSA-44 value is from RFC 9964 Appendix A.1.
+		// OpenSSL 3.5 independently generated the keys used for all three thumbprints.
+		String[] thumbprints = {
+			"T4xl70S7MT6Zeq6r9V9fPJGVn76wfnXJ21-gyo0Gu6o",
+			"Suiu29qbfuaBaR4Ats-c6XQBePB_OpAxAwcTR_0KXVM",
+			"tRn1JNIkgMsABVQBlXeDHxAIcclh-2IX0UdDEzPt5XU"
+		};
+		String encodedSeed = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+		byte[] seed = new byte[32];
+		KeyFactory factory = KeyFactory.getInstance("ML-DSA", MLDSATestSupport.provider());
+
+		for (int i = 0; i < thumbprints.length; i++) {
+			JWSAlgorithm alg = MLDSATestSupport.ALGORITHMS.get(i);
+			MLDSAPrivateKey key = (MLDSAPrivateKey)factory.generatePrivate(
+				new MLDSAPrivateKeySpec(MLDSAParameterSpec.fromName(alg.getName()), seed));
+			Map<String, Object> json = new HashMap<>();
+			json.put("kty", "AKP");
+			json.put("alg", alg.getName());
+			json.put("pub", Base64URL.encode(key.getPublicKey().getPublicData()).toString());
+			json.put("priv", encodedSeed);
+
+			MLDSAKey parsed = MLDSAKey.parse(json);
+			assertEquals(thumbprints[i], parsed.computeThumbprint().toString());
+			assertEquals(json, parsed.toJSONObject());
+			assertEquals(encodedSeed, new MLDSAKey.Builder(key.getPublicKey()).privateKey(key).build().getPriv().toString());
+			assertFalse(new MLDSAKey.Builder(parsed).privateKey(null).build().isPrivate());
+			assertFalse(parsed.toPublicJWK().toJSONObject().containsKey("priv"));
+		}
+	}
+
+
+	public void testRejectsInvalidAKPKeyMaterial()
+		throws Exception {
+
+		KeyPair pair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
+		MLDSAKey jwk = MLDSATestSupport.privateJWK(pair);
+		Map<String, Object> json = jwk.toJSONObject();
+		json.put("priv", Base64URL.encode(((MLDSAPrivateKey)pair.getPrivate()).getPrivateData()).toString());
+		assertTrue(assertException(ParseException.class, () -> MLDSAKey.parse(json)).getMessage().contains("32-byte seed"));
+
+		json.put("priv", Base64URL.encode(new byte[32]).toString());
+		assertTrue(assertException(ParseException.class, () -> MLDSAKey.parse(json)).getMessage().contains("doesn't match"));
+
+		json.put("priv", jwk.getPriv().toString() + "=");
+		assertTrue(assertException(ParseException.class, () -> MLDSAKey.parse(json)).getMessage().contains("base64url"));
+
+		json.remove("priv");
+		Base64URL shortPublicKey = Base64URL.encode(new byte[1951]);
+		json.put("pub", shortPublicKey.toString());
+		assertTrue(assertException(ParseException.class, () -> MLDSAKey.parse(json)).getMessage().contains("1952 bytes"));
+		assertException(IllegalArgumentException.class, () -> new MLDSAKey.Builder(JWSAlgorithm.ML_DSA_65, shortPublicKey));
+	}
+
+
+	public void testExpandedJCAKeyCanSignButCannotExportPrivateAKPJWK()
+		throws Exception {
+
+		KeyPair pair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
+		MLDSAPrivateKey generated = (MLDSAPrivateKey)pair.getPrivate();
+		PrivateKey expanded = KeyFactory.getInstance("ML-DSA", MLDSATestSupport.provider()).generatePrivate(
+			new MLDSAPrivateKeySpec(MLDSAParameterSpec.ml_dsa_65, generated.getPrivateData(),
+				generated.getPublicKey().getPublicData()));
+		MLDSAKey jwk = new MLDSAKey.Builder(pair.getPublic()).privateKey(expanded).build();
+
+		byte[] message = "expanded ML-DSA key".getBytes(UTF_8);
+		Signature signature = Signature.getInstance("ML-DSA-65", MLDSATestSupport.provider());
+		signature.initSign(jwk.toPrivateKey());
+		signature.update(message);
+		byte[] signed = signature.sign();
+		signature.initVerify(jwk.toPublicKey());
+		signature.update(message);
+		assertTrue(signature.verify(signed));
+
+		IllegalStateException exception = assertException(IllegalStateException.class, jwk::toJSONObject);
+		assertTrue(exception.getMessage().contains("seed is unavailable"));
+		Map<String, Object> publicJSON = jwk.toPublicJWK().toJSONObject();
+		assertEquals("AKP", publicJSON.get("kty"));
+		assertFalse(publicJSON.containsKey("priv"));
 	}
 
 
@@ -213,7 +305,8 @@ public class MLDSAKeyTest extends TestCase {
 			assertEquals("AKP", privateJSON.get("kty"));
 			assertEquals(algorithm.getName(), privateJSON.get("alg"));
 			assertTrue(privateJSON.containsKey("pub"));
-			assertTrue(privateJSON.containsKey("priv"));
+			assertEquals(Base64URL.encode(((MLDSAPrivateKey)keyPair.getPrivate()).getSeed()).toString(),
+				privateJSON.get("priv"));
 
 			Map<String, Object> publicJSON = publicJWK.toJSONObject();
 			assertEquals("AKP", publicJSON.get("kty"));
@@ -334,7 +427,8 @@ public class MLDSAKeyTest extends TestCase {
 			Map<String, Object> privateJSON = privateJWK.toJSONObject();
 			assertEquals(algorithm.getName(), privateJSON.get("alg"));
 			assertTrue(privateJSON.containsKey("pub"));
-			assertTrue(privateJSON.containsKey("priv"));
+			assertEquals(Base64URL.encode(((MLDSAPrivateKey)keyPair.getPrivate()).getSeed()).toString(),
+				privateJSON.get("priv"));
 
 			Map<String, Object> publicJSON = publicJWK.toJSONObject();
 			assertEquals(algorithm.getName(), publicJSON.get("alg"));
@@ -403,7 +497,7 @@ public class MLDSAKeyTest extends TestCase {
 	}
 
 
-	public void testParsesLegacyKeyTypeAndOptionalMetadata()
+	public void testParsesOptionalMetadata()
 		throws Exception {
 
 		MLDSAKey key = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
@@ -412,7 +506,6 @@ public class MLDSAKeyTest extends TestCase {
 			Date.from(Instant.parse("2026-04-02T00:00:00Z")),
 			KeyRevocation.Reason.UNSPECIFIED);
 
-		json.put("kty", MLDSAKey.LEGACY_KEY_TYPE.getValue());
 		json.put("kid", "kid-1");
 		json.put("use", "sig");
 		json.put("key_ops", Arrays.asList("sign", "verify"));
@@ -443,7 +536,7 @@ public class MLDSAKeyTest extends TestCase {
 	public void testRejectsUnsupportedKeyTypeOnParse() {
 
 		Map<String, Object> json = new HashMap<String, Object>();
-		json.put("kty", "EC");
+		json.put("kty", "ML-DSA");
 		json.put("alg", JWSAlgorithm.ML_DSA_65.getName());
 		json.put("pub", "AQI");
 
@@ -509,7 +602,7 @@ public class MLDSAKeyTest extends TestCase {
 		Map<String, Object> json = new HashMap<String, Object>();
 		json.put("kty", "AKP");
 		json.put("alg", JWSAlgorithm.ML_DSA_65.getName());
-		json.put("pub", Base64URL.encode("abc".getBytes(UTF_8)).toString());
+		json.put("pub", Base64URL.encode(new byte[1952]).toString());
 		json.put("revoked", "not-an-object");
 
 		ParseException exception = assertException(ParseException.class, new TestAction() {
@@ -528,7 +621,7 @@ public class MLDSAKeyTest extends TestCase {
 		Map<String, Object> json = new HashMap<String, Object>(key.toJSONObject());
 		json.put("x5c", Collections.singletonList(Base64.encode("not-a-certificate".getBytes(UTF_8)).toString()));
 
-		IllegalArgumentException exception = assertException(IllegalArgumentException.class, new TestAction() {
+		ParseException exception = assertException(ParseException.class, new TestAction() {
 			@Override
 			public void run() throws Exception {
 				MLDSAKey.parse(json);
@@ -637,7 +730,7 @@ public class MLDSAKeyTest extends TestCase {
 				key.toJSONObject();
 			}
 		});
-		assertTrue(exception.getMessage().contains("Unable to extract ML-DSA private key bytes"));
+		assertTrue(exception.getMessage().contains("Unable to extract the ML-DSA private key seed"));
 	}
 
 

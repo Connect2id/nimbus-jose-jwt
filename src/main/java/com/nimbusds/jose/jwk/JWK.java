@@ -846,10 +846,6 @@ public abstract class JWK implements Serializable {
 
 			return parseAKP(jsonObject);
 
-		} else if (MLDSAKey.LEGACY_KEY_TYPE.equals(kty)) {
-
-			return MLDSAKey.parse(jsonObject);
-
 		} else {
 
 			throw new ParseException("Unsupported key type \"" + JWKParameterNames.KEY_TYPE + "\" parameter: " + kty, 0);
