@@ -1023,7 +1023,9 @@ public abstract class JWK implements Serializable {
 	}
 	
 
-	private static void validateEcCurves(ECPublicKey publicKey, ECPrivateKey privateKey) throws JOSEException {
+	private static void validateEcCurves(final ECPublicKey publicKey, final ECPrivateKey privateKey)
+                throws JOSEException {
+
 		final ECParameterSpec pubParams = publicKey.getParams();
 		final ECParameterSpec privParams = privateKey.getParams();
 		if (!pubParams.getCurve().equals(privParams.getCurve())) {
@@ -1041,7 +1043,9 @@ public abstract class JWK implements Serializable {
 	}
 
 	
-	private static KeyPair mergeKeyPairs(final List<KeyPair> keys) throws JOSEException {
+	private static KeyPair mergeKeyPairs(final List<KeyPair> keys)
+                throws JOSEException {
+
 		final KeyPair pair;
 		if (keys.size() == 1) {
 			// Assume public key, or private key easy to convert to public,
