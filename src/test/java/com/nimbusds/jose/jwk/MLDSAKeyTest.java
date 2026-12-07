@@ -56,6 +56,23 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class MLDSAKeyTest extends TestCase {
 
 
+	public void testNonPrivateMethodsDoNotExposeBouncyCastleTypes() {
+
+		for (java.lang.reflect.Method method : MLDSAKey.class.getDeclaredMethods()) {
+			if (java.lang.reflect.Modifier.isPrivate(method.getModifiers())) {
+				continue;
+			}
+			assertFalse(method.toString(), method.getReturnType().getName().startsWith("org.bouncycastle."));
+			for (Class<?> type : method.getParameterTypes()) {
+				assertFalse(method.toString(), type.getName().startsWith("org.bouncycastle."));
+			}
+			for (Class<?> type : method.getExceptionTypes()) {
+				assertFalse(method.toString(), type.getName().startsWith("org.bouncycastle."));
+			}
+		}
+	}
+
+
 	public void testRoundTripsJWKRepresentations()
 		throws Exception {
 
@@ -105,9 +122,9 @@ public class MLDSAKeyTest extends TestCase {
 
 			assertTrue(parsedPrivate.size() > 0);
 			assertTrue(parsedPublic.size() > 0);
-			assertEquals(algorithm.getName(), parsedPrivate.toMLDSAPrivateKey(provider).getAlgorithm());
-			assertEquals(algorithm.getName(), parsedPrivate.toMLDSAPublicKey(provider).getAlgorithm());
-			assertEquals(algorithm.getName(), parsedPublic.toMLDSAPublicKey(provider).getAlgorithm());
+			assertEquals(algorithm.getName(), parsedPrivate.toPrivateKey(provider).getAlgorithm());
+			assertEquals(algorithm.getName(), parsedPrivate.toPublicKey(provider).getAlgorithm());
+			assertEquals(algorithm.getName(), parsedPublic.toPublicKey(provider).getAlgorithm());
 
 			MLDSAKey revoked = (MLDSAKey) parsedPrivate.toRevokedJWK(revocation);
 			assertEquals(revocation, revoked.getKeyRevocation());
@@ -169,8 +186,8 @@ public class MLDSAKeyTest extends TestCase {
 			assertTrue(publicJSON.containsKey("pub"));
 			assertFalse(publicJSON.containsKey("priv"));
 
-			assertEquals(algorithm.getName(), privateJWK.toMLDSAPrivateKey(provider).getAlgorithm());
-			assertEquals(algorithm.getName(), publicJWK.toMLDSAPublicKey(provider).getAlgorithm());
+			assertEquals(algorithm.getName(), privateJWK.toPrivateKey(provider).getAlgorithm());
+			assertEquals(algorithm.getName(), publicJWK.toPublicKey(provider).getAlgorithm());
 		}
 	}
 
@@ -472,10 +489,10 @@ public class MLDSAKeyTest extends TestCase {
 		MLDSAKey parsed = MLDSAKey.parse(
 			new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)).toJSONObject());
 
-		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toMLDSAPublicKey().getAlgorithm());
-		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toMLDSAPrivateKey().getAlgorithm());
-		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toMLDSAPublicKey(null).getAlgorithm());
-		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toMLDSAPrivateKey(null).getAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toPublicKey().getAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toPrivateKey().getAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toPublicKey(null).getAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toPrivateKey(null).getAlgorithm());
 	}
 
 
@@ -485,16 +502,16 @@ public class MLDSAKeyTest extends TestCase {
 		MLDSAKey parsed = MLDSAKey.parse(
 			new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)).toJSONObject());
 
-		PrivateKey defaultPrivateKey = parsed.toMLDSAPrivateKey();
-		PublicKey defaultPublicKey = parsed.toMLDSAPublicKey();
+		PrivateKey defaultPrivateKey = parsed.toPrivateKey();
+		PublicKey defaultPublicKey = parsed.toPublicKey();
 
 		Provider provider1 = new BouncyCastleProvider();
 		Provider provider2 = new BouncyCastleProvider();
 
-		PrivateKey providerPrivateKey1 = parsed.toMLDSAPrivateKey(provider1);
-		PublicKey providerPublicKey1 = parsed.toMLDSAPublicKey(provider1);
-		PrivateKey providerPrivateKey2 = parsed.toMLDSAPrivateKey(provider2);
-		PublicKey providerPublicKey2 = parsed.toMLDSAPublicKey(provider2);
+		PrivateKey providerPrivateKey1 = parsed.toPrivateKey(provider1);
+		PublicKey providerPublicKey1 = parsed.toPublicKey(provider1);
+		PrivateKey providerPrivateKey2 = parsed.toPrivateKey(provider2);
+		PublicKey providerPublicKey2 = parsed.toPublicKey(provider2);
 
 		assertNotSame(defaultPrivateKey, providerPrivateKey1);
 		assertNotSame(defaultPublicKey, providerPublicKey1);

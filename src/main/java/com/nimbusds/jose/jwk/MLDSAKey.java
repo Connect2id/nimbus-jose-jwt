@@ -79,7 +79,9 @@ import java.util.Set;
  * parsing compatibility with the earlier internal {@code kty=ML-DSA} form
  * that existed before the extraction into this standalone module.
  *
- * @version 2026-08-11
+ * @author Robert Stupp
+ * @author Vladimir Dzhuvinov
+ * @version 2026-12-07
  */
 public final class MLDSAKey extends AlgorithmKeyPair {
 
@@ -482,12 +484,45 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public PublicKey toPublicKey()
 		throws JOSEException {
 
-		return toMLDSAPublicKey();
+		return toPublicKey(null);
+	}
+
+
+	/**
+	 * Returns the public key using the specified JCA provider.
+	 *
+	 * @param provider The provider, {@code null} to use BouncyCastle.
+         *
+	 * @return The public key.
+         *
+	 * @throws JOSEException If the key cannot be obtained.
+	 */
+	public PublicKey toPublicKey(final Provider provider)
+		throws JOSEException {
+
+		return toMLDSAPublicKey(provider);
 	}
 
 
 	@Override
 	public PrivateKey toPrivateKey()
+		throws JOSEException {
+
+		return toPrivateKey(null);
+	}
+
+
+	/**
+	 * Returns the private key using the specified JCA provider. A
+	 * non-exportable private key is returned as-is.
+	 *
+	 * @param provider The provider, {@code null} to use BouncyCastle.
+         *
+	 * @return The private key, or {@code null} for a public-only JWK.
+         *
+	 * @throws JOSEException If the key cannot be obtained.
+	 */
+	public PrivateKey toPrivateKey(final Provider provider)
 		throws JOSEException {
 
 		if (! isPrivate()) {
@@ -498,7 +533,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			return privateKey;
 		}
 
-		return toMLDSAPrivateKey();
+		return toMLDSAPrivateKey(provider);
 	}
 
 
@@ -510,20 +545,21 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
+	/**
+	 * Returns the ML-DSA key pair using the specified JCA provider. A
+	 * non-exportable private key is returned as-is.
+	 *
+	 * @param provider The JCA provider, {@code null} to use BouncyCastle.
+	 *
+	 * @return The key pair, with a {@code null} private key for a public-only
+	 *         JWK.
+	 *
+	 * @throws JOSEException If a key cannot be obtained.
+	 */
 	public KeyPair toKeyPair(final Provider provider)
 		throws JOSEException {
 
-		final PrivateKey resolvedPrivateKey;
-
-		if (! isPrivate()) {
-			resolvedPrivateKey = null;
-		} else if (privateData == null && privateKey != null && privateKey.getEncoded() == null) {
-			resolvedPrivateKey = privateKey;
-		} else {
-			resolvedPrivateKey = toMLDSAPrivateKey(provider);
-		}
-
-		return new KeyPair(toMLDSAPublicKey(provider), resolvedPrivateKey);
+		return new KeyPair(toPublicKey(provider), toPrivateKey(provider));
 	}
 
 
@@ -612,20 +648,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		return ByteUtils.bitLength(publicDataBytes());
 	}
 
-	/**
-	 * Returns the ML-DSA private key.
-	 *
-	 * <p>Uses the BouncyCastle JCA provider.
-	 *
-	 * @return The ML-DSA private key.
-	 *
-	 * @throws JOSEException If the key cannot be obtained.
-	 */
-	public MLDSAPrivateKey toMLDSAPrivateKey()
-		throws JOSEException {
-
-		return toMLDSAPrivateKey(null);
-	}
 
 
 	/**
@@ -638,7 +660,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	 *
 	 * @throws JOSEException If the key cannot be obtained.
 	 */
-	public MLDSAPrivateKey toMLDSAPrivateKey(final Provider provider)
+	private MLDSAPrivateKey toMLDSAPrivateKey(final Provider provider)
 		throws JOSEException {
 
 		PrivateKey mldsaPrivateKey = privateKey;
@@ -693,20 +715,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
-	/**
-	 * Returns the ML-DSA public key.
-	 *
-	 * <p>Uses the BouncyCastle JCA provider.
-	 *
-	 * @return The ML-DSA public key.
-	 *
-	 * @throws JOSEException If the key cannot be obtained.
-	 */
-	public MLDSAPublicKey toMLDSAPublicKey()
-		throws JOSEException {
-
-		return toMLDSAPublicKey(null);
-	}
 
 
 	/**
@@ -719,7 +727,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	 *
 	 * @throws JOSEException If the key cannot be obtained.
 	 */
-	public MLDSAPublicKey toMLDSAPublicKey(final Provider provider)
+	private MLDSAPublicKey toMLDSAPublicKey(final Provider provider)
 		throws JOSEException {
 
 		PublicKey mldsaPublicKey = publicKey;
@@ -775,7 +783,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	 *
 	 * @throws JOSEException If the algorithm is unsupported.
 	 */
-	public MLDSAParameterSpec mldsaParameterSpec()
+	private MLDSAParameterSpec mldsaParameterSpec()
 		throws JOSEException {
 
 		String name = jwsAlgorithm.getName();
@@ -1107,7 +1115,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			byte[] signature = signer.sign();
 
 			Signature verifier = MLDSA.getSignerAndVerifier(algorithm, null);
-			verifier.initVerify(key.toMLDSAPublicKey());
+			verifier.initVerify(key.toPublicKey());
 			verifier.update(KEY_PAIR_VALIDATION_INPUT);
 
 			if (! verifier.verify(signature)) {

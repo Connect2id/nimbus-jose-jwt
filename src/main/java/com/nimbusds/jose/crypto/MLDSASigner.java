@@ -68,7 +68,8 @@ import java.util.Set;
  *     <li>{@link com.nimbusds.jose.JWSAlgorithm#ML_DSA_87}
  * </ul>
  *
- * @version 2026-05-04
+ * @author Robert Stupp
+ * @version 2026-12-07
  */
 @ThreadSafe
 public class MLDSASigner extends MLDSAProvider implements JWSSigner {
@@ -90,7 +91,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 	public MLDSASigner(final KeyPair keyPair)
 		throws JOSEException {
 
-		this(keyPair, Collections.<JWSSignerOption>emptySet());
+		this(keyPair, Collections.emptySet());
 	}
 
 
@@ -301,7 +302,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 			signer.initSign(
 				signingKey != null && signingKey.getEncoded() == null ?
 					signingKey :
-					privateKey.toMLDSAPrivateKey(provider),
+					privateKey.toPrivateKey(provider),
 				getJCAContext().getSecureRandom());
 			return signer;
 

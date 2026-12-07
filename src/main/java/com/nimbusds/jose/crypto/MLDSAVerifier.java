@@ -54,6 +54,7 @@ import java.util.Set;
  *     <li>{@link com.nimbusds.jose.JWSAlgorithm#ML_DSA_87}
  * </ul>
  *
+ * @author Robert Stupp
  * @version 2026-05-04
  */
 @ThreadSafe
@@ -196,7 +197,7 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 
 		try {
 			final Signature verifier = MLDSA.getSignerAndVerifier(alg, getJCAContext().getProvider());
-			verifier.initVerify(publicKey.toMLDSAPublicKey(getJCAContext().getProvider()));
+			verifier.initVerify(publicKey.toPublicKey(getJCAContext().getProvider()));
 			jwsInput.apply(verifier);
 			return verifier.verify(signature.decode());
 
