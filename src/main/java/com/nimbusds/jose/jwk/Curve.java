@@ -90,7 +90,7 @@ public final class Curve implements Serializable {
 	
 	
 	/**
-	 * P-521 curve (secp521r1).
+	 * P-521 curve (secp521r1, OID = 1.3.132.0.35).
 	 */
 	public static final Curve P_521 = new Curve("P-521", "secp521r1", "1.3.132.0.35");
 	
@@ -286,13 +286,13 @@ public final class Curve implements Serializable {
 	 * @return The curve, {@code null} if it cannot be determined.
 	 */
 	public static Curve forStdName(final String stdName) {
-		if( "secp256r1".equals(stdName) || "prime256v1".equals(stdName)) {
+		if (P_256.getStdName().equals(stdName) || "prime256v1".equals(stdName)) {
 			return P_256;
-		} else if("secp256k1".equals(stdName)) {
+		} else if (SECP256K1.getStdName().equals(stdName)) {
 			return SECP256K1;
-		} else if("secp384r1".equals(stdName)) {
+		} else if (P_384.getStdName().equals(stdName)) {
 			return P_384;
-		} else if("secp521r1".equals(stdName)) {
+		} else if (P_521.getStdName().equals(stdName)) {
 			return P_521;
 		} else if (Ed25519.getStdName().equals(stdName)) {
 			return Ed25519;
