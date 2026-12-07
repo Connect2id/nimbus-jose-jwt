@@ -162,7 +162,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 			this.privateKey = Objects.requireNonNull(privateKey);
 			this.publicKey = Objects.requireNonNull(publicKey);
-			this.jwsAlgorithm = inferAndValidateMlDsaJwsAlgorithm(privateKey, publicKey);
+			this.jwsAlgorithm = inferAndValidateJWSAlgorithmForMLDSA(privateKey, publicKey);
 		}
 
 
@@ -173,8 +173,14 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		 */
 		public Builder(final PublicKey publicKey) {
 
-			this.publicKey = Objects.requireNonNull(publicKey);
-			this.jwsAlgorithm = inferMlDsaJwsAlgorithmOrThrow(publicKey);
+			this(publicKey, inferJWSAlgorithmForMLDSAOrThrow(publicKey));
+		}
+
+
+		private Builder(final PublicKey publicKey, final JWSAlgorithm algorithm) {
+
+			this.publicKey = publicKey;
+			this.jwsAlgorithm = algorithm;
 		}
 
 
@@ -318,11 +324,11 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 			if (resolvedAlgorithm == null) {
 				if (privateKey != null && publicKey != null) {
-					resolvedAlgorithm = inferAndValidateMlDsaJwsAlgorithm(privateKey, publicKey);
+					resolvedAlgorithm = inferAndValidateJWSAlgorithmForMLDSA(privateKey, publicKey);
 				} else if (publicKey != null) {
-					resolvedAlgorithm = inferMlDsaJwsAlgorithmOrThrow(publicKey);
+					resolvedAlgorithm = inferJWSAlgorithmForMLDSAOrThrow(publicKey);
 				} else if (privateKey != null) {
-					resolvedAlgorithm = inferMlDsaJwsAlgorithmOrThrow(privateKey);
+					resolvedAlgorithm = inferJWSAlgorithmForMLDSAOrThrow(privateKey);
 				} else {
 					throw new IllegalStateException("ML-DSA JWS algorithm must not be null");
 				}
@@ -371,23 +377,23 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public MLDSAKey(final PrivateKey privateKey, final PublicKey publicKey) {
 
 		this(
-			Objects.requireNonNull(privateKey),
-			null,
-			Objects.requireNonNull(publicKey),
-			null,
-			KeyUse.SIGNATURE,
-			KEY_OPS_SIGN,
-			inferAndValidateMlDsaJwsAlgorithm(privateKey, publicKey),
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null
+                        Objects.requireNonNull(privateKey),
+                        null,
+                        Objects.requireNonNull(publicKey),
+                        null,
+                        KeyUse.SIGNATURE,
+                        KEY_OPS_SIGN,
+                        inferAndValidateJWSAlgorithmForMLDSA(privateKey, publicKey),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
 		);
 	}
 
@@ -400,23 +406,23 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public MLDSAKey(final PublicKey publicKey) {
 
 		this(
-			null,
-			null,
-			Objects.requireNonNull(publicKey),
-			null,
-			KeyUse.SIGNATURE,
-			KEY_OPS_VERIFY,
-			inferMlDsaJwsAlgorithmOrThrow(publicKey),
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null,
-			null
+                        null,
+                        null,
+                        Objects.requireNonNull(publicKey),
+                        null,
+                        KeyUse.SIGNATURE,
+                        KEY_OPS_VERIFY,
+                        inferJWSAlgorithmForMLDSAOrThrow(publicKey),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
 		);
 	}
 
@@ -905,16 +911,44 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public static MLDSAKey parse(final X509Certificate cert)
 		throws JOSEException {
 
-		PublicKey publicKey = cert.getPublicKey();
-		if (! isMLDSAPublicKey(publicKey)) {
+		MLDSAKey key = parseIfMLDSA(cert, cert.getPublicKey());
+		if (key == null) {
 			throw new JOSEException("The public key of the X.509 certificate is not ML-DSA");
 		}
+		return key;
+	}
+
+
+	/**
+	 * Parses an ML-DSA JWK using the subject public key already obtained
+	 * from the certificate.
+	 *
+	 * @param cert      The X.509 certificate.
+	 * @param publicKey The certificate's subject public key.
+	 *
+	 * @return The public ML-DSA JWK, or {@code null} if the public key's
+	 *         ML-DSA algorithm cannot be determined.
+	 *
+	 * @throws JOSEException If parsing a recognised ML-DSA key failed.
+	 */
+	static MLDSAKey parseIfMLDSA(final X509Certificate cert, final PublicKey publicKey)
+		throws JOSEException {
+
+		JWSAlgorithm alg = inferJWSAlgorithmForMLDSA(publicKey);
+		return alg == null ? null : parse(cert, publicKey, alg);
+	}
+
+
+	private static MLDSAKey parse(final X509Certificate cert,
+				      final PublicKey publicKey,
+				      final JWSAlgorithm algorithm)
+		throws JOSEException {
 
 		try {
 			MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
 			byte[] certificateBytes = cert.getEncoded();
 
-			return new Builder(publicKey)
+			return new Builder(publicKey, algorithm)
 				.keyUse(KeyUse.from(cert))
 				.keyID(cert.getSerialNumber().toString(10))
 				.x509CertChain(Collections.singletonList(Base64.encode(certificateBytes)))
@@ -962,19 +996,90 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			return null;
 		}
 
-		X509Certificate x509Cert = (X509Certificate)cert;
-
-		if (! isMLDSAPublicKey(x509Cert.getPublicKey())) {
+		MLDSAKey key = loadIfMLDSA(keyStore, alias, pin, (X509Certificate)cert, cert.getPublicKey());
+		if (key == null) {
 			throw new JOSEException("Couldn't load ML-DSA JWK: The key algorithm is not ML-DSA");
 		}
+		return key;
+	}
 
-		MLDSAKey mldsaJWK = MLDSAKey.parse(x509Cert);
 
-		// Let kid=alias
-		mldsaJWK = new Builder(mldsaJWK)
+	/**
+	 * Loads an ML-DSA JWK using the certificate and subject public key
+	 * already obtained for the alias. Retrieves the private key only
+	 * after recognising the public key's ML-DSA algorithm.
+	 *
+	 * @param keyStore  The key store.
+	 * @param alias     The key store alias.
+	 * @param pin       The PIN to unlock the private key, if required.
+	 * @param cert      The X.509 certificate for the alias.
+	 * @param publicKey The certificate's subject public key.
+	 *
+	 * @return The public or private ML-DSA JWK, or {@code null} if the
+	 *         public key's ML-DSA algorithm cannot be determined.
+	 *
+	 * @throws KeyStoreException On a key store exception.
+	 * @throws JOSEException     If loading a recognised ML-DSA key failed.
+	 */
+	static MLDSAKey loadIfMLDSA(final KeyStore keyStore,
+				   final String alias,
+				   final char[] pin,
+				   final X509Certificate cert,
+				   final PublicKey publicKey)
+		throws KeyStoreException, JOSEException {
+
+		JWSAlgorithm alg = inferJWSAlgorithmForMLDSA(publicKey);
+		return alg == null ? null : load(keyStore, alias, pin, cert, publicKey, alg);
+	}
+
+
+	/**
+	 * Loads an ML-DSA JWK for single-alias dispatch after RSA and EC have
+	 * been ruled out. Reports an unsupported public key algorithm as a
+	 * loading error.
+	 *
+	 * @param keyStore  The key store.
+	 * @param alias     The key store alias.
+	 * @param pin       The PIN to unlock the private key, if required.
+	 * @param cert      The certificate already obtained for the alias.
+	 * @param publicKey The certificate's subject public key.
+	 *
+	 * @return The public or private ML-DSA JWK, or {@code null} if a
+	 *         recognised ML-DSA public key has a non-X.509 certificate.
+	 *
+	 * @throws KeyStoreException On a key store exception.
+	 * @throws JOSEException     If the public key's ML-DSA algorithm cannot
+	 *                           be determined or key loading failed.
+	 */
+	static MLDSAKey loadMLDSAOrReject(final KeyStore keyStore,
+                                          final String alias,
+                                          final char[] pin,
+                                          final Certificate cert,
+                                          final PublicKey publicKey)
+		throws KeyStoreException, JOSEException {
+
+		JWSAlgorithm alg = inferJWSAlgorithmForMLDSA(publicKey);
+		if (alg == null) {
+			throw new JOSEException("Unsupported public key algorithm: " + publicKey.getAlgorithm());
+		}
+		if (! (cert instanceof X509Certificate)) {
+			return null;
+		}
+		return load(keyStore, alias, pin, (X509Certificate)cert, publicKey, alg);
+	}
+
+
+	private static MLDSAKey load(final KeyStore keyStore,
+				     final String alias,
+				     final char[] pin,
+				     final X509Certificate cert,
+				     final PublicKey publicKey,
+				     final JWSAlgorithm algorithm)
+		throws KeyStoreException, JOSEException {
+
+		Builder builder = new Builder(parse(cert, publicKey, algorithm))
 			.keyID(alias)
-			.keyStore(keyStore)
-			.build();
+			.keyStore(keyStore);
 
 		Key key;
 		try {
@@ -983,21 +1088,56 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			throw new JOSEException("Couldn't retrieve private ML-DSA key (bad pin?): " + e.getMessage(), e);
 		}
 
-		if (key instanceof PrivateKey && inferMlDsaJwsAlgorithm((PrivateKey)key, x509Cert.getPublicKey()) != null) {
-			ensurePrivateKeyMatchesPublicKey((PrivateKey)key, x509Cert.getPublicKey(), keyStore.getProvider());
-
-			return new Builder(mldsaJWK)
-				.privateKey((PrivateKey)key)
-				.build();
+		if (key instanceof PrivateKey) {
+			PrivateKey privateKey = (PrivateKey)key;
+			JWSAlgorithm privateAlg = inferJWSAlgorithmForMLDSA(privateKey);
+			if (privateAlg != null) {
+				try {
+					validateKeyPairAlgorithms(privateAlg, algorithm);
+				} catch (IllegalArgumentException e) {
+					throw new JOSEException("Couldn't load ML-DSA JWK: " + e.getMessage(), e);
+				}
+				ensurePrivateKeyMatchesPublicKey(privateKey, publicKey, algorithm, keyStore.getProvider());
+				builder.privateKey(privateKey);
+			}
 		}
 
-		return mldsaJWK;
+		return builder.build();
 	}
 
 
-	static boolean isMLDSAPublicKey(final PublicKey publicKey) {
+	/**
+	 * Creates an ML-DSA JWK from the public key and optional private key.
+	 * The public key determines the ML-DSA algorithm. If a private key is
+	 * supplied, its algorithm must match the public key's algorithm.
+	 *
+	 * @param publicKey  The public key.
+	 * @param privateKey The private key, or {@code null} for a public JWK.
+	 *
+	 * @return The public or private ML-DSA JWK, or {@code null} if the
+	 *         public key's ML-DSA algorithm cannot be determined.
+	 *
+	 * @throws JOSEException If construction failed for a recognised
+	 *                       ML-DSA public key.
+	 */
+	static MLDSAKey fromKeysIfMLDSA(final PublicKey publicKey, final PrivateKey privateKey)
+		throws JOSEException {
 
-		return inferMlDsaJwsAlgorithm(null, publicKey) != null;
+		JWSAlgorithm alg = inferJWSAlgorithmForMLDSA(publicKey);
+		if (alg == null) {
+			return null;
+		}
+
+		try {
+			Builder builder = new Builder(publicKey, alg);
+			if (privateKey != null) {
+				validateKeyPairAlgorithms(inferJWSAlgorithmForMLDSAOrThrow(privateKey), alg);
+				builder.privateKey(privateKey);
+			}
+			return builder.build();
+		} catch (IllegalArgumentException e) {
+			throw new JOSEException("Invalid " + KeyType.AKP.getValue() + " key: " + e.getMessage(), e);
+		}
 	}
 
 
@@ -1039,18 +1179,18 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
-	private static JWSAlgorithm inferMlDsaJwsAlgorithm(final PrivateKey privateKey, final PublicKey publicKey) {
+	private static JWSAlgorithm inferJWSAlgorithmForMLDSA(final Key key) {
 
-		JWSAlgorithm fromName = algorithmFromName(
-			privateKey != null ? privateKey.getAlgorithm() : publicKey.getAlgorithm()
-		);
+		if (key == null) {
+			return null;
+		}
+		JWSAlgorithm alg = algorithmFromName(key.getAlgorithm());
 
-		if (fromName != null) {
-			return fromName;
+		if (alg != null) {
+			return alg;
 		}
 
-		// Slow path, never exercised in the current implementation.
-		byte[] encoded = privateKey != null ? privateKey.getEncoded() : publicKey.getEncoded();
+		byte[] encoded = key.getEncoded();
 
 		if (encoded == null || encoded.length == 0) {
 			return null;
@@ -1058,7 +1198,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 		try {
 			ASN1ObjectIdentifier oid =
-				privateKey != null ?
+				key instanceof PrivateKey ?
 					PrivateKeyInfo.getInstance(encoded).getPrivateKeyAlgorithm().getAlgorithm() :
 					SubjectPublicKeyInfo.getInstance(encoded).getAlgorithm().getAlgorithm();
 
@@ -1070,41 +1210,42 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
-	private static JWSAlgorithm inferMlDsaJwsAlgorithmOrThrow(final PrivateKey privateKey) {
+	private static JWSAlgorithm inferJWSAlgorithmForMLDSAOrThrow(final PrivateKey privateKey) {
 
-		JWSAlgorithm algorithm = inferMlDsaJwsAlgorithm(
-			Objects.requireNonNull(privateKey, "privateKey"),
-			null
-		);
+		JWSAlgorithm alg = inferJWSAlgorithmForMLDSA(Objects.requireNonNull(privateKey, "privateKey"));
 
-		if (algorithm == null) {
+		if (alg == null) {
 			throw new IllegalArgumentException("Invalid ML-DSA private key");
 		}
 
-		return algorithm;
+		return alg;
 	}
 
 
-	private static JWSAlgorithm inferMlDsaJwsAlgorithmOrThrow(final PublicKey publicKey) {
+	private static JWSAlgorithm inferJWSAlgorithmForMLDSAOrThrow(final PublicKey publicKey) {
 
-		JWSAlgorithm algorithm = inferMlDsaJwsAlgorithm(
-			null,
-			Objects.requireNonNull(publicKey, "publicKey")
-		);
+		JWSAlgorithm alg = inferJWSAlgorithmForMLDSA(Objects.requireNonNull(publicKey, "publicKey"));
 
-		if (algorithm == null) {
+		if (alg == null) {
 			throw new IllegalArgumentException("Invalid ML-DSA public key");
 		}
 
-		return algorithm;
+		return alg;
 	}
 
 
-	private static JWSAlgorithm inferAndValidateMlDsaJwsAlgorithm(final PrivateKey privateKey,
-								  final PublicKey publicKey) {
+	private static JWSAlgorithm inferAndValidateJWSAlgorithmForMLDSA(final PrivateKey privateKey,
+                                                                         final PublicKey publicKey) {
 
-		JWSAlgorithm privateAlgorithm = inferMlDsaJwsAlgorithmOrThrow(privateKey);
-		JWSAlgorithm publicAlgorithm = inferMlDsaJwsAlgorithmOrThrow(publicKey);
+		JWSAlgorithm privateAlg = inferJWSAlgorithmForMLDSAOrThrow(privateKey);
+		JWSAlgorithm publicAlg = inferJWSAlgorithmForMLDSAOrThrow(publicKey);
+		validateKeyPairAlgorithms(privateAlg, publicAlg);
+		return privateAlg;
+	}
+
+
+	private static void validateKeyPairAlgorithms(final JWSAlgorithm privateAlgorithm,
+						      final JWSAlgorithm publicAlgorithm) {
 
 		if (! privateAlgorithm.equals(publicAlgorithm)) {
 			throw new IllegalArgumentException(
@@ -1115,18 +1256,16 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 				)
 			);
 		}
-
-		return privateAlgorithm;
 	}
 
 
 	private static void ensurePrivateKeyMatchesPublicKey(final PrivateKey privateKey,
-								 final PublicKey publicKey,
-								 final Provider provider)
+                                                             final PublicKey publicKey,
+                                                             final JWSAlgorithm algorithm,
+                                                             final Provider provider)
 		throws JOSEException {
 
-		MLDSAKey key = new MLDSAKey(privateKey, publicKey);
-		JWSAlgorithm algorithm = (JWSAlgorithm)key.getAlgorithm();
+		MLDSAKey key = new Builder(publicKey, algorithm).privateKey(privateKey).build();
 
 		try {
 			Signature signer = MLDSA.getSignerAndVerifier(algorithm, provider);
@@ -1232,30 +1371,30 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		throws ParseException {
 
 		String algorithmName = JSONObjectUtils.getString(jsonObject, "alg");
-		JWSAlgorithm algorithm = algorithmFromName(algorithmName);
+		JWSAlgorithm alg = algorithmFromName(algorithmName);
 
-		if (algorithm == null) {
+		if (alg == null) {
 			throw new ParseException("Unsupported ML-DSA JWS algorithm: " + algorithmName, 0);
 		}
 
-		return algorithm;
+		return alg;
 	}
 
-	private static JWSAlgorithm algorithmFromName(final String algorithm) {
+	private static JWSAlgorithm algorithmFromName(final String alg) {
 
-		if (algorithm == null) {
+		if (alg == null) {
 			return null;
 		}
 
-		if (JWSAlgorithm.ML_DSA_44.getName().equals(algorithm)) {
+		if (JWSAlgorithm.ML_DSA_44.getName().equals(alg)) {
 			return JWSAlgorithm.ML_DSA_44;
 		}
 
-		if (JWSAlgorithm.ML_DSA_65.getName().equals(algorithm)) {
+		if (JWSAlgorithm.ML_DSA_65.getName().equals(alg)) {
 			return JWSAlgorithm.ML_DSA_65;
 		}
 
-		if (JWSAlgorithm.ML_DSA_87.getName().equals(algorithm)) {
+		if (JWSAlgorithm.ML_DSA_87.getName().equals(alg)) {
 			return JWSAlgorithm.ML_DSA_87;
 		}
 

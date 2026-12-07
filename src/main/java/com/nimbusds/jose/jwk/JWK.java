@@ -886,8 +886,8 @@ public abstract class JWK implements Serializable {
 
 
 	/**
-	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or Ed25519 or
-	 * Ed448 {@link OctetKeyPair} JWK from the specified X.509 certificate.
+	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, {@link MLDSAKey ML-DSA},
+	 * or Ed25519 or Ed448 {@link OctetKeyPair} JWK from the specified X.509 certificate.
 	 * The subject public key determines the JWK type, independently of the
 	 * certificate signature algorithm.
 	 *
@@ -911,28 +911,27 @@ public abstract class JWK implements Serializable {
 	 *
 	 * @param cert The X.509 certificate. Must not be {@code null}.
 	 *
-	 * @return The public RSA, EC, or EdDSA Octet Key Pair JWK.
+	 * @return The public RSA, EC, ML-DSA, or EdDSA Octet Key Pair JWK.
 	 *
 	 * @throws JOSEException If parsing failed.
 	 */
 	public static JWK parse(final X509Certificate cert)
 		throws JOSEException {
 		
-		if (cert.getPublicKey() instanceof RSAPublicKey) {
+		PublicKey publicKey = cert.getPublicKey();
+		if (publicKey instanceof RSAPublicKey) {
 			return RSAKey.parse(cert);
-		} else if (cert.getPublicKey() instanceof ECPublicKey) {
+		} else if (publicKey instanceof ECPublicKey) {
 			return ECKey.parse(cert);
-		} else if (MLDSAKey.isMLDSAPublicKey(cert.getPublicKey())) {
-			return MLDSAKey.parse(cert);
-		} else {
-			return OctetKeyPair.parse(cert);
 		}
+		MLDSAKey mldsaJWK = MLDSAKey.parseIfMLDSA(cert, publicKey);
+		return mldsaJWK != null ? mldsaJWK : OctetKeyPair.parse(cert, publicKey);
 	}
 	
 	
 	/**
-	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or Ed25519 or
-	 * Ed448 {@link OctetKeyPair} JWK from the specified PEM-encoded X.509
+	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, {@link MLDSAKey ML-DSA},
+	 * or Ed25519 or Ed448 {@link OctetKeyPair} JWK from the specified PEM-encoded X.509
 	 * certificate. The subject public key determines the JWK type,
 	 * independently of the certificate signature algorithm.
 	 *
@@ -957,7 +956,7 @@ public abstract class JWK implements Serializable {
 	 * @param pemEncodedCert The PEM-encoded X.509 certificate. Must not be
 	 *                       {@code null}.
 	 *
-	 * @return The public RSA, EC, or EdDSA Octet Key Pair JWK.
+	 * @return The public RSA, EC, ML-DSA, or EdDSA Octet Key Pair JWK.
 	 *
 	 * @throws JOSEException If parsing failed.
 	 */
@@ -977,7 +976,8 @@ public abstract class JWK implements Serializable {
 	/**
 	 * Loads a JWK from the specified JCE key store. The JWK can be a
 	 * public / private {@link RSAKey RSA key}, a public / private
-	 * {@link ECKey EC key}, or a {@link OctetSequenceKey secret key}.
+	 * {@link ECKey EC key}, a public / private {@link MLDSAKey ML-DSA key},
+	 * or a {@link OctetSequenceKey secret key}.
 	 *
 	 * <p><strong>Important:</strong> The X.509 certificate is not
 	 * validated!
@@ -1004,15 +1004,13 @@ public abstract class JWK implements Serializable {
 			return OctetSequenceKey.load(keyStore, alias, pin);
 		}
 		
-		if (cert.getPublicKey() instanceof RSAPublicKey) {
+		PublicKey publicKey = cert.getPublicKey();
+		if (publicKey instanceof RSAPublicKey) {
 			return RSAKey.load(keyStore, alias, pin);
-		} else if (cert.getPublicKey() instanceof ECPublicKey) {
+		} else if (publicKey instanceof ECPublicKey) {
 			return ECKey.load(keyStore, alias, pin);
-		} else if (MLDSAKey.isMLDSAPublicKey(cert.getPublicKey())) {
-			return MLDSAKey.load(keyStore, alias, pin);
-		} else {
-			throw new JOSEException("Unsupported public key algorithm: " + cert.getPublicKey().getAlgorithm());
 		}
+		return MLDSAKey.loadMLDSAOrReject(keyStore, alias, pin, cert, publicKey);
 	}
 
 	/**
@@ -1084,14 +1082,9 @@ public abstract class JWK implements Serializable {
 			return builder.build();
 		}
 
-		if (MLDSAKey.isMLDSAPublicKey(publicKey)) {
-			try {
-				return privateKey != null ?
-					new MLDSAKey.Builder(privateKey, publicKey).build() :
-					new MLDSAKey.Builder(publicKey).build();
-			} catch (IllegalArgumentException e) {
-				throw new JOSEException("Invalid " + KeyType.AKP.getValue() + " key: " + e.getMessage(), e);
-			}
+		MLDSAKey mldsaJWK = MLDSAKey.fromKeysIfMLDSA(publicKey, privateKey);
+		if (mldsaJWK != null) {
+			return mldsaJWK;
 		}
 
 		throw new JOSEException("Unsupported algorithm of PEM-encoded key: " + publicKey.getAlgorithm());

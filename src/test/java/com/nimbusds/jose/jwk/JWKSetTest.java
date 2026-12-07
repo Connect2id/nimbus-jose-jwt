@@ -1138,6 +1138,8 @@ public class JWKSetTest {
 		X509Certificate cert = MLDSATestSupport.generateSelfSignedCertificateWithExampleExtensions(JWSAlgorithm.ML_DSA_65, keyPair);
 
 		keyStore.setKeyEntry("1", keyPair.getPrivate(), "1234".toCharArray(), new Certificate[] {cert});
+		KeyPair mismatchedKeyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_44);
+		keyStore.setKeyEntry("mismatched", mismatchedKeyPair.getPrivate(), "1234".toCharArray(), new Certificate[] {cert});
 
 		JWKSet jwkSet = JWKSet.load(keyStore, new PasswordLookup() {
 			@Override

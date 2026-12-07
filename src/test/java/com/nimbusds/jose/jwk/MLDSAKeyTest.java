@@ -71,6 +71,27 @@ public class MLDSAKeyTest extends TestCase {
 	}
 
 
+	public void testGenericJWKParseInfersMLDSAAlgorithmOnce() throws Exception {
+
+		KeyPair pair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
+		X509Certificate realCert = MLDSATestSupport.generateSelfSignedCertificate(JWSAlgorithm.ML_DSA_65, pair);
+		PublicKey publicKey = mock(PublicKey.class);
+		when(publicKey.getAlgorithm()).thenReturn("ML-DSA");
+		when(publicKey.getEncoded()).thenReturn(pair.getPublic().getEncoded());
+		X509Certificate cert = mock(X509Certificate.class);
+		when(cert.getPublicKey()).thenReturn(publicKey);
+		when(cert.getSerialNumber()).thenReturn(realCert.getSerialNumber());
+		when(cert.getEncoded()).thenReturn(realCert.getEncoded());
+
+		JWK jwk = JWK.parse(cert);
+
+		assertTrue(jwk instanceof MLDSAKey);
+		assertEquals(JWSAlgorithm.ML_DSA_65, jwk.getAlgorithm());
+		verify(cert, times(1)).getPublicKey();
+		verify(publicKey, times(1)).getAlgorithm();
+	}
+
+
 	public void testParseCertificateWrapsRuntimeException() throws Exception {
 
 		X509Certificate cert = mock(X509Certificate.class);

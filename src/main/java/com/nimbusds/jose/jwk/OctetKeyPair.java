@@ -1252,7 +1252,30 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		throws JOSEException {
 
 		try {
-			PublicKey publicKey = cert.getPublicKey();
+			return parse(cert, cert.getPublicKey());
+		} catch (RuntimeException e) {
+			throw new JOSEException("Couldn't parse X.509 certificate: " + e.getMessage(), e);
+		}
+	}
+
+
+	/**
+	 * Parses an Ed25519 or Ed448 JWK using the subject public key already
+	 * obtained from the certificate. The key encoding determines the
+	 * curve and supplies the public key bytes.
+	 *
+	 * @param cert      The X.509 certificate.
+	 * @param publicKey The certificate's subject public key.
+	 *
+	 * @return The public Ed25519 or Ed448 JWK.
+	 *
+	 * @throws JOSEException If the public key encoding is invalid or
+	 *                       unsupported, or certificate parsing failed.
+	 */
+	static OctetKeyPair parse(final X509Certificate cert, final PublicKey publicKey)
+		throws JOSEException {
+
+		try {
 			byte[] encoded = publicKey == null ? null : publicKey.getEncoded();
 			if (encoded == null || encoded.length < 12 ||
 				encoded[0] != 0x30 || (encoded[1] & 0xff) != encoded.length - 2 ||
@@ -1323,7 +1346,42 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 			return null;
 		}
 
-		OctetKeyPair publicJWK = parse((X509Certificate)cert);
+		return load(keyStore, alias, pin, parse((X509Certificate)cert));
+	}
+
+
+	/**
+	 * Loads an Ed25519 or Ed448 JWK using the certificate and subject
+	 * public key already obtained for the alias.
+	 *
+	 * @param keyStore  The key store.
+	 * @param alias     The key store alias.
+	 * @param pin       The PIN to unlock the private key, if required.
+	 * @param cert      The X.509 certificate for the alias.
+	 * @param publicKey The certificate's subject public key.
+	 *
+	 * @return The public or private Ed25519 or Ed448 JWK.
+	 *
+	 * @throws KeyStoreException On a key store exception.
+	 * @throws JOSEException     If certificate parsing or key loading failed.
+	 */
+	static OctetKeyPair load(final KeyStore keyStore,
+				  final String alias,
+				  final char[] pin,
+				  final X509Certificate cert,
+				  final PublicKey publicKey)
+		throws KeyStoreException, JOSEException {
+
+		return load(keyStore, alias, pin, parse(cert, publicKey));
+	}
+
+
+	private static OctetKeyPair load(final KeyStore keyStore,
+					 final String alias,
+					 final char[] pin,
+					 final OctetKeyPair publicJWK)
+		throws KeyStoreException, JOSEException {
+
 		Key key;
 		try {
 			key = keyStore.getKey(alias, pin);
