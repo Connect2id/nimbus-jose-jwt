@@ -106,7 +106,8 @@ public class MLDSAKeyGenerator extends JWKGenerator<MLDSAKey> {
 
 		KeyPair keyPair = generator.generateKeyPair();
 
-		MLDSAKey mldsaKey = new MLDSAKey.Builder(keyPair)
+		MLDSAKey mldsaKey = new MLDSAKey.Builder(keyPair.getPublic())
+			.privateKey(keyPair.getPrivate())
 			.keyUse(use)
 			.keyOperations(ops)
 			.algorithm(alg)

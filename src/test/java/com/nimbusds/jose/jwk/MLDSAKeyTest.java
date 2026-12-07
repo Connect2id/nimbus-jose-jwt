@@ -58,6 +58,61 @@ import static org.mockito.Mockito.*;
 public class MLDSAKeyTest extends TestCase {
 
 
+	public void testBuilderFromPublicKeyParameter() throws Exception {
+
+		for (JWSAlgorithm algorithm : MLDSATestSupport.ALGORITHMS) {
+			MLDSAKey original = new MLDSAKey(MLDSATestSupport.generateKeyPair(algorithm).getPublic());
+			MLDSAKey jwk = new MLDSAKey.Builder(algorithm, original.getPub())
+				.algorithm(null)
+				.build();
+
+			assertEquals(algorithm, jwk.getAlgorithm());
+			assertFalse(jwk.isPrivate());
+			assertEquals(original.toPublicKey(), jwk.toPublicKey());
+			assertEquals(original.computeThumbprint(), jwk.computeThumbprint());
+		}
+	}
+
+
+	public void testBuilderRejectsDifferentPrivateKeyAlgorithm() throws Exception {
+
+		PublicKey publicKey = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic();
+		PrivateKey privateKey = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_44).getPrivate();
+
+		try {
+			new MLDSAKey.Builder(publicKey).privateKey(privateKey);
+			fail();
+		} catch (IllegalArgumentException e) {
+			assertTrue(e.getMessage().contains("algorithm mismatch"));
+		}
+	}
+
+
+	public void testBuilderAcceptsOpaquePrivateKeyWithFamilyName() throws Exception {
+
+		KeyPair pair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
+		PrivateKey privateKey = MLDSATestSupport.wrappedPrivateKey(pair.getPrivate(), "ML-DSA", null);
+
+		MLDSAKey jwk = new MLDSAKey.Builder(pair.getPublic()).privateKey(privateKey).build();
+
+		assertEquals(JWSAlgorithm.ML_DSA_65, jwk.getAlgorithm());
+		assertSame(privateKey, jwk.toPrivateKey());
+	}
+
+
+	public void testBuilderRejectsDifferentAlgorithmOverride() throws Exception {
+
+		PublicKey publicKey = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic();
+
+		try {
+			new MLDSAKey.Builder(publicKey).algorithm(JWSAlgorithm.ML_DSA_44);
+			fail();
+		} catch (IllegalArgumentException e) {
+			assertEquals("The JWS algorithm must match the ML-DSA key algorithm", e.getMessage());
+		}
+	}
+
+
 	public void testParseCertificateEncodesOnce() throws Exception {
 
 		KeyPair pair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);

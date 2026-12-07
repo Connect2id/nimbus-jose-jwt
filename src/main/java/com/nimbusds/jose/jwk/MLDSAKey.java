@@ -120,238 +120,390 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public static class Builder {
 
 
-		private PrivateKey privateKey;
+		private PrivateKey priv;
 		private byte[] privateData;
-		private final PublicKey publicKey;
+		private final PublicKey pub;
 		private byte[] publicData;
-		private KeyUse keyUse;
-		private Set<KeyOperation> keyOps;
-		private JWSAlgorithm jwsAlgorithm;
-		private String keyID;
-		private URI x509CertURL;
-		private Base64URL x509CertThumbprint;
-		private Base64URL x509CertSHA256Thumbprint;
-		private List<Base64> x509CertChain;
-		private Date expirationTime;
-		private Date notBeforeTime;
-		private Date issueTime;
-		private KeyRevocation keyRevocation;
-		private KeyStore keyStore;
+		private KeyUse use;
+		private Set<KeyOperation> ops;
+		private final JWSAlgorithm alg;
+		private String kid;
+		private URI x5u;
+		private Base64URL x5t;
+		private Base64URL x5t256;
+		private List<Base64> x5c;
+		private Date exp;
+		private Date nbf;
+		private Date iat;
+		private KeyRevocation revocation;
+		private KeyStore ks;
 
 
 		/**
-		 * Creates a new ML-DSA JWK builder from the specified key pair.
+		 * Creates a new ML-DSA JWK builder.
 		 *
-		 * @param keyPair The ML-DSA key pair. Must not be {@code null}.
+		 * @param alg The ML-DSA JWS algorithm that identifies the
+		 *            parameter set. Must not be {@code null}.
+		 * @param pub The public {@code pub} parameter, represented as
+		 *            the Base64URL encoding of the raw ML-DSA public
+		 *            key bytes. Must not be {@code null}.
+		 *
+		 * @throws IllegalArgumentException If the algorithm is outside
+		 *                                  the ML-DSA family.
 		 */
-		public Builder(final KeyPair keyPair) {
+		public Builder(final JWSAlgorithm alg, final Base64URL pub) {
 
-			this(keyPair.getPrivate(), keyPair.getPublic());
+			Objects.requireNonNull(alg, "alg");
+			if (! JWSAlgorithm.Family.ML_DSA.contains(alg)) {
+				throw new IllegalArgumentException("The algorithm must be an ML-DSA JWS algorithm");
+			}
+			this.alg = alg;
+			this.publicData = Objects.requireNonNull(pub, "pub").decode();
+			this.pub = null;
 		}
 
 
 		/**
-		 * Creates a new ML-DSA JWK builder from the specified keys.
+		 * Creates a new ML-DSA JWK builder. The public key determines
+		 * the ML-DSA algorithm.
 		 *
-		 * @param privateKey The ML-DSA private key. Must not be
-		 *                   {@code null}.
-		 * @param publicKey  The ML-DSA public key. Must not be
-		 *                   {@code null}.
+		 * @param pub The public ML-DSA key to represent. Must not be
+		 *            {@code null}.
+		 *
+		 * @throws IllegalArgumentException If the key's ML-DSA
+		 *                                  algorithm cannot be determined.
 		 */
-		public Builder(final PrivateKey privateKey, final PublicKey publicKey) {
+		public Builder(final PublicKey pub) {
 
-			this.privateKey = Objects.requireNonNull(privateKey);
-			this.publicKey = Objects.requireNonNull(publicKey);
-			this.jwsAlgorithm = inferAndValidateJWSAlgorithmForMLDSA(privateKey, publicKey);
+			this(pub, inferJWSAlgorithmForMLDSAOrThrow(pub));
 		}
 
 
 		/**
-		 * Creates a new ML-DSA JWK builder from the specified public key.
+		 * Creates a new ML-DSA JWK builder with the already inferred
+		 * public key algorithm.
 		 *
-		 * @param publicKey The ML-DSA public key. Must not be {@code null}.
+		 * @param pub The public ML-DSA key to represent.
+		 * @param alg The ML-DSA algorithm inferred from the key.
 		 */
-		public Builder(final PublicKey publicKey) {
+		private Builder(final PublicKey pub, final JWSAlgorithm alg) {
 
-			this(publicKey, inferJWSAlgorithmForMLDSAOrThrow(publicKey));
-		}
-
-
-		private Builder(final PublicKey publicKey, final JWSAlgorithm algorithm) {
-
-			this.publicKey = publicKey;
-			this.jwsAlgorithm = algorithm;
+			this.pub = pub;
+			this.alg = alg;
 		}
 
 
 		/**
-		 * Creates a new ML-DSA JWK builder by copying the specified key.
+		 * Creates a new ML-DSA JWK builder.
 		 *
-		 * @param mldsaJWK The ML-DSA JWK to copy. Must not be {@code null}.
+		 * @param mldsaJWK The ML-DSA JWK to start with. Must not be
+		 *                 {@code null}.
 		 */
 		public Builder(final MLDSAKey mldsaJWK) {
 
-			privateKey = mldsaJWK.privateKey;
+			priv = mldsaJWK.privateKey;
 			privateData = mldsaJWK.privateData;
-			publicKey = mldsaJWK.publicKey;
+			pub = mldsaJWK.publicKey;
 			publicData = mldsaJWK.publicData;
-			keyUse = mldsaJWK.getKeyUse();
-			keyOps = mldsaJWK.getKeyOperations();
-			jwsAlgorithm = (JWSAlgorithm)mldsaJWK.getAlgorithm();
-			keyID = mldsaJWK.getKeyID();
-			x509CertURL = mldsaJWK.getX509CertURL();
-			x509CertThumbprint = mldsaJWK.getX509CertThumbprint();
-			x509CertSHA256Thumbprint = mldsaJWK.getX509CertSHA256Thumbprint();
-			x509CertChain = mldsaJWK.getX509CertChain();
-			expirationTime = mldsaJWK.getExpirationTime();
-			notBeforeTime = mldsaJWK.getNotBeforeTime();
-			issueTime = mldsaJWK.getIssueTime();
-			keyRevocation = mldsaJWK.getKeyRevocation();
-			keyStore = mldsaJWK.getKeyStore();
+			use = mldsaJWK.getKeyUse();
+			ops = mldsaJWK.getKeyOperations();
+			alg = (JWSAlgorithm)mldsaJWK.getAlgorithm();
+			kid = mldsaJWK.getKeyID();
+			x5u = mldsaJWK.getX509CertURL();
+			x5t = mldsaJWK.getX509CertThumbprint();
+			x5t256 = mldsaJWK.getX509CertSHA256Thumbprint();
+			x5c = mldsaJWK.getX509CertChain();
+			exp = mldsaJWK.getExpirationTime();
+			nbf = mldsaJWK.getNotBeforeTime();
+			iat = mldsaJWK.getIssueTime();
+			revocation = mldsaJWK.getKeyRevocation();
+			ks = mldsaJWK.getKeyStore();
 		}
 
 
-		public Builder privateKey(final PrivateKey privateKey) {
+		/**
+		 * Sets the private ML-DSA key. A non-null key replaces any
+		 * private key material copied from an existing JWK. For a
+		 * non-exportable key that reports only the {@code ML-DSA}
+		 * family name, the public key supplies the parameter set.
+		 *
+		 * @param priv The private key with the same ML-DSA algorithm as
+		 *             the public key, or {@code null} to clear the private
+		 *             key reference.
+		 *
+		 * @return This builder.
+		 *
+		 * @throws IllegalArgumentException If the private key uses an
+		 *                                  unsupported algorithm or a
+		 *                                  different ML-DSA parameter set.
+		 */
+		public Builder privateKey(final PrivateKey priv) {
 
-			this.privateKey = privateKey;
+			JWSAlgorithm privateAlgorithm = inferJWSAlgorithmForMLDSA(priv);
+			if (priv != null && privateAlgorithm == null) {
+				if (! "ML-DSA".equalsIgnoreCase(priv.getAlgorithm()) || priv.getEncoded() != null) {
+					throw new IllegalArgumentException("Invalid ML-DSA private key");
+				}
+				privateAlgorithm = alg;
+			}
+			return privateKey(priv, privateAlgorithm);
+		}
+
+
+		/**
+		 * Sets the private key using its already resolved ML-DSA algorithm.
+		 *
+		 * @param priv             The private key, or {@code null} to
+		 *                         clear the private key reference.
+		 * @param privateAlgorithm The private key algorithm, or
+		 *                         {@code null} if there is no private key.
+		 *
+		 * @return This builder.
+		 *
+		 * @throws IllegalArgumentException If the private key algorithm
+		 *                                  differs from the public key's.
+		 */
+		private Builder privateKey(final PrivateKey priv, final JWSAlgorithm privateAlgorithm) {
+
+			if (priv != null) {
+				validateKeyPairAlgorithms(privateAlgorithm, alg);
+				this.privateData = null;
+			}
+			this.priv = priv;
 			return this;
 		}
 
 
-		public Builder keyUse(final KeyUse keyUse) {
+		/**
+		 * Sets the use ({@code use}) of the JWK.
+		 *
+		 * @param use The key use, {@code null} if not specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder keyUse(final KeyUse use) {
 
-			this.keyUse = keyUse;
+			this.use = use;
 			return this;
 		}
 
 
-		public Builder keyOperations(final Set<KeyOperation> keyOps) {
+		/**
+		 * Sets the operations ({@code key_ops}) of the JWK.
+		 *
+		 * @param ops The key operations, {@code null} if not specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder keyOperations(final Set<KeyOperation> ops) {
 
-			this.keyOps = keyOps;
+			this.ops = ops;
 			return this;
 		}
 
 
-		public Builder algorithm(final Algorithm algorithm) {
+		/**
+		 * Checks the requested algorithm against the ML-DSA algorithm
+		 * established when this builder was created.
+		 *
+		 * @param alg The ML-DSA JWS algorithm, or {@code null} to keep
+		 *            the algorithm already established.
+		 *
+		 * @return This builder.
+		 *
+		 * @throws IllegalArgumentException If the algorithm does not
+		 *                                  match the key's algorithm.
+		 */
+		public Builder algorithm(final Algorithm alg) {
 
-			if (algorithm == null) {
-				jwsAlgorithm = null;
-				return this;
+			if (alg != null && (! (alg instanceof JWSAlgorithm) || ! this.alg.equals(alg))) {
+				throw new IllegalArgumentException("The JWS algorithm must match the ML-DSA key algorithm");
 			}
 
-			if (! (algorithm instanceof JWSAlgorithm) || ! JWSAlgorithm.Family.ML_DSA.contains((JWSAlgorithm)algorithm)) {
-				throw new IllegalArgumentException("The algorithm must be an ML-DSA JWS algorithm");
-			}
-
-			jwsAlgorithm = (JWSAlgorithm)algorithm;
 			return this;
 		}
 
 
-		public Builder keyID(final String keyID) {
+		/**
+		 * Sets the ID ({@code kid}) of the JWK.
+		 *
+		 * @param kid The key ID, {@code null} if not specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder keyID(final String kid) {
 
-			this.keyID = keyID;
+			this.kid = kid;
 			return this;
 		}
 
 
-		public Builder x509CertURL(final URI x509CertURL) {
+		/**
+		 * Sets the X.509 certificate URL ({@code x5u}) of the JWK.
+		 *
+		 * @param x5u The X.509 certificate URL, {@code null} if not
+		 *            specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder x509CertURL(final URI x5u) {
 
-			this.x509CertURL = x509CertURL;
+			this.x5u = x5u;
 			return this;
 		}
 
 
-		public Builder x509CertThumbprint(final Base64URL x509CertThumbprint) {
+		/**
+		 * Sets the X.509 certificate SHA-1 thumbprint ({@code x5t}) of
+		 * the JWK.
+		 *
+		 * @param x5t The X.509 certificate SHA-1 thumbprint,
+		 *            {@code null} if not specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder x509CertThumbprint(final Base64URL x5t) {
 
-			this.x509CertThumbprint = x509CertThumbprint;
+			this.x5t = x5t;
 			return this;
 		}
 
 
-		public Builder x509CertSHA256Thumbprint(final Base64URL x509CertSHA256Thumbprint) {
+		/**
+		 * Sets the X.509 certificate SHA-256 thumbprint
+		 * ({@code x5t#S256}) of the JWK.
+		 *
+		 * @param x5t256 The X.509 certificate SHA-256 thumbprint,
+		 *               {@code null} if not specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder x509CertSHA256Thumbprint(final Base64URL x5t256) {
 
-			this.x509CertSHA256Thumbprint = x509CertSHA256Thumbprint;
+			this.x5t256 = x5t256;
 			return this;
 		}
 
 
-		public Builder x509CertChain(final List<Base64> x509CertChain) {
+		/**
+		 * Sets the X.509 certificate chain ({@code x5c}) of the JWK.
+		 * The first certificate's public key must match the JWK.
+		 *
+		 * @param x5c The chain of Base64-encoded DER certificates,
+		 *            {@code null} if not specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder x509CertChain(final List<Base64> x5c) {
 
-			this.x509CertChain = x509CertChain;
+			this.x5c = x5c;
 			return this;
 		}
 
 
-		public Builder expirationTime(final Date expirationTime) {
+		/**
+		 * Sets the expiration time ({@code exp}) of the JWK.
+		 *
+		 * @param exp The expiration time, {@code null} if not
+		 *            specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder expirationTime(final Date exp) {
 
-			this.expirationTime = expirationTime;
+			this.exp = exp;
 			return this;
 		}
 
 
-		public Builder notBeforeTime(final Date notBeforeTime) {
+		/**
+		 * Sets the not-before time ({@code nbf}) of the JWK.
+		 *
+		 * @param nbf The not-before time, {@code null} if not
+		 *            specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder notBeforeTime(final Date nbf) {
 
-			this.notBeforeTime = notBeforeTime;
+			this.nbf = nbf;
 			return this;
 		}
 
 
-		public Builder issueTime(final Date issueTime) {
+		/**
+		 * Sets the issued-at time ({@code iat}) of the JWK.
+		 *
+		 * @param iat The issued-at time, {@code null} if not
+		 *            specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder issueTime(final Date iat) {
 
-			this.issueTime = issueTime;
+			this.iat = iat;
 			return this;
 		}
 
 
-		public Builder keyRevocation(final KeyRevocation keyRevocation) {
+		/**
+		 * Sets the revocation ({@code revoked}) of the JWK.
+		 *
+		 * @param revocation The key revocation, {@code null} if not
+		 *                   specified.
+		 *
+		 * @return This builder.
+		 */
+		public Builder keyRevocation(final KeyRevocation revocation) {
 
-			this.keyRevocation = keyRevocation;
+			this.revocation = revocation;
 			return this;
 		}
 
 
+		/**
+		 * Sets the underlying key store.
+		 *
+		 * @param keyStore Reference to the underlying key store,
+		 *                 {@code null} if none.
+		 *
+		 * @return This builder.
+		 */
 		public Builder keyStore(final KeyStore keyStore) {
 
-			this.keyStore = keyStore;
+			this.ks = keyStore;
 			return this;
 		}
 
 
+		/**
+		 * Builds a new ML-DSA JWK.
+		 *
+		 * @return The ML-DSA JWK.
+		 *
+		 * @throws IllegalArgumentException If the JWK parameters are
+		 *                                  invalid or inconsistent.
+		 */
 		public MLDSAKey build() {
 
-			JWSAlgorithm resolvedAlgorithm = jwsAlgorithm;
-
-			if (resolvedAlgorithm == null) {
-				if (privateKey != null && publicKey != null) {
-					resolvedAlgorithm = inferAndValidateJWSAlgorithmForMLDSA(privateKey, publicKey);
-				} else if (publicKey != null) {
-					resolvedAlgorithm = inferJWSAlgorithmForMLDSAOrThrow(publicKey);
-				} else if (privateKey != null) {
-					resolvedAlgorithm = inferJWSAlgorithmForMLDSAOrThrow(privateKey);
-				} else {
-					throw new IllegalStateException("ML-DSA JWS algorithm must not be null");
-				}
-			}
-
 			return new MLDSAKey(
-				privateKey,
+				priv,
 				privateData,
-				publicKey,
+				pub,
 				publicData,
-				keyUse,
-				keyOps,
-				resolvedAlgorithm,
-				keyID,
-				x509CertURL,
-				x509CertThumbprint,
-				x509CertSHA256Thumbprint,
-				x509CertChain,
-				expirationTime,
-				notBeforeTime,
-				issueTime,
-				keyRevocation,
-				keyStore
+				use,
+				ops,
+				alg,
+				kid,
+				x5u,
+				x5t,
+				x5t256,
+				x5c,
+				exp,
+				nbf,
+				iat,
+				revocation,
+				ks
 			);
 		}
 	}
@@ -1093,12 +1245,11 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			JWSAlgorithm privateAlg = inferJWSAlgorithmForMLDSA(privateKey);
 			if (privateAlg != null) {
 				try {
-					validateKeyPairAlgorithms(privateAlg, algorithm);
+					builder.privateKey(privateKey, privateAlg);
 				} catch (IllegalArgumentException e) {
 					throw new JOSEException("Couldn't load ML-DSA JWK: " + e.getMessage(), e);
 				}
 				ensurePrivateKeyMatchesPublicKey(privateKey, publicKey, algorithm, keyStore.getProvider());
-				builder.privateKey(privateKey);
 			}
 		}
 
@@ -1129,12 +1280,8 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		}
 
 		try {
-			Builder builder = new Builder(publicKey, alg);
-			if (privateKey != null) {
-				validateKeyPairAlgorithms(inferJWSAlgorithmForMLDSAOrThrow(privateKey), alg);
-				builder.privateKey(privateKey);
-			}
-			return builder.build();
+			JWSAlgorithm privateAlg = privateKey == null ? null : inferJWSAlgorithmForMLDSAOrThrow(privateKey);
+			return new Builder(publicKey, alg).privateKey(privateKey, privateAlg).build();
 		} catch (IllegalArgumentException e) {
 			throw new JOSEException("Invalid " + KeyType.AKP.getValue() + " key: " + e.getMessage(), e);
 		}
@@ -1265,7 +1412,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
                                                              final Provider provider)
 		throws JOSEException {
 
-		MLDSAKey key = new Builder(publicKey, algorithm).privateKey(privateKey).build();
+		MLDSAKey key = new Builder(publicKey, algorithm).privateKey(privateKey, algorithm).build();
 
 		try {
 			Signature signer = MLDSA.getSignerAndVerifier(algorithm, provider);
