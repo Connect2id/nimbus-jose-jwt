@@ -584,7 +584,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			byte[] encoded = key == null ? null : key.getEncoded();
 			if (encoded == null || encoded.length == 0) {
 				encoded = new SubjectPublicKeyInfo(
-					new AlgorithmIdentifier(mldsaOID((JWSAlgorithm)getAlgorithm())), publicDataBytes())
+                                        new AlgorithmIdentifier(oidFromAlgorithm((JWSAlgorithm)getAlgorithm())), publicDataBytes())
 					.getEncoded(ASN1Encoding.DER);
 			}
 			PublicKey converted = factory.generatePublic(new X509EncodedKeySpec(encoded));
@@ -1446,7 +1446,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
-	private static ASN1ObjectIdentifier mldsaOID(final JWSAlgorithm alg)
+	private static ASN1ObjectIdentifier oidFromAlgorithm(final JWSAlgorithm alg)
 		throws JOSEException {
 
 		if (JWSAlgorithm.ML_DSA_44.equals(alg)) {
