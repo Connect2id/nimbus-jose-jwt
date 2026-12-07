@@ -129,6 +129,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		private final JWSAlgorithm alg;
 		private String kid;
 		private URI x5u;
+		@Deprecated
 		private Base64URL x5t;
 		private Base64URL x5t256;
 		private List<Base64> x5c;
@@ -362,6 +363,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		 *
 		 * @return This builder.
 		 */
+                @Deprecated
 		public Builder x509CertThumbprint(final Base64URL x5t) {
 
 			this.x5t = x5t;
