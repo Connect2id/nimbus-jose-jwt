@@ -33,6 +33,7 @@ import java.net.URI;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyStore;
+import java.security.KeyStoreSpi;
 import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.PublicKey;
@@ -494,6 +495,24 @@ public class MLDSAKeyTest extends TestCase {
 			}
 		});
 		assertTrue(exception.getMessage().contains("doesn't match"));
+	}
+
+
+	public void testLoadsPublicKeyWhenKeyStorePrivateKeyHasNoParameterSet()
+		throws Exception {
+
+		KeyPair pair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
+		X509Certificate cert = MLDSATestSupport.generateSelfSignedCertificate(JWSAlgorithm.ML_DSA_65, pair);
+		PrivateKey handle = MLDSATestSupport.wrappedPrivateKey(pair.getPrivate(), "ML-DSA", null);
+		KeyStoreSpi spi = mock(KeyStoreSpi.class);
+		when(spi.engineGetCertificate("key")).thenReturn(cert);
+		when(spi.engineGetKey("key", null)).thenReturn(handle);
+		KeyStore keyStore = new KeyStore(spi, MLDSATestSupport.provider(), "test") {};
+		keyStore.load(null, null);
+
+		MLDSAKey jwk = MLDSAKey.load(keyStore, "key", null);
+		assertFalse(jwk.isPrivate());
+		assertTrue(jwk.matches(cert));
 	}
 
 
