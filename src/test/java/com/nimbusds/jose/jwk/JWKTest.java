@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -28,6 +28,7 @@ import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.security.spec.X509EncodedKeySpec;
 import java.text.ParseException;
 import java.util.Collections;
 import java.util.Date;
@@ -37,20 +38,28 @@ import javax.crypto.SecretKey;
 import static org.junit.Assert.assertArrayEquals;
 
 import junit.framework.TestCase;
+import org.bouncycastle.asn1.edec.EdECObjectIdentifiers;
 import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.asn1.x509.KeyUsage;
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.bouncycastle.util.encoders.Hex;
 
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
+import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.jwk.gen.OctetKeyPairGenerator;
 import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jose.util.Base64;
+import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.IOUtils;
 import com.nimbusds.jose.util.X509CertUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -62,7 +71,7 @@ import com.nimbusds.jwt.util.DateUtils;
  * Tests the base JWK class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2024-11-14
+ * @version 2026-12-07
  */
 public class JWKTest extends TestCase {
 	
@@ -134,6 +143,84 @@ public class JWKTest extends TestCase {
 		JWK jwk = JWK.parseFromPEMEncodedX509Cert(pemEncodedCert);
 		validateJWKFromX509Cert(jwk, KeyType.EC);
 		assertEquals(Curve.P_256, ((ECKey)jwk).getCurve());
+	}
+
+
+	private X509Certificate mixedCertificate(final PublicKey subject, final PrivateKey signer, final String signatureAlgorithm)
+		throws Exception {
+
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		X500Name name = new X500Name("CN=subject");
+		JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(name, BigInteger.valueOf(12345),
+			new Date(1700000000000L), new Date(1800000000000L), name, subject);
+		builder.addExtension(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature));
+		return new JcaX509CertificateConverter().setProvider(provider).getCertificate(
+			builder.build(new JcaContentSignerBuilder(signatureAlgorithm).setProvider(provider).build(signer)));
+	}
+
+
+	public void testEdSubjectWithRSASignature() throws Exception {
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		KeyPairGenerator rsa = KeyPairGenerator.getInstance("RSA");
+		rsa.initialize(2048);
+		KeyPair signer = rsa.generateKeyPair();
+		for (Curve curve : new Curve[]{Curve.Ed25519, Curve.Ed448}) {
+			byte[] raw = curve.equals(Curve.Ed25519) ?
+				new Base64URL("11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo").decode() :
+				Hex.decode("5fd7449b59b461fd2ce787ec616ad46a1da1342485a70e1f8a0ea75d80e96778edf124769b46c7061bd6783df1e50f6cd1fa1abeafe8256180");
+			PublicKey subject = KeyFactory.getInstance(curve.getName(), provider).generatePublic(new X509EncodedKeySpec(
+				new SubjectPublicKeyInfo(new AlgorithmIdentifier(curve.equals(Curve.Ed25519) ?
+					EdECObjectIdentifiers.id_Ed25519 : EdECObjectIdentifiers.id_Ed448), raw).getEncoded()));
+			X509Certificate cert = mixedCertificate(subject, signer.getPrivate(), "SHA256withRSA");
+			cert.verify(signer.getPublic());
+			OctetKeyPair jwk = (OctetKeyPair)JWK.parse(cert);
+			assertEquals(curve, jwk.getCurve());
+			assertArrayEquals(raw, jwk.getDecodedX());
+			assertEquals(KeyType.OKP, jwk.getKeyType());
+			assertFalse(jwk.isPrivate());
+			assertNull(jwk.getAlgorithm());
+			assertEquals(KeyUse.SIGNATURE, jwk.getKeyUse());
+			assertEquals("12345", jwk.getKeyID());
+			assertEquals(Collections.singletonList(Base64.encode(cert.getEncoded())), jwk.getX509CertChain());
+			assertEquals(Base64URL.encode(MessageDigest.getInstance("SHA-256").digest(cert.getEncoded())), jwk.getX509CertSHA256Thumbprint());
+			assertEquals(cert.getNotBefore(), jwk.getNotBeforeTime());
+			assertEquals(cert.getNotAfter(), jwk.getExpirationTime());
+			assertEquals(jwk, JWK.parse(jwk.toJSONString()));
+			String pem = "-----BEGIN CERTIFICATE-----\n" + Base64.encode(cert.getEncoded()) + "\n-----END CERTIFICATE-----";
+			assertEquals(jwk, JWK.parseFromPEMEncodedX509Cert(pem));
+		}
+	}
+
+
+	public void testRSAAndECSubjectsWithEdSignature() throws Exception {
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		KeyPair signer = KeyPairGenerator.getInstance("Ed25519", provider).generateKeyPair();
+		for (String algorithm : new String[]{"RSA", "EC"}) {
+			KeyPairGenerator generator = KeyPairGenerator.getInstance(algorithm);
+			generator.initialize(algorithm.equals("RSA") ? 2048 : 256);
+			X509Certificate cert = mixedCertificate(generator.generateKeyPair().getPublic(), signer.getPrivate(), "Ed25519");
+			cert.verify(signer.getPublic(), provider);
+			JWK jwk = JWK.parse(cert);
+			assertEquals(algorithm.equals("RSA") ? KeyType.RSA : KeyType.EC, jwk.getKeyType());
+			assertEquals(KeyUse.SIGNATURE, jwk.getKeyUse());
+			assertEquals("12345", jwk.getKeyID());
+			String pem = "-----BEGIN CERTIFICATE-----\n" + Base64.encode(cert.getEncoded()) + "\n-----END CERTIFICATE-----";
+			assertEquals(jwk, JWK.parseFromPEMEncodedX509Cert(pem));
+		}
+	}
+
+
+	public void testUnsupportedCertificateSubject() throws Exception {
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		KeyPair subject = KeyPairGenerator.getInstance("X25519", provider).generateKeyPair();
+		KeyPair signer = KeyPairGenerator.getInstance("Ed25519", provider).generateKeyPair();
+		X509Certificate cert = mixedCertificate(subject.getPublic(), signer.getPrivate(), "Ed25519");
+		try {
+			JWK.parse(cert);
+			fail("Expected unsupported subject key to be rejected");
+		} catch (JOSEException expected) {
+			assertNotNull(expected.getMessage());
+		}
 	}
 	
 	

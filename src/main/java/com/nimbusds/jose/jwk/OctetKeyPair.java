@@ -31,9 +31,12 @@ import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.PublicKey;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
@@ -1212,6 +1215,61 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		throws ParseException {
 		
 		return parse(JSONObjectUtils.parse(s));
+	}
+
+
+	/**
+	 * Parses an Ed25519 or Ed448 subject public key from an X.509 certificate.
+	 * The certificate and its signature are not validated; the signature
+	 * algorithm does not determine the subject key curve.
+	 *
+	 * @param cert The certificate. Must not be {@code null}.
+	 *
+	 * @return The public OKP JWK with certificate metadata.
+	 *
+	 * @throws JOSEException If parsing or encoding fails.
+	 */
+	public static OctetKeyPair parse(final X509Certificate cert)
+		throws JOSEException {
+
+		try {
+			PublicKey publicKey = cert.getPublicKey();
+			byte[] encoded = publicKey == null ? null : publicKey.getEncoded();
+			if (encoded == null || encoded.length < 12 ||
+				encoded[0] != 0x30 || (encoded[1] & 0xff) != encoded.length - 2 ||
+				encoded[2] != 0x30 || encoded[3] != 0x05 ||
+				encoded[4] != 0x06 || encoded[5] != 0x03 ||
+				encoded[6] != 0x2b || encoded[7] != 0x65 ||
+				encoded[9] != 0x03 || (encoded[10] & 0xff) != encoded.length - 11 ||
+				encoded[11] != 0) {
+				throw new JOSEException("Invalid RFC 8410 subject public key encoding");
+			}
+			Curve curve;
+			int length;
+			if (encoded[8] == 0x70) {
+				curve = Curve.Ed25519;
+				length = 32;
+			} else if (encoded[8] == 0x71) {
+				curve = Curve.Ed448;
+				length = 57;
+			} else {
+				throw new JOSEException("Unsupported RFC 8410 subject public key OID");
+			}
+			if (encoded.length != length + 12) {
+				throw new JOSEException("Invalid public key length for curve " + curve);
+			}
+			byte[] certificateBytes = cert.getEncoded();
+			return new Builder(curve, Base64URL.encode(Arrays.copyOfRange(encoded, 12, encoded.length)))
+				.keyUse(KeyUse.from(cert))
+				.keyID(cert.getSerialNumber().toString(10))
+				.x509CertChain(Collections.singletonList(Base64.encode(certificateBytes)))
+				.x509CertSHA256Thumbprint(Base64URL.encode(MessageDigest.getInstance("SHA-256").digest(certificateBytes)))
+				.expirationTime(cert.getNotAfter())
+				.notBeforeTime(cert.getNotBefore())
+				.build();
+		} catch (CertificateEncodingException | NoSuchAlgorithmException | RuntimeException e) {
+			throw new JOSEException("Couldn't parse X.509 certificate: " + e.getMessage(), e);
+		}
 	}
 	
 	

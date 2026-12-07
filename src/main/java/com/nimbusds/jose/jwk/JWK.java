@@ -837,11 +837,13 @@ public abstract class JWK implements Serializable {
 	
 	
 	/**
-	 * Parses a public {@link RSAKey RSA} or {@link ECKey EC JWK} from the
-	 * specified X.509 certificate. Requires BouncyCastle.
+	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or Ed25519 or
+	 * Ed448 {@link OctetKeyPair} JWK from the specified X.509 certificate.
+	 * The subject public key determines the JWK type, independently of the
+	 * certificate signature algorithm. EC parsing requires BouncyCastle.
 	 *
-	 * <p><strong>Important:</strong> The X.509 certificate is not
-	 * validated!
+	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
+	 * signature is validated!
 	 *
 	 * <p>Sets the following JWK parameters:
 	 *
@@ -852,11 +854,12 @@ public abstract class JWK implements Serializable {
 	 *     <li>The JWK ID from the X.509 serial number (in base 10).
 	 *     <li>The JWK X.509 certificate chain (this certificate only).
 	 *     <li>The JWK X.509 certificate SHA-256 thumbprint.
+	 *     <li>The certificate validity dates as expiration and not-before times.
 	 * </ul>
 	 *
 	 * @param cert The X.509 certificate. Must not be {@code null}.
 	 *
-	 * @return The public RSA or EC JWK.
+	 * @return The public RSA, EC, or EdDSA Octet Key Pair JWK.
 	 *
 	 * @throws JOSEException If parsing failed.
 	 */
@@ -868,17 +871,19 @@ public abstract class JWK implements Serializable {
 		} else if (cert.getPublicKey() instanceof ECPublicKey) {
 			return ECKey.parse(cert);
 		} else {
-			throw new JOSEException("Unsupported public key algorithm: " + cert.getPublicKey().getAlgorithm());
+			return OctetKeyPair.parse(cert);
 		}
 	}
 	
 	
 	/**
-	 * Parses a public {@link RSAKey RSA} or {@link ECKey EC JWK} from the
-	 * specified PEM-encoded X.509 certificate. Requires BouncyCastle.
+	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or Ed25519 or
+	 * Ed448 {@link OctetKeyPair} JWK from the specified PEM-encoded X.509
+	 * certificate. The subject public key determines the JWK type, independently
+	 * of the certificate signature algorithm. EC parsing requires BouncyCastle.
 	 *
-	 * <p><strong>Important:</strong> The X.509 certificate is not
-	 * validated!
+	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
+	 * signature is validated!
 	 *
 	 * <p>Sets the following JWK parameters:
 	 *
@@ -889,12 +894,13 @@ public abstract class JWK implements Serializable {
 	 *     <li>The JWK ID from the X.509 serial number (in base 10).
 	 *     <li>The JWK X.509 certificate chain (this certificate only).
 	 *     <li>The JWK X.509 certificate SHA-256 thumbprint.
+	 *     <li>The certificate validity dates as expiration and not-before times.
 	 * </ul>
 	 *
 	 * @param pemEncodedCert The PEM-encoded X.509 certificate. Must not be
 	 *                       {@code null}.
 	 *
-	 * @return The public RSA or EC JWK.
+	 * @return The public RSA, EC, or EdDSA Octet Key Pair JWK.
 	 *
 	 * @throws JOSEException If parsing failed.
 	 */
