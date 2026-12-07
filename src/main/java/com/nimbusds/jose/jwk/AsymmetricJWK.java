@@ -73,11 +73,13 @@ public interface AsymmetricJWK {
 	 * Returns {@code true} if the public key material of this JWK matches
 	 * the public subject key info of the specified X.509 certificate.
 	 *
-	 * @param cert The X.509 certificate. Must not be {@code null}.
-	 *
-	 * @return {@code true} if the public key material of this JWK matches
-	 *         the public subject key info of the specified X.509
-	 *         certificate, else {@code false}.
+         * @see <a href="https://www.rfc-editor.org/rfc/rfc7517.html#section-4.7">RFC 7517, Section 4.7 (X.509 Certificate Chain)</a>
+         *
+         * @param cert The X.509 certificate. Must not be {@code null}.
+         *
+         * @return {@code true} if the public key material of this JWK matches
+         *         the public subject key info of the specified X.509
+         *         certificate, else {@code false}.
 	 */
 	boolean matches(X509Certificate cert);
 }
