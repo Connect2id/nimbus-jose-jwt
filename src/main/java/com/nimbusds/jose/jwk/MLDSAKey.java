@@ -1269,7 +1269,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 		try {
 			Signature signer = MLDSA.getSignerAndVerifier(algorithm, provider);
-			signer.initSign(key.toKeyPair(provider).getPrivate());
+			signer.initSign(key.toPrivateKey(provider));
 			signer.update(KEY_PAIR_VALIDATION_INPUT);
 			byte[] signature = signer.sign();
 
