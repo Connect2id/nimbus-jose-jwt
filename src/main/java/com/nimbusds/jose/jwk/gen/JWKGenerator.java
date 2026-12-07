@@ -18,12 +18,6 @@
 package com.nimbusds.jose.jwk.gen;
 
 
-import java.security.KeyStore;
-import java.security.Provider;
-import java.security.SecureRandom;
-import java.util.Date;
-import java.util.Set;
-
 import com.nimbusds.jose.Algorithm;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.JWK;
@@ -31,13 +25,17 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyOperation;
 import com.nimbusds.jose.jwk.KeyUse;
 
+import java.security.*;
+import java.util.Date;
+import java.util.Set;
+
 
 /**
  * Abstract JWK generator.
  *
  * @author Vladimir Dzhuvinov
  * @author Justin Cranford
- * @version 2024-12-15
+ * @version 2026-12-07
  */
 public abstract class JWKGenerator<T extends JWK> {
 	
@@ -231,9 +229,9 @@ public abstract class JWKGenerator<T extends JWK> {
 	
 	
 	/**
-	 * Sets the underlying key store. Overrides the {@link #provider JCA
-	 * provider} is set. Note, some JWK generators may not use the JCA key
-	 * store API.
+	 * Sets the underlying key store. Its provider takes precedence over
+	 * the explicitly configured JCA provider. Some JWK generators may
+	 * not use the JCA key store API.
 	 *
 	 * @param keyStore Reference to the underlying key store,
 	 *                 {@code null} if none.
@@ -275,6 +273,32 @@ public abstract class JWKGenerator<T extends JWK> {
 	}
 	
 	
+	/**
+	 * Creates a JCA key pair generator using the key store's provider,
+	 * the explicitly configured provider, or the JCA provider search,
+	 * in that order.
+	 *
+	 * @param algorithm The JCA key pair generation algorithm.
+	 *
+	 * @return The key pair generator.
+	 *
+	 * @throws NoSuchAlgorithmException If the algorithm is unavailable
+	 *                                  from the selected provider or
+	 *                                  through the JCA provider search.
+	 */
+	KeyPairGenerator createKeyPairGenerator(final String algorithm)
+		throws NoSuchAlgorithmException {
+
+		if (keyStore != null) {
+			return KeyPairGenerator.getInstance(algorithm, keyStore.getProvider());
+		}
+		if (provider != null) {
+			return KeyPairGenerator.getInstance(algorithm, provider);
+		}
+		return KeyPairGenerator.getInstance(algorithm);
+	}
+
+
 	/**
 	 * Generates the JWK according to the set parameters.
 	 *

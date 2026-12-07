@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd and contributors.
+ * Copyright 2012-2026, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,13 +18,13 @@
 package com.nimbusds.jose.jwk.gen;
 
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.jwk.RSAKey;
+
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.RSAPublicKey;
-
-import com.nimbusds.jose.JOSEException;
-import com.nimbusds.jose.jwk.RSAKey;
 
 
 /**
@@ -32,7 +32,7 @@ import com.nimbusds.jose.jwk.RSAKey;
  *
  * @author Vladimir Dzhuvinov
  * @author Justin Cranford
- * @version 2024-12-15
+ * @version 2026-12-07
  */
 public class RSAKeyGenerator extends JWKGenerator<RSAKey> {
 	
@@ -82,16 +82,9 @@ public class RSAKeyGenerator extends JWKGenerator<RSAKey> {
 	public RSAKey generate()
 		throws JOSEException {
 		
-		KeyPairGenerator generator;
+		final KeyPairGenerator generator;
 		try {
-			if (keyStore != null) {
-				// For PKCS#11
-				generator = KeyPairGenerator.getInstance("RSA", keyStore.getProvider());
-			} else if (provider != null) {
-				generator = KeyPairGenerator.getInstance("RSA", provider);
-			} else {
-				generator = KeyPairGenerator.getInstance("RSA");
-			}
+			generator = createKeyPairGenerator("RSA");
 			if (secureRandom != null) {
 				generator.initialize(size, secureRandom);
 			} else {

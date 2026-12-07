@@ -45,7 +45,7 @@ import java.util.Objects;
  *
  * @author Vladimir Dzhuvinov
  * @author Justin Cranford
- * @version 2024-12-15
+ * @version 2026-12-07
  */
 public class ECKeyGenerator extends JWKGenerator<ECKey> {
 	
@@ -72,16 +72,9 @@ public class ECKeyGenerator extends JWKGenerator<ECKey> {
 		
 		ECParameterSpec ecSpec = crv.toECParameterSpec();
 		
-		KeyPairGenerator generator;
+		final KeyPairGenerator generator;
 		try {
-			if (keyStore != null) {
-				// For PKCS#11
-				generator = KeyPairGenerator.getInstance("EC", keyStore.getProvider());
-			} else if (provider != null) {
-				generator = KeyPairGenerator.getInstance("EC", provider);
-			} else {
-				generator = KeyPairGenerator.getInstance("EC");
-			}
+			generator = createKeyPairGenerator("EC");
 			if (secureRandom != null) {
 				generator.initialize(ecSpec, secureRandom);
 			} else {

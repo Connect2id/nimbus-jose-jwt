@@ -24,7 +24,10 @@ import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import org.bouncycastle.jcajce.spec.MLDSAParameterSpec;
 
-import java.security.*;
+import java.security.InvalidAlgorithmParameterException;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
 import java.security.spec.AlgorithmParameterSpec;
 import java.util.Objects;
 
@@ -87,14 +90,11 @@ public class MLDSAKeyGenerator extends JWKGenerator<MLDSAKey> {
 	public MLDSAKey generate()
 		throws JOSEException {
 
-		final Provider resolvedProvider = keyStore != null ? keyStore.getProvider() : provider;
 		final AlgorithmParameterSpec parameterSpec = toParameterSpec(alg);
 
 		final KeyPairGenerator generator;
 		try {
-			generator = resolvedProvider != null ?
-				KeyPairGenerator.getInstance("ML-DSA", resolvedProvider) :
-				KeyPairGenerator.getInstance("ML-DSA");
+			generator = createKeyPairGenerator("ML-DSA");
 			if (secureRandom != null) {
 				generator.initialize(parameterSpec, secureRandom);
 			} else {
