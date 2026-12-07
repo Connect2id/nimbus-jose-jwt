@@ -339,9 +339,15 @@ public class MLDSAKeyTest extends TestCase {
 			MLDSAKey original = new MLDSAKey.Builder(keyPair.getPublic())
 				.privateKey(keyPair.getPrivate())
 				.build();
+			KeyPair converted = original.toKeyPair(provider);
+			assertEquals(keyPair.getPublic(), converted.getPublic());
+			assertEquals(keyPair.getPrivate(), converted.getPrivate());
 			MLDSAKey parsedPrivate = MLDSAKey.parse(original.toJSONString());
 			MLDSAKey parsedPublic = MLDSAKey.parse(original.toPublicJWK().toJSONString());
 
+			assertEquals(keyPair.getPublic(), parsedPrivate.toKeyPair(provider).getPublic());
+			assertEquals(keyPair.getPublic(), parsedPublic.toPublicKey(provider));
+			assertNull(parsedPublic.toPrivateKey(provider));
 			assertEquals(algorithm, parsedPrivate.getAlgorithm());
 			assertEquals(original, parsedPrivate);
 			assertEquals(original.computeThumbprint(), parsedPublic.computeThumbprint());
@@ -513,6 +519,27 @@ public class MLDSAKeyTest extends TestCase {
 		assertEquals("1", mldsaKey.getKeyID());
 		assertTrue(mldsaKey.isPrivate());
 		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.getAlgorithm());
+	}
+
+
+	public void testLoadsFromJDKPKCS12KeyStore() throws Exception {
+
+		KeyStore keyStore = KeyStore.getInstance("PKCS12", "SUN");
+		char[] pin = "test-password".toCharArray();
+		keyStore.load(null, pin);
+
+		JWSAlgorithm algorithm = JWSAlgorithm.ML_DSA_65;
+		KeyPair keyPair = MLDSATestSupport.generateKeyPair(algorithm);
+		X509Certificate cert = MLDSATestSupport.generateSelfSignedCertificate(algorithm, keyPair);
+		MLDSAKey original = MLDSATestSupport.privateJWK(keyPair);
+		PrivateKey privateKey = original.toPrivateKey(keyStore.getProvider());
+		keyStore.setKeyEntry("ml-dsa", privateKey, pin, new Certificate[]{cert});
+
+		MLDSAKey loaded = MLDSAKey.load(keyStore, "ml-dsa", pin);
+		assertTrue(loaded.isPrivate());
+		assertEquals("ml-dsa", loaded.getKeyID());
+		assertTrue(loaded.matches(cert));
+		assertEquals(original.getPriv(), loaded.getPriv());
 	}
 
 

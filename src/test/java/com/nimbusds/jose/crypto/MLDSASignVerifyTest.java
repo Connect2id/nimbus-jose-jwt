@@ -45,6 +45,7 @@ import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.PublicKey;
 import java.security.SecureRandom;
+import java.security.Security;
 import java.security.Signature;
 import java.security.SignatureException;
 import java.security.SignatureSpi;
@@ -77,6 +78,25 @@ public class MLDSASignVerifyTest extends TestCase {
 
 			Base64URL signature = signer.sign(header, signingInput);
 			assertTrue(verifier.verify(header, signingInput, signature));
+		}
+	}
+
+
+	public void testSignVerifyWithExplicitJDKProvider() throws Exception {
+
+		Provider provider = Security.getProvider("SUN");
+		assertNotNull("The SUN JCA provider is required", provider);
+
+		for (JWSAlgorithm algorithm : MLDSATestSupport.ALGORITHMS) {
+			MLDSAKey original = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(algorithm));
+			MLDSASigner signer = new MLDSASigner(MLDSAKey.parse(original.toJSONObject()));
+			MLDSAVerifier verifier = new MLDSAVerifier(MLDSAKey.parse(original.toPublicJWK().toJSONObject()));
+			signer.getJCAContext().setProvider(provider);
+			verifier.getJCAContext().setProvider(provider);
+
+			JWSObject jws = new JWSObject(new JWSHeader.Builder(algorithm).build(), new Payload("ML-DSA"));
+			jws.sign(signer);
+			assertTrue(algorithm.getName(), jws.verify(verifier));
 		}
 	}
 

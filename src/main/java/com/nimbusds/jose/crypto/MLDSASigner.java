@@ -302,14 +302,8 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 				jcaContextProvider != null ?
 					jcaContextProvider :
 					privateKey.getKeyStore() != null ? privateKey.getKeyStore().getProvider() : null;
-			final PrivateKey signingKey = privateKey.toPrivateKey();
-
 			final Signature signer = MLDSA.getSignerAndVerifier(alg, provider);
-			signer.initSign(
-				signingKey != null && signingKey.getEncoded() == null ?
-					signingKey :
-					privateKey.toPrivateKey(provider),
-				getJCAContext().getSecureRandom());
+			signer.initSign(privateKey.toPrivateKey(provider), getJCAContext().getSecureRandom());
 			return signer;
 
 		} catch (InvalidKeyException e) {

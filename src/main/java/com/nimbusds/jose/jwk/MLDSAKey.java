@@ -27,17 +27,19 @@ import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.ByteUtils;
 import com.nimbusds.jose.util.JSONObjectUtils;
+import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.bc.BCObjectIdentifiers;
 import org.bouncycastle.asn1.nist.NISTObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.jcajce.interfaces.MLDSAPrivateKey;
 import org.bouncycastle.jcajce.interfaces.MLDSAPublicKey;
 import org.bouncycastle.jcajce.spec.MLDSAParameterSpec;
 import org.bouncycastle.jcajce.spec.MLDSAPrivateKeySpec;
-import org.bouncycastle.jcajce.spec.MLDSAPublicKeySpec;
 
+import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -572,7 +574,28 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public PublicKey toPublicKey(final Provider provider)
 		throws JOSEException {
 
-		return toMLDSAPublicKey(provider);
+		PublicKey key = publicKey;
+		if (provider == null && key instanceof MLDSAPublicKey) {
+			return key;
+		}
+
+		try {
+			KeyFactory factory = KeyFactory.getInstance("ML-DSA", resolveJCAProvider(provider));
+			byte[] encoded = key == null ? null : key.getEncoded();
+			if (encoded == null || encoded.length == 0) {
+				encoded = new SubjectPublicKeyInfo(
+					new AlgorithmIdentifier(mldsaOID((JWSAlgorithm)getAlgorithm())), publicDataBytes())
+					.getEncoded(ASN1Encoding.DER);
+			}
+			PublicKey converted = factory.generatePublic(new X509EncodedKeySpec(encoded));
+			if (provider == null) {
+				publicKey = converted;
+			}
+			return converted;
+		} catch (GeneralSecurityException | IOException |
+			IllegalArgumentException | IllegalStateException | ProviderException e) {
+			throw new JOSEException(e);
+		}
 	}
 
 
@@ -597,15 +620,24 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public PrivateKey toPrivateKey(final Provider provider)
 		throws JOSEException {
 
-		if (! isPrivate()) {
-			return null;
+		PrivateKey key = privateKey;
+		if (key == null || (provider == null && key instanceof MLDSAPrivateKey)) {
+			return key;
 		}
 
 		try {
-			if (privateKey.getEncoded() == null) {
-				return privateKey;
+			byte[] encoded = key.getEncoded();
+			if (encoded == null) {
+				return key;
 			}
-			return toMLDSAPrivateKey(provider);
+			KeyFactory factory = KeyFactory.getInstance("ML-DSA", resolveJCAProvider(provider));
+			PrivateKey converted = factory.generatePrivate(new PKCS8EncodedKeySpec(encoded));
+			if (provider == null) {
+				privateKey = converted;
+			}
+			return converted;
+		} catch (GeneralSecurityException e) {
+			throw new JOSEException(e);
 		} catch (IllegalArgumentException | IllegalStateException | ProviderException e) {
 			throw new JOSEException("Couldn't convert ML-DSA private key", e);
 		}
@@ -719,116 +751,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public int size() {
 
 		return ByteUtils.bitLength(publicDataBytes());
-	}
-
-
-
-	/**
-	 * Returns the ML-DSA private key.
-	 *
-	 * @param provider The JCA provider to use, {@code null} to use
-	 *                 BouncyCastle.
-	 *
-	 * @return The ML-DSA private key.
-	 *
-	 * @throws JOSEException If the key cannot be obtained.
-	 */
-	private MLDSAPrivateKey toMLDSAPrivateKey(final Provider provider)
-		throws JOSEException {
-
-		PrivateKey mldsaPrivateKey = privateKey;
-		if (provider == null && mldsaPrivateKey instanceof MLDSAPrivateKey) {
-			return (MLDSAPrivateKey)mldsaPrivateKey;
-		}
-
-		Provider jcaProvider = resolveJCAProvider(provider);
-
-		try {
-			KeyFactory keyFactory = KeyFactory.getInstance("ML-DSA", jcaProvider);
-
-			byte[] encoded = mldsaPrivateKey.getEncoded();
-			if (encoded != null && encoded.length > 0) {
-				mldsaPrivateKey = keyFactory.generatePrivate(new PKCS8EncodedKeySpec(encoded));
-			}
-
-			if (mldsaPrivateKey instanceof MLDSAPrivateKey) {
-				if (provider == null) {
-					privateKey = mldsaPrivateKey;
-				}
-
-				return (MLDSAPrivateKey)mldsaPrivateKey;
-			}
-
-			throw new JOSEException(
-				"Provider returned unsupported ML-DSA private key implementation: " +
-					mldsaPrivateKey.getClass().getName()
-			);
-
-		} catch (InvalidKeySpecException | NoSuchAlgorithmException e) {
-			throw new JOSEException(e);
-		}
-	}
-
-
-
-
-	/**
-	 * Returns the ML-DSA public key.
-	 *
-	 * @param provider The JCA provider to use, {@code null} to use
-	 *                 BouncyCastle.
-	 *
-	 * @return The ML-DSA public key.
-	 *
-	 * @throws JOSEException If the key cannot be obtained.
-	 */
-	private MLDSAPublicKey toMLDSAPublicKey(final Provider provider)
-		throws JOSEException {
-
-		PublicKey mldsaPublicKey = publicKey;
-		if (provider == null && mldsaPublicKey instanceof MLDSAPublicKey) {
-			return (MLDSAPublicKey)mldsaPublicKey;
-		}
-
-		Provider jcaProvider = resolveJCAProvider(provider);
-
-		try {
-			KeyFactory keyFactory = KeyFactory.getInstance("ML-DSA", jcaProvider);
-
-			if (mldsaPublicKey != null) {
-				byte[] encoded = mldsaPublicKey.getEncoded();
-
-				if (encoded != null && encoded.length > 0) {
-					// Same rationale as the private-key branch above: generic /
-					// wrapped JCA keys should still round-trip via their canonical
-					// X.509 SubjectPublicKeyInfo encoding.
-					mldsaPublicKey = keyFactory.generatePublic(new X509EncodedKeySpec(encoded));
-				}
-			}
-
-			if (mldsaPublicKey == null) {
-				mldsaPublicKey = keyFactory.generatePublic(
-					new MLDSAPublicKeySpec(mldsaParameterSpec((JWSAlgorithm)getAlgorithm()), publicDataBytes())
-				);
-			}
-
-			if (mldsaPublicKey instanceof MLDSAPublicKey) {
-				if (provider == null) {
-					publicKey = mldsaPublicKey;
-				}
-
-				return (MLDSAPublicKey)mldsaPublicKey;
-			}
-
-			throw new JOSEException(
-				"Provider returned unsupported ML-DSA public key implementation: " +
-					mldsaPublicKey.getClass().getName()
-			);
-
-		} catch (InvalidKeySpecException | NoSuchAlgorithmException |
-			IllegalArgumentException | IllegalStateException | ProviderException e) {
-			throw new JOSEException(e);
-		}
 	}
 
 
@@ -1276,8 +1198,8 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		}
 		try {
 			return MessageDigest.isEqual(
-				toMLDSAPrivateKey(null).getPrivateData(),
-				that.toMLDSAPrivateKey(null).getPrivateData());
+				((MLDSAPrivateKey)toPrivateKey()).getPrivateData(),
+				((MLDSAPrivateKey)that.toPrivateKey()).getPrivateData());
 		} catch (JOSEException e) {
 			throw new IllegalStateException("Unable to compare ML-DSA private keys", e);
 		}
@@ -1521,6 +1443,22 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		}
 
 		return null;
+	}
+
+
+	private static ASN1ObjectIdentifier mldsaOID(final JWSAlgorithm alg)
+		throws JOSEException {
+
+		if (JWSAlgorithm.ML_DSA_44.equals(alg)) {
+			return NISTObjectIdentifiers.id_ml_dsa_44;
+		}
+		if (JWSAlgorithm.ML_DSA_65.equals(alg)) {
+			return NISTObjectIdentifiers.id_ml_dsa_65;
+		}
+		if (JWSAlgorithm.ML_DSA_87.equals(alg)) {
+			return NISTObjectIdentifiers.id_ml_dsa_87;
+		}
+		throw new JOSEException("Unsupported JWS algorithm: " + alg.getName());
 	}
 
 
