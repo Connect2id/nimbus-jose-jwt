@@ -920,8 +920,15 @@ public abstract class JWK implements Serializable {
 		} else if (publicKey instanceof ECPublicKey) {
 			return ECKey.parse(cert);
 		}
+		OctetKeyPair edJWK = OctetKeyPair.parseIfEdDSA(cert, publicKey);
+		if (edJWK != null) {
+			return edJWK;
+		}
 		MLDSAKey mldsaJWK = MLDSAKey.parseIfMLDSA(cert, publicKey);
-		return mldsaJWK != null ? mldsaJWK : OctetKeyPair.parse(cert, publicKey);
+		if (mldsaJWK != null) {
+			return mldsaJWK;
+		}
+		throw new JOSEException("Unsupported X.509 certificate subject public key");
 	}
 	
 	

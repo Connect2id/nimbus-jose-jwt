@@ -1275,6 +1275,35 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	static OctetKeyPair parse(final X509Certificate cert, final PublicKey publicKey)
 		throws JOSEException {
 
+		return parse(cert, publicKey, true);
+	}
+
+
+	/**
+	 * Parses a public EdDSA JWK using the subject public key already
+	 * obtained from the X.509 certificate.
+	 *
+	 * @param cert      The X.509 certificate.
+	 * @param publicKey The certificate's subject public key.
+	 *
+	 * @return The public EdDSA JWK, or {@code null} if the subject public
+	 *         key encoding does not identify an Ed25519 or Ed448 key.
+	 *
+	 * @throws JOSEException If reading the subject public key encoding
+	 *                       failed or parsing failed for a recognised EdDSA key.
+	 */
+	static OctetKeyPair parseIfEdDSA(final X509Certificate cert, final PublicKey publicKey)
+		throws JOSEException {
+
+		return parse(cert, publicKey, false);
+	}
+
+
+	private static OctetKeyPair parse(final X509Certificate cert,
+					 final PublicKey publicKey,
+					 final boolean requireEdDSA)
+		throws JOSEException {
+
 		try {
 			byte[] encoded = publicKey == null ? null : publicKey.getEncoded();
 			if (encoded == null || encoded.length < 12 ||
@@ -1284,6 +1313,9 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 				encoded[6] != 0x2b || encoded[7] != 0x65 ||
 				encoded[9] != 0x03 || (encoded[10] & 0xff) != encoded.length - 11 ||
 				encoded[11] != 0) {
+				if (! requireEdDSA) {
+					return null;
+				}
 				throw new JOSEException("Invalid RFC 8410 subject public key encoding");
 			}
 			Curve curve;
@@ -1296,6 +1328,9 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 				curve = Curve.Ed448;
 				length = 57;
 			} else {
+				if (! requireEdDSA) {
+					return null;
+				}
 				throw new JOSEException("Unsupported RFC 8410 subject public key OID: " + oid);
 			}
 			if (encoded.length != length + 12) {
@@ -1351,8 +1386,9 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 
 
 	/**
-	 * Loads an Ed25519 or Ed448 JWK using the certificate and subject
-	 * public key already obtained for the alias.
+	 * Loads an EdDSA JWK using the certificate and subject public key
+	 * already obtained for the alias. Retrieves the private key only
+	 * after recognising an Ed25519 or Ed448 subject public key.
 	 *
 	 * @param keyStore  The key store.
 	 * @param alias     The key store alias.
@@ -1360,19 +1396,23 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	 * @param cert      The X.509 certificate for the alias.
 	 * @param publicKey The certificate's subject public key.
 	 *
-	 * @return The public or private Ed25519 or Ed448 JWK.
+	 * @return The public or private EdDSA JWK, or {@code null} if the
+	 *         subject public key encoding does not identify an Ed25519
+	 *         or Ed448 key.
 	 *
 	 * @throws KeyStoreException On a key store exception.
-	 * @throws JOSEException     If certificate parsing or key loading failed.
+	 * @throws JOSEException     If reading the subject public key encoding
+	 *                           failed or loading a recognised EdDSA key failed.
 	 */
-	static OctetKeyPair load(final KeyStore keyStore,
-				  final String alias,
-				  final char[] pin,
-				  final X509Certificate cert,
-				  final PublicKey publicKey)
+	static OctetKeyPair loadIfEdDSA(final KeyStore keyStore,
+					final String alias,
+					final char[] pin,
+					final X509Certificate cert,
+					final PublicKey publicKey)
 		throws KeyStoreException, JOSEException {
 
-		return load(keyStore, alias, pin, parse(cert, publicKey));
+		OctetKeyPair publicJWK = parseIfEdDSA(cert, publicKey);
+		return publicJWK == null ? null : load(keyStore, alias, pin, publicJWK);
 	}
 
 

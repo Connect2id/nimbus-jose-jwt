@@ -1032,16 +1032,16 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 
 	/**
-	 * Parses an ML-DSA JWK using the subject public key already obtained
-	 * from the certificate.
+	 * Parses a public ML-DSA JWK using the subject public key already
+	 * obtained from the X.509 certificate.
 	 *
 	 * @param cert      The X.509 certificate.
 	 * @param publicKey The certificate's subject public key.
 	 *
-	 * @return The public ML-DSA JWK, or {@code null} if the public key's
-	 *         ML-DSA algorithm cannot be determined.
+	 * @return The public ML-DSA JWK, or {@code null} if the subject public
+	 *         key cannot be identified as a supported ML-DSA key.
 	 *
-	 * @throws JOSEException If parsing a recognised ML-DSA key failed.
+	 * @throws JOSEException If parsing failed for a recognised ML-DSA key.
 	 */
 	static MLDSAKey parseIfMLDSA(final X509Certificate cert, final PublicKey publicKey)
 		throws JOSEException {

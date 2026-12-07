@@ -654,11 +654,14 @@ public class JWKSet implements Serializable {
 			} else if (cert instanceof X509Certificate) {
 				try {
 					X509Certificate x509Cert = (X509Certificate)cert;
+					OctetKeyPair edJWK = OctetKeyPair.loadIfEdDSA(keyStore, keyAlias, keyPassword, x509Cert, certPublicKey);
+					if (edJWK != null) {
+						jwks.add(edJWK);
+						continue;
+					}
 					MLDSAKey mldsaJWK = MLDSAKey.loadIfMLDSA(keyStore, keyAlias, keyPassword, x509Cert, certPublicKey);
 					if (mldsaJWK != null) {
 						jwks.add(mldsaJWK);
-					} else {
-						jwks.add(OctetKeyPair.load(keyStore, keyAlias, keyPassword, x509Cert, certPublicKey));
 					}
 				} catch (JOSEException e) {
 					continue; // skip cert or key

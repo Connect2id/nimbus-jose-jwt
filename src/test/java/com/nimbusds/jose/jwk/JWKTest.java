@@ -45,11 +45,15 @@ import org.bouncycastle.util.encoders.Hex;
 
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.math.BigInteger;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.Charset;
 import java.security.*;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
@@ -216,6 +220,38 @@ public class JWKTest extends TestCase {
 			assertEquals(jwk, JWK.parse(jwk.toJSONString()));
 			String pem = "-----BEGIN CERTIFICATE-----\n" + Base64.encode(cert.getEncoded()) + "\n-----END CERTIFICATE-----";
 			assertEquals(jwk, JWK.parseFromPEMEncodedX509Cert(pem));
+		}
+	}
+
+
+	public void testEdCertificatesWithoutBouncyCastle() throws Exception {
+
+		URL library = JWK.class.getProtectionDomain().getCodeSource().getLocation();
+		try (URLClassLoader loader = new URLClassLoader(new URL[]{library}, ClassLoader.getSystemClassLoader().getParent())) {
+			assertNull(loader.getResource("org/bouncycastle/asn1/ASN1Primitive.class"));
+			Class<?> jwkClass = loader.loadClass(JWK.class.getName());
+			Class<?> jwkSetClass = loader.loadClass(JWKSet.class.getName());
+			Class<?> passwordLookupClass = loader.loadClass(PasswordLookup.class.getName());
+			CertificateFactory certificates = CertificateFactory.getInstance("X.509", "SUN");
+
+			for (Curve curve : new Curve[]{Curve.Ed25519, Curve.Ed448}) {
+				KeyPair pair = KeyPairGenerator.getInstance(curve.getName(), "SunEC").generateKeyPair();
+				byte[] der = mixedCertificate(pair.getPublic(), pair.getPrivate(), curve.getName()).getEncoded();
+				X509Certificate cert = (X509Certificate)certificates.generateCertificate(new ByteArrayInputStream(der));
+				Object jwk = jwkClass.getMethod("parse", X509Certificate.class).invoke(null, cert);
+				assertEquals(curve.getName(), jwk.getClass().getMethod("getCurve").invoke(jwk).toString());
+
+				String pem = "-----BEGIN CERTIFICATE-----\n" + Base64.encode(der) + "\n-----END CERTIFICATE-----";
+				assertEquals(jwk, jwkClass.getMethod("parseFromPEMEncodedX509Cert", String.class).invoke(null, pem));
+
+				KeyStore keyStore = KeyStore.getInstance("PKCS12", "SUN");
+				keyStore.load(null, null);
+				keyStore.setCertificateEntry("ed", cert);
+				Object set = jwkSetClass.getMethod("load", KeyStore.class, passwordLookupClass).invoke(null, keyStore, null);
+				Object storedJWK = jwkSetClass.getMethod("getKeyByKeyId", String.class).invoke(set, "ed");
+				assertNotNull(storedJWK);
+				assertEquals(curve.getName(), storedJWK.getClass().getMethod("getCurve").invoke(storedJWK).toString());
+			}
 		}
 	}
 
