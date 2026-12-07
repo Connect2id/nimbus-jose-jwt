@@ -33,6 +33,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.Provider;
 import java.security.SecureRandom;
 import java.security.Security;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -106,16 +107,20 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 		throws JOSEException {
 
 		Provider jdkProvider = Security.getProvider("SUN");
-		if (jdkProvider == null || jdkProvider.getService("KeyPairGenerator", "ML-DSA") == null) {
-			return;
-		}
+		assertNotNull("The SUN JCA provider is required", jdkProvider);
 
 		for (JWSAlgorithm algorithm : MLDSATestSupport.ALGORITHMS) {
 			MLDSAKey jwk = new MLDSAKeyGenerator(algorithm)
 				.provider(jdkProvider)
+				.keyIDFromThumbprint(true)
 				.generate();
 
-			assertEquals(algorithm, MLDSATestSupport.publicJWK(jwk.toPublicKey()).getAlgorithm());
+			assertEquals(algorithm, jwk.getAlgorithm());
+			assertTrue(jwk.isPrivate());
+			assertEquals(32, jwk.getPriv().decode().length);
+			assertEquals(algorithm.getName(), jwk.toPublicKey().getAlgorithm());
+			assertEquals(algorithm.getName(), jwk.toPrivateKey().getAlgorithm());
+			assertEquals(jwk.computeThumbprint().toString(), jwk.getKeyID());
 		}
 	}
 
@@ -141,16 +146,19 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 	public void testKeyStoreProviderOverridesExplicitProvider()
 		throws Exception {
 
-		KeyStore keyStore = KeyStore.getInstance("BKS", MLDSATestSupport.provider());
-		keyStore.load(null, null);
+		for (KeyStore keyStore : Arrays.asList(
+			KeyStore.getInstance("BKS", MLDSATestSupport.provider()),
+			KeyStore.getInstance("PKCS12", "SUN"))) {
+			keyStore.load(null, null);
 
-		MLDSAKey jwk = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65)
-			.provider(PROVIDER_WITHOUT_ML_DSA)
-			.keyStore(keyStore)
-			.generate();
+			MLDSAKey jwk = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65)
+				.provider(PROVIDER_WITHOUT_ML_DSA)
+				.keyStore(keyStore)
+				.generate();
 
-		assertEquals(JWSAlgorithm.ML_DSA_65, jwk.getAlgorithm());
-		assertSame(keyStore, jwk.getKeyStore());
+			assertEquals(JWSAlgorithm.ML_DSA_65, jwk.getAlgorithm());
+			assertSame(keyStore, jwk.getKeyStore());
+		}
 	}
 
 

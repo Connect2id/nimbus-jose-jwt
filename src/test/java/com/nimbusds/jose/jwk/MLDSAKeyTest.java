@@ -327,6 +327,46 @@ public class MLDSAKeyTest extends TestCase {
 	}
 
 
+	public void testRoundTripsJDKProviderKeys()
+		throws Exception {
+
+		Provider provider = Security.getProvider("SUN");
+		assertNotNull("The SUN JCA provider is required", provider);
+		byte[] message = "ML-DSA JCA interoperability".getBytes(UTF_8);
+
+		for (JWSAlgorithm algorithm : MLDSATestSupport.ALGORITHMS) {
+			KeyPair keyPair = KeyPairGenerator.getInstance(algorithm.getName(), provider).generateKeyPair();
+			MLDSAKey original = new MLDSAKey.Builder(keyPair.getPublic())
+				.privateKey(keyPair.getPrivate())
+				.build();
+			MLDSAKey parsedPrivate = MLDSAKey.parse(original.toJSONString());
+			MLDSAKey parsedPublic = MLDSAKey.parse(original.toPublicJWK().toJSONString());
+
+			assertEquals(algorithm, parsedPrivate.getAlgorithm());
+			assertEquals(original, parsedPrivate);
+			assertEquals(original.computeThumbprint(), parsedPublic.computeThumbprint());
+			assertTrue(Arrays.equals(keyPair.getPublic().getEncoded(), parsedPublic.toPublicKey().getEncoded()));
+			assertNull(parsedPublic.toPrivateKey());
+
+			Signature signer = Signature.getInstance(algorithm.getName(), provider);
+			signer.initSign(keyPair.getPrivate());
+			signer.update(message);
+			Signature verifier = Signature.getInstance(algorithm.getName(), MLDSATestSupport.provider());
+			verifier.initVerify(parsedPublic.toPublicKey());
+			verifier.update(message);
+			assertTrue(algorithm.getName(), verifier.verify(signer.sign()));
+
+			signer = Signature.getInstance(algorithm.getName(), MLDSATestSupport.provider());
+			signer.initSign(parsedPrivate.toPrivateKey());
+			signer.update(message);
+			verifier = Signature.getInstance(algorithm.getName(), provider);
+			verifier.initVerify(keyPair.getPublic());
+			verifier.update(message);
+			assertTrue(algorithm.getName(), verifier.verify(signer.sign()));
+		}
+	}
+
+
 	public void testEqualityWithNonExportablePrivateKeys()
 		throws Exception {
 
