@@ -1004,10 +1004,10 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	@Override
 	public int hashCode() {
 
-		int h = super.hashCode();
-		h = 31 * h + Arrays.hashCode(publicDataBytes());
-		h = 31 * h + Arrays.hashCode(privateDataBytes());
-		return h;
+		return Objects.hash(
+                        super.hashCode(),
+                        Arrays.hashCode(publicDataBytes()),
+                        Arrays.hashCode(privateDataBytes()));
 	}
 
 

@@ -102,6 +102,8 @@ public class MLDSAKeyTest extends TestCase {
 
 			assertEquals(privateJWK, MLDSAKey.parse(privateJSON));
 			assertEquals(publicJWK, MLDSAKey.parse(publicJSON));
+			assertEquals(privateJWK.hashCode(), MLDSAKey.parse(privateJSON).hashCode());
+			assertEquals(publicJWK.hashCode(), MLDSAKey.parse(publicJSON).hashCode());
 			assertEquals(privateJWK, MLDSAKey.parse(privateJWK.toJSONString()));
 		}
 	}
