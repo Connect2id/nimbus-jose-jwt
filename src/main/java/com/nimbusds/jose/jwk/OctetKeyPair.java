@@ -28,14 +28,18 @@ import net.jcip.annotations.Immutable;
 
 import java.net.URI;
 import java.security.GeneralSecurityException;
+import java.security.Key;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyStore;
+import java.security.KeyStoreException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.PublicKey;
+import java.security.UnrecoverableKeyException;
+import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.security.spec.PKCS8EncodedKeySpec;
@@ -1290,6 +1294,51 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 			throw new JOSEException("Couldn't encode x5c parameter: " + e.getMessage(), e);
 		} catch (RuntimeException e) {
 			throw new JOSEException("Couldn't parse X.509 certificate: " + e.getMessage(), e);
+		}
+	}
+
+
+	/**
+	 * Loads a public / private Ed25519 or Ed448 Octet Key Pair JWK from
+	 * the specified JCA key store.
+	 *
+	 * <p><strong>Important:</strong> The X.509 certificate is not validated!
+	 *
+	 * @param keyStore The key store. Must not be {@code null}.
+	 * @param alias    The alias. Must not be {@code null}.
+	 * @param pin      The pin to unlock the private key if any, empty or
+	 *                 {@code null} if not required.
+	 *
+	 * @return The public / private JWK, or {@code null} if no X.509
+	 *         certificate exists for the alias.
+	 *
+	 * @throws KeyStoreException On a key store exception.
+	 * @throws JOSEException     If key loading failed.
+	 */
+	public static OctetKeyPair load(final KeyStore keyStore, final String alias, final char[] pin)
+		throws KeyStoreException, JOSEException {
+
+		Certificate cert = keyStore.getCertificate(alias);
+		if (!(cert instanceof X509Certificate)) {
+			return null;
+		}
+
+		OctetKeyPair publicJWK = parse((X509Certificate)cert);
+		Key key;
+		try {
+			key = keyStore.getKey(alias, pin);
+		} catch (UnrecoverableKeyException | NoSuchAlgorithmException e) {
+			throw new JOSEException("Couldn't retrieve private OKP key (bad pin?): " + e.getMessage(), e);
+		}
+
+		try {
+			Builder builder = new Builder(publicJWK).keyID(alias).keyStore(keyStore);
+			if (key instanceof PrivateKey) {
+				builder.privateKey((PrivateKey)key);
+			}
+			return builder.build();
+		} catch (IllegalArgumentException e) {
+			throw new JOSEException("Couldn't load OKP JWK: " + e.getMessage(), e);
 		}
 	}
 	

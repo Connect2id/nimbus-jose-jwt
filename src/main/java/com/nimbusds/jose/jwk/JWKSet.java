@@ -31,6 +31,7 @@ import java.net.URL;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.text.ParseException;
@@ -68,7 +69,7 @@ import java.util.*;
  *
  * @author Vladimir Dzhuvinov
  * @author Vedran Pavic
- * @version 2024-03-17
+ * @version 2026-12-07
  */
 @Immutable
 public class JWKSet implements Serializable {
@@ -611,7 +612,7 @@ public class JWKSet implements Serializable {
 		
 		List<JWK> jwks = new LinkedList<>();
 		
-		// Load RSA and EC keys
+		// Load RSA, EC and EdDSA keys
 		for (Enumeration<String> keyAliases = keyStore.aliases(); keyAliases.hasMoreElements(); ) {
 			
 			final String keyAlias = keyAliases.nextElement();
@@ -648,6 +649,15 @@ public class JWKSet implements Serializable {
 				
 				if (ecJWK != null) {
 					jwks.add(ecJWK);
+				}
+			} else if (cert instanceof X509Certificate) {
+				try {
+					OctetKeyPair okpJWK = OctetKeyPair.load(keyStore, keyAlias, keyPassword);
+					if (okpJWK != null) {
+						jwks.add(okpJWK);
+					}
+				} catch (JOSEException e) {
+					continue; // skip cert or key
 				}
 			}
 		}

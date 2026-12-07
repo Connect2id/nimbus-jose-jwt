@@ -959,6 +959,56 @@ public class JWKSetTest {
 	
 
 	@Test
+	public void testLoadEdDSAFromKeyStore() throws Exception {
+		KeyStore keyStore = KeyStore.getInstance("JCEKS");
+		keyStore.load(null, null);
+		char[] password = "secret".toCharArray();
+		for (String algorithm : Arrays.asList("Ed25519", "Ed448")) {
+			KeyPair pair = KeyPairGenerator.getInstance(algorithm).generateKeyPair();
+			X500Name name = new X500Name("CN=" + algorithm);
+			Date now = new Date();
+			JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(name,
+				BigInteger.ONE, new Date(now.getTime() - 1000),
+				new Date(now.getTime() + 60000), name, pair.getPublic());
+			builder.addExtension(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature));
+			X509Certificate cert = X509CertUtils.parse(builder.build(
+				new JcaContentSignerBuilder(algorithm).build(pair.getPrivate())).getEncoded());
+			keyStore.setKeyEntry(algorithm, pair.getPrivate(), password, new Certificate[]{cert});
+			keyStore.setCertificateEntry(algorithm + "-public", cert);
+			if ("Ed25519".equals(algorithm)) {
+				KeyPair x25519 = KeyPairGenerator.getInstance("X25519").generateKeyPair();
+				JcaX509v3CertificateBuilder unsupported = new JcaX509v3CertificateBuilder(name,
+					BigInteger.TEN, new Date(now.getTime() - 1000),
+					new Date(now.getTime() + 60000), name, x25519.getPublic());
+				keyStore.setCertificateEntry("unsupported", X509CertUtils.parse(unsupported.build(
+					new JcaContentSignerBuilder(algorithm).build(pair.getPrivate())).getEncoded()));
+			}
+		}
+		JWKSet set = JWKSet.load(keyStore, alias -> password);
+		assertEquals(4, set.size());
+		for (String algorithm : Arrays.asList("Ed25519", "Ed448")) {
+			OctetKeyPair key = (OctetKeyPair)set.getKeyByKeyId(algorithm.toLowerCase());
+			assertNotNull(key);
+			assertEquals(Curve.parse(algorithm), key.getCurve());
+			assertEquals(KeyUse.SIGNATURE, key.getKeyUse());
+			assertEquals(keyStore, key.getKeyStore());
+			assertNotNull(key.getX509CertSHA256Thumbprint());
+			assertEquals(1, key.getX509CertChain().size());
+			assertEquals(keyStore.getKey(algorithm, password), key.toPrivateKey());
+			assertTrue(key.isPrivate());
+			OctetKeyPair publicKey = (OctetKeyPair)set.getKeyByKeyId(algorithm.toLowerCase() + "-public");
+			assertNotNull(publicKey);
+			assertFalse(publicKey.isPrivate());
+			assertEquals(key.getX(), publicKey.getX());
+		}
+		JWKSet wrongPassword = JWKSet.load(keyStore, alias -> "wrong".toCharArray());
+		assertEquals(2, wrongPassword.size());
+		assertNull(wrongPassword.getKeyByKeyId("ed25519"));
+		assertNull(wrongPassword.getKeyByKeyId("ed448"));
+	}
+
+
+	@Test
 	public void testLoadFromKeyStore()
 		throws Exception {
 		

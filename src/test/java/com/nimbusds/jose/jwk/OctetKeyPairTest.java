@@ -68,6 +68,86 @@ import static org.mockito.Mockito.*;
 public class OctetKeyPairTest extends TestCase {
 
 
+	private X509Certificate createCertificate(final PublicKey subject, final PrivateKey signer, final String algorithm)
+		throws Exception {
+
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		X500Name name = new X500Name("CN=subject");
+		JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(name, BigInteger.valueOf(12345),
+			new Date(1700000000000L), new Date(1800000000000L), name, subject);
+		builder.addExtension(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature));
+		return new JcaX509CertificateConverter().setProvider(provider).getCertificate(
+			builder.build(new JcaContentSignerBuilder(algorithm).setProvider(provider).build(signer)));
+	}
+
+
+	public void testLoadFromKeyStore() throws Exception {
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		char[] pin = "1234".toCharArray();
+		for (Curve curve : new Curve[]{Curve.Ed25519, Curve.Ed448}) {
+			KeyPair pair = KeyPairGenerator.getInstance(curve.getName(), provider).generateKeyPair();
+			X509Certificate cert = createCertificate(pair.getPublic(), pair.getPrivate(), curve.getName());
+			KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+			keyStore.load(null, "secret".toCharArray());
+			keyStore.setKeyEntry("private", pair.getPrivate(), pin, new java.security.cert.Certificate[]{cert});
+			keyStore.setCertificateEntry("public", cert);
+
+			for (String alias : new String[]{"private", "public"}) {
+				OctetKeyPair jwk = OctetKeyPair.load(keyStore, alias, pin);
+				assertNotNull(jwk);
+				assertEquals(KeyType.OKP, jwk.getKeyType());
+				assertEquals(curve, jwk.getCurve());
+				assertTrue(Arrays.equals(SubjectPublicKeyInfo.getInstance(pair.getPublic().getEncoded()).getPublicKeyData().getBytes(), jwk.getDecodedX()));
+				assertEquals(KeyUse.SIGNATURE, jwk.getKeyUse());
+				assertEquals(alias, jwk.getKeyID());
+				assertEquals(keyStore, jwk.getKeyStore());
+				assertEquals(Collections.singletonList(Base64.encode(cert.getEncoded())), jwk.getX509CertChain());
+				assertEquals(Base64URL.encode(MessageDigest.getInstance("SHA-256").digest(cert.getEncoded())), jwk.getX509CertSHA256Thumbprint());
+				assertEquals(cert.getNotBefore(), jwk.getNotBeforeTime());
+				assertEquals(cert.getNotAfter(), jwk.getExpirationTime());
+				assertEquals(alias.equals("private"), jwk.isPrivate());
+				if (alias.equals("private")) {
+					assertTrue(Arrays.equals(pair.getPrivate().getEncoded(), jwk.toPrivateKey().getEncoded()));
+				} else {
+					assertNull(jwk.toPrivateKey());
+				}
+			}
+
+			try {
+				OctetKeyPair.load(keyStore, "private", "wrong".toCharArray());
+				fail();
+			} catch (JOSEException e) {
+				assertTrue(e.getMessage().startsWith("Couldn't retrieve private OKP key (bad pin?): "));
+				assertTrue(e.getCause() instanceof UnrecoverableKeyException);
+			}
+		}
+	}
+
+
+	public void testLoadFromKeyStore_missingAlias() throws Exception {
+		KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+		keyStore.load(null, "secret".toCharArray());
+		assertNull(OctetKeyPair.load(keyStore, "missing", null));
+	}
+
+
+	public void testLoadFromKeyStore_unsupportedCertificate() throws Exception {
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		KeyPair subject = KeyPairGenerator.getInstance("X25519", provider).generateKeyPair();
+		KeyPair signer = KeyPairGenerator.getInstance("Ed25519", provider).generateKeyPair();
+		X509Certificate cert = createCertificate(subject.getPublic(), signer.getPrivate(), "Ed25519");
+		KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+		keyStore.load(null, "secret".toCharArray());
+		keyStore.setCertificateEntry("unsupported", cert);
+		try {
+			OctetKeyPair.load(keyStore, "unsupported", null);
+			fail();
+		} catch (JOSEException e) {
+			assertTrue(e.getMessage().contains("Unsupported"));
+		}
+	}
+
+
 	public void testParseEdCertificates() throws Exception {
 		Provider provider = BouncyCastleProviderSingleton.getInstance();
 		for (Curve curve : new Curve[]{Curve.Ed25519, Curve.Ed448}) {
