@@ -1100,7 +1100,7 @@ public class JWKSetTest {
 		assertNotNull(mldsaKey);
 		assertEquals(KeyUse.SIGNATURE, mldsaKey.getKeyUse());
 		assertEquals("1", mldsaKey.getKeyID());
-		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.mlDsaJwsAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.getAlgorithm());
 		assertEquals(1, mldsaKey.getX509CertChain().size());
 		assertNotNull(mldsaKey.getX509CertSHA256Thumbprint());
 		assertTrue(mldsaKey.isPrivate());

@@ -112,7 +112,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	private volatile byte[] privateData;
 	private volatile PublicKey publicKey;
 	private volatile byte[] publicData;
-	private final JWSAlgorithm jwsAlgorithm;
 
 
 	/**
@@ -192,7 +191,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			publicData = mldsaJWK.publicData;
 			keyUse = mldsaJWK.getKeyUse();
 			keyOps = mldsaJWK.getKeyOperations();
-			jwsAlgorithm = mldsaJWK.jwsAlgorithm;
+			jwsAlgorithm = (JWSAlgorithm)mldsaJWK.getAlgorithm();
 			keyID = mldsaJWK.getKeyID();
 			x509CertURL = mldsaJWK.getX509CertURL();
 			x509CertThumbprint = mldsaJWK.getX509CertThumbprint();
@@ -465,7 +464,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 		this.publicKey = publicKey;
 		this.publicData = publicData != null ? Arrays.copyOf(publicData, publicData.length) : null;
-		this.jwsAlgorithm = jwsAlgorithm;
 
 		if (getParsedX509CertChain() != null) {
 			ensureMatches(getParsedX509CertChain());
@@ -597,7 +595,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			publicData,
 			getKeyUse(),
 			getKeyOperations(),
-			jwsAlgorithm,
+			(JWSAlgorithm)getAlgorithm(),
 			getKeyID(),
 			getX509CertURL(),
 			getX509CertThumbprint(),
@@ -627,7 +625,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			publicData,
 			getKeyUse(),
 			getKeyOperations(),
-			jwsAlgorithm,
+			(JWSAlgorithm)getAlgorithm(),
 			getKeyID(),
 			getX509CertURL(),
 			getX509CertThumbprint(),
@@ -786,7 +784,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	private MLDSAParameterSpec mldsaParameterSpec()
 		throws JOSEException {
 
-		String name = jwsAlgorithm.getName();
+		String name = getAlgorithm().getName();
 
 		if (JWSAlgorithm.ML_DSA_44.getName().equals(name)) {
 			return MLDSAParameterSpec.ml_dsa_44;
@@ -800,7 +798,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			return MLDSAParameterSpec.ml_dsa_87;
 		}
 
-		throw new JOSEException("Unsupported JWS algorithm: " + jwsAlgorithm.getName());
+		throw new JOSEException("Unsupported JWS algorithm: " + getAlgorithm().getName());
 	}
 
 
@@ -985,12 +983,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
-	JWSAlgorithm mlDsaJwsAlgorithm() {
-
-		return jwsAlgorithm;
-	}
-
-
 	@Override
 	public boolean equals(final Object o) {
 
@@ -1106,7 +1098,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		throws JOSEException {
 
 		MLDSAKey key = new MLDSAKey(privateKey, publicKey);
-		JWSAlgorithm algorithm = key.mlDsaJwsAlgorithm();
+		JWSAlgorithm algorithm = (JWSAlgorithm)key.getAlgorithm();
 
 		try {
 			Signature signer = MLDSA.getSignerAndVerifier(algorithm, provider);

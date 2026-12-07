@@ -81,7 +81,7 @@ public class MLDSAKeyTest extends TestCase {
 			MLDSAKey privateJWK = new MLDSAKey(keyPair);
 			MLDSAKey publicJWK = (MLDSAKey) privateJWK.toPublicJWK();
 
-			assertEquals(algorithm, privateJWK.mlDsaJwsAlgorithm());
+			assertEquals(algorithm, privateJWK.getAlgorithm());
 			assertTrue(privateJWK.isPrivate());
 			assertFalse(publicJWK.isPrivate());
 
@@ -171,8 +171,8 @@ public class MLDSAKeyTest extends TestCase {
 			MLDSAKey privateJWK = new MLDSAKey(wrappedPrivate, wrappedPublic);
 			MLDSAKey publicJWK = new MLDSAKey(wrappedPublic);
 
-			assertEquals(algorithm, privateJWK.mlDsaJwsAlgorithm());
-			assertEquals(algorithm, publicJWK.mlDsaJwsAlgorithm());
+			assertEquals(algorithm, privateJWK.getAlgorithm());
+			assertEquals(algorithm, publicJWK.getAlgorithm());
 			assertTrue(privateJWK.size() > 0);
 			assertTrue(publicJWK.size() > 0);
 
@@ -200,7 +200,7 @@ public class MLDSAKeyTest extends TestCase {
 
 		MLDSAKey mldsaKey = MLDSAKey.parse(cert);
 
-		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.mlDsaJwsAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.getAlgorithm());
 		assertEquals(1, mldsaKey.getX509CertChain().size());
 		assertNotNull(mldsaKey.getX509CertSHA256Thumbprint());
 		assertTrue(mldsaKey.matches(cert));
@@ -222,7 +222,7 @@ public class MLDSAKeyTest extends TestCase {
 		assertNotNull(mldsaKey);
 		assertEquals("1", mldsaKey.getKeyID());
 		assertTrue(mldsaKey.isPrivate());
-		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.mlDsaJwsAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.getAlgorithm());
 	}
 
 

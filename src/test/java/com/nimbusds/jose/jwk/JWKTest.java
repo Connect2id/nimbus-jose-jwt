@@ -154,7 +154,7 @@ public class JWKTest extends TestCase {
 
 		JWK jwk = JWK.parse(cert);
 		validateJWKFromX509Cert(jwk, KeyType.AKP);
-		assertEquals(JWSAlgorithm.ML_DSA_65, ((MLDSAKey)jwk).mlDsaJwsAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65, jwk.getAlgorithm());
 		assertTrue(((MLDSAKey)jwk).matches(cert));
 	}
 
@@ -167,7 +167,7 @@ public class JWKTest extends TestCase {
 
 		JWK jwk = JWK.parseFromPEMEncodedX509Cert(pemEncodedCert);
 		validateJWKFromX509Cert(jwk, KeyType.AKP);
-		assertEquals(JWSAlgorithm.ML_DSA_65, ((MLDSAKey)jwk).mlDsaJwsAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65, jwk.getAlgorithm());
 	}
 	
 	
@@ -332,7 +332,7 @@ public class JWKTest extends TestCase {
 
 		MLDSAKey mldsaKey = (MLDSAKey)JWK.load(keyStore, "1", "1234".toCharArray());
 		assertNotNull(mldsaKey);
-		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.mlDsaJwsAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.getAlgorithm());
 		assertEquals("1", mldsaKey.getKeyID());
 		assertEquals(1, mldsaKey.getX509CertChain().size());
 		assertNull(mldsaKey.getX509CertThumbprint());
@@ -485,7 +485,7 @@ public class JWKTest extends TestCase {
 		KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
 		MLDSAKey mldsaKey = (MLDSAKey) JWK.parseFromPEMEncodedObjects(MLDSATestSupport.toPEM(keyPair.getPublic()));
 		assertEquals(KeyType.AKP, mldsaKey.getKeyType());
-		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.mlDsaJwsAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.getAlgorithm());
 		assertFalse(mldsaKey.isPrivate());
 	}
 
@@ -494,7 +494,7 @@ public class JWKTest extends TestCase {
 		MLDSAKey mldsaKey = (MLDSAKey) JWK.parseFromPEMEncodedObjects(
 			MLDSATestSupport.toPEM(MLDSATestSupport.generateSelfSignedCertificate(JWSAlgorithm.ML_DSA_65, keyPair)));
 		assertEquals(KeyType.AKP, mldsaKey.getKeyType());
-		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.mlDsaJwsAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.getAlgorithm());
 		assertFalse(mldsaKey.isPrivate());
 	}
 
@@ -502,7 +502,7 @@ public class JWKTest extends TestCase {
 		KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
 		MLDSAKey mldsaKey = (MLDSAKey) JWK.parseFromPEMEncodedObjects(MLDSATestSupport.toPEM(keyPair.getPrivate()));
 		assertEquals(KeyType.AKP, mldsaKey.getKeyType());
-		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.mlDsaJwsAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.getAlgorithm());
 		assertTrue(mldsaKey.isPrivate());
 	}
 
@@ -513,7 +513,7 @@ public class JWKTest extends TestCase {
 				+ "\r\n"
 				+ MLDSATestSupport.toPEM(keyPair.getPrivate()));
 		assertEquals(KeyType.AKP, mldsaKey.getKeyType());
-		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.mlDsaJwsAlgorithm());
+		assertEquals(JWSAlgorithm.ML_DSA_65, mldsaKey.getAlgorithm());
 		assertTrue(mldsaKey.isPrivate());
 	}
 
