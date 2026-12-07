@@ -76,7 +76,7 @@ import java.util.*;
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
  * @author Stefan Larsson
- * @version 2026-08-11
+ * @version 2026-12-07
  */
 public abstract class JWK implements Serializable {
 
@@ -886,27 +886,32 @@ public abstract class JWK implements Serializable {
 
 
 	/**
-	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or
-	 * {@link MLDSAKey ML-DSA} JWK from the specified X.509 certificate.
-	 * Requires BouncyCastle.
+	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or Ed25519 or
+	 * Ed448 {@link OctetKeyPair} JWK from the specified X.509 certificate.
+	 * The subject public key determines the JWK type, independently of the
+	 * certificate signature algorithm.
 	 *
-	 * <p><strong>Important:</strong> The X.509 certificate is not
-	 * validated!
+	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
+	 * signature is validated!
 	 *
 	 * <p>Sets the following JWK parameters:
 	 *
 	 * <ul>
-	 *     <li>For an EC key the curve is obtained from the subject public
-	 *         key info algorithm parameters.
+	 *     <li>For an EC key the curve is determined from the subject public
+	 *         key parameters.
+	 *     <li>For an EdDSA key the curve is obtained from the subject
+         *         public key algorithm OID.
 	 *     <li>The JWK use inferred by {@link KeyUse#from}.
 	 *     <li>The JWK ID from the X.509 serial number (in base 10).
 	 *     <li>The JWK X.509 certificate chain (this certificate only).
 	 *     <li>The JWK X.509 certificate SHA-256 thumbprint.
+	 *     <li>The certificate validity dates as expiration and not-before
+         *         times.
 	 * </ul>
 	 *
 	 * @param cert The X.509 certificate. Must not be {@code null}.
 	 *
-	 * @return The public RSA, EC, or ML-DSA JWK.
+	 * @return The public RSA, EC, or EdDSA Octet Key Pair JWK.
 	 *
 	 * @throws JOSEException If parsing failed.
 	 */
@@ -920,34 +925,39 @@ public abstract class JWK implements Serializable {
 		} else if (MLDSAKey.isMLDSAPublicKey(cert.getPublicKey())) {
 			return MLDSAKey.parse(cert);
 		} else {
-			throw new JOSEException("Unsupported public key algorithm: " + cert.getPublicKey().getAlgorithm());
+			return OctetKeyPair.parse(cert);
 		}
 	}
 	
 	
 	/**
-	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or
-	 * {@link MLDSAKey ML-DSA} JWK from the specified PEM-encoded X.509
-	 * certificate. Requires BouncyCastle.
+	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or Ed25519 or
+	 * Ed448 {@link OctetKeyPair} JWK from the specified PEM-encoded X.509
+	 * certificate. The subject public key determines the JWK type,
+	 * independently of the certificate signature algorithm.
 	 *
-	 * <p><strong>Important:</strong> The X.509 certificate is not
-	 * validated!
+	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
+	 * signature is validated!
 	 *
 	 * <p>Sets the following JWK parameters:
 	 *
 	 * <ul>
-	 *     <li>For an EC key the curve is obtained from the subject public
-	 *         key info algorithm parameters.
+	 *     <li>For an EC key the curve is determined from the subject public
+	 *         key parameters.
+	 *     <li>For an EdDSA key the curve is obtained from the subject
+         *         public key algorithm OID.
 	 *     <li>The JWK use inferred by {@link KeyUse#from}.
 	 *     <li>The JWK ID from the X.509 serial number (in base 10).
 	 *     <li>The JWK X.509 certificate chain (this certificate only).
 	 *     <li>The JWK X.509 certificate SHA-256 thumbprint.
+	 *     <li>The certificate validity dates as expiration and not-before
+         *         times.
 	 * </ul>
 	 *
 	 * @param pemEncodedCert The PEM-encoded X.509 certificate. Must not be
 	 *                       {@code null}.
 	 *
-	 * @return The public RSA, EC, or ML-DSA JWK.
+	 * @return The public RSA, EC, or EdDSA Octet Key Pair JWK.
 	 *
 	 * @throws JOSEException If parsing failed.
 	 */
@@ -967,9 +977,7 @@ public abstract class JWK implements Serializable {
 	/**
 	 * Loads a JWK from the specified JCE key store. The JWK can be a
 	 * public / private {@link RSAKey RSA key}, a public / private
-	 * {@link ECKey EC key}, a public / private {@link MLDSAKey ML-DSA
-	 * key}, or a {@link OctetSequenceKey secret key}. Requires
-	 * BouncyCastle.
+	 * {@link ECKey EC key}, or a {@link OctetSequenceKey secret key}.
 	 *
 	 * <p><strong>Important:</strong> The X.509 certificate is not
 	 * validated!
@@ -1090,7 +1098,9 @@ public abstract class JWK implements Serializable {
 	}
 	
 
-	private static void validateEcCurves(ECPublicKey publicKey, ECPrivateKey privateKey) throws JOSEException {
+	private static void validateEcCurves(final ECPublicKey publicKey, final ECPrivateKey privateKey)
+                throws JOSEException {
+
 		final ECParameterSpec pubParams = publicKey.getParams();
 		final ECParameterSpec privParams = privateKey.getParams();
 		if (!pubParams.getCurve().equals(privParams.getCurve())) {
@@ -1108,7 +1118,9 @@ public abstract class JWK implements Serializable {
 	}
 
 	
-	private static KeyPair mergeKeyPairs(final List<KeyPair> keys) throws JOSEException {
+	private static KeyPair mergeKeyPairs(final List<KeyPair> keys)
+                throws JOSEException {
+
 		final KeyPair pair;
 		if (keys.size() == 1) {
 			// Assume public key, or private key easy to convert to public,

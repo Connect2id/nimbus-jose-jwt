@@ -32,6 +32,7 @@ import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.PublicKey;
 import java.security.cert.Certificate;
+import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.text.ParseException;
@@ -69,7 +70,7 @@ import java.util.*;
  *
  * @author Vladimir Dzhuvinov
  * @author Vedran Pavic
- * @version 2024-03-17
+ * @version 2026-12-07
  */
 @Immutable
 public class JWKSet implements Serializable {
@@ -594,7 +595,7 @@ public class JWKSet implements Serializable {
 	/**
 	 * Loads a JWK set from the specified JCA key store. Key
 	 * conversion exceptions are silently swallowed. PKCS#11 stores are
-	 * also supported. Requires BouncyCastle.
+	 * also supported.
 	 *
 	 * <p><strong>Important:</strong> The X.509 certificates are not
 	 * validated!
@@ -611,8 +612,7 @@ public class JWKSet implements Serializable {
 		throws KeyStoreException {
 		
 		List<JWK> jwks = new LinkedList<>();
-		
-		// Load RSA, EC, and ML-DSA keys
+
 		for (Enumeration<String> keyAliases = keyStore.aliases(); keyAliases.hasMoreElements(); ) {
 			
 			final String keyAlias = keyAliases.nextElement();
@@ -661,7 +661,16 @@ public class JWKSet implements Serializable {
 				}
 
 				if (mldsaJWK != null) {
-					jwks.add(mldsaJWK);
+                                        jwks.add(mldsaJWK);
+                                }
+			} else if (cert instanceof X509Certificate) {
+				try {
+					OctetKeyPair okpJWK = OctetKeyPair.load(keyStore, keyAlias, keyPassword);
+					if (okpJWK != null) {
+						jwks.add(okpJWK);
+					}
+				} catch (JOSEException e) {
+					continue; // skip cert or key
 				}
 			}
 		}

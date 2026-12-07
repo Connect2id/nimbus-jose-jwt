@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd and contributors.
+ * Copyright 2012-2026, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -50,19 +50,19 @@ public class CurveTest extends TestCase {
 		
 		assertEquals("Ed25519", Curve.Ed25519.getName());
 		assertEquals("Ed25519", Curve.Ed25519.getStdName());
-		assertNull(Curve.Ed25519.getOID());
+		assertEquals("1.3.101.112", Curve.Ed25519.getOID());
 		
 		assertEquals("Ed448", Curve.Ed448.getName());
 		assertEquals("Ed448", Curve.Ed448.getStdName());
-		assertNull(Curve.Ed448.getOID());
+		assertEquals("1.3.101.113", Curve.Ed448.getOID());
 		
 		assertEquals("X25519", Curve.X25519.getName());
 		assertEquals("X25519", Curve.X25519.getStdName());
-		assertNull(Curve.X25519.getOID());
+		assertEquals("1.3.101.110", Curve.X25519.getOID());
 		
 		assertEquals("X448", Curve.X448.getName());
 		assertEquals("X448", Curve.X448.getStdName());
-		assertNull(Curve.X448.getOID());
+		assertEquals("1.3.101.111", Curve.X448.getOID());
 	}
 	
 	
@@ -127,6 +127,12 @@ public class CurveTest extends TestCase {
 		assertEquals(Curve.SECP256K1, Curve.forOID(Curve.SECP256K1.getOID()));
 		assertEquals(Curve.P_384, Curve.forOID(Curve.P_384.getOID()));
 		assertEquals(Curve.P_521, Curve.forOID(Curve.P_521.getOID()));
+		assertSame(Curve.Ed25519, Curve.forOID(Curve.Ed25519.getOID()));
+		assertSame(Curve.Ed448, Curve.forOID(Curve.Ed448.getOID()));
+		assertSame(Curve.X25519, Curve.forOID(Curve.X25519.getOID()));
+		assertSame(Curve.X448, Curve.forOID(Curve.X448.getOID()));
+		assertNull(Curve.forOID("1.2.3.4"));
+		assertNull(Curve.forOID(null));
 	}
 	
 	

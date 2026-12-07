@@ -160,7 +160,7 @@ public class ECParameterTable {
 			return null;
 		}
 
-		if (spec.getCurve().getField().getFieldSize() == P_256_SPEC.getCurve().getField().getFieldSize() &&
+		if (spec.getCurve().getField().equals(P_256_SPEC.getCurve().getField()) &&
 			spec.getCurve().getA().equals(P_256_SPEC.getCurve().getA()) &&
 			spec.getCurve().getB().equals(P_256_SPEC.getCurve().getB()) &&
 			spec.getGenerator().getAffineX().equals(P_256_SPEC.getGenerator().getAffineX()) &&
@@ -170,7 +170,7 @@ public class ECParameterTable {
 
 			return Curve.P_256;
 
-		} else if (spec.getCurve().getField().getFieldSize() == SECP256K1_SPEC.getCurve().getField().getFieldSize() &&
+		} else if (spec.getCurve().getField().equals(SECP256K1_SPEC.getCurve().getField()) &&
 			spec.getCurve().getA().equals(SECP256K1_SPEC.getCurve().getA()) &&
 			spec.getCurve().getB().equals(SECP256K1_SPEC.getCurve().getB()) &&
 			spec.getGenerator().getAffineX().equals(SECP256K1_SPEC.getGenerator().getAffineX()) &&
@@ -180,7 +180,7 @@ public class ECParameterTable {
 
 			return Curve.SECP256K1;
 
-		} else if (spec.getCurve().getField().getFieldSize() == P_384_SPEC.getCurve().getField().getFieldSize() &&
+		} else if (spec.getCurve().getField().equals(P_384_SPEC.getCurve().getField()) &&
 			spec.getCurve().getA().equals(P_384_SPEC.getCurve().getA()) &&
 			spec.getCurve().getB().equals(P_384_SPEC.getCurve().getB()) &&
 			spec.getGenerator().getAffineX().equals(P_384_SPEC.getGenerator().getAffineX()) &&
@@ -190,7 +190,7 @@ public class ECParameterTable {
 
 			return Curve.P_384;
 
-		} else if (spec.getCurve().getField().getFieldSize() == P_521_SPEC.getCurve().getField().getFieldSize() &&
+		} else if (spec.getCurve().getField().equals(P_521_SPEC.getCurve().getField()) &&
 			spec.getCurve().getA().equals(P_521_SPEC.getCurve().getA()) &&
 			spec.getCurve().getB().equals(P_521_SPEC.getCurve().getB()) &&
 			spec.getGenerator().getAffineX().equals(P_521_SPEC.getGenerator().getAffineX()) &&
@@ -209,7 +209,5 @@ public class ECParameterTable {
 	/**
 	 * Prevents public instantiation.
 	 */
-	private ECParameterTable() {
-
-	}
+	private ECParameterTable() {}
 }

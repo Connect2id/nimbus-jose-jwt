@@ -33,27 +33,195 @@ import org.bouncycastle.asn1.edec.EdECObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
+import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.KeyUsage;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.crypto.params.Ed448PrivateKeyParameters;
 import org.bouncycastle.crypto.params.X25519PrivateKeyParameters;
 import org.bouncycastle.crypto.params.X448PrivateKeyParameters;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.bouncycastle.util.encoders.Hex;
 import org.junit.Assert;
 
 import javax.crypto.KeyAgreement;
 import java.net.URI;
+import java.math.BigInteger;
 import java.security.*;
+import java.security.cert.X509Certificate;
+import java.security.cert.CertificateEncodingException;
+import java.security.spec.X509EncodedKeySpec;
 import java.text.ParseException;
 import java.util.*;
 
 import static org.junit.Assert.assertNotEquals;
+import static org.mockito.Mockito.*;
 
 
 /**
  * Tests the Octet Key Pair JWK class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2026-12-02
+ * @version 2026-12-07
  */
 public class OctetKeyPairTest extends TestCase {
+
+
+	private X509Certificate createCertificate(final PublicKey subject, final PrivateKey signer, final String algorithm)
+		throws Exception {
+
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		X500Name name = new X500Name("CN=subject");
+		JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(name, BigInteger.valueOf(12345),
+			new Date(1700000000000L), new Date(1800000000000L), name, subject);
+		builder.addExtension(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature));
+		return new JcaX509CertificateConverter().setProvider(provider).getCertificate(
+			builder.build(new JcaContentSignerBuilder(algorithm).setProvider(provider).build(signer)));
+	}
+
+
+	public void testLoadFromKeyStore() throws Exception {
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		char[] pin = "1234".toCharArray();
+		for (Curve curve : new Curve[]{Curve.Ed25519, Curve.Ed448}) {
+			KeyPair pair = KeyPairGenerator.getInstance(curve.getName(), provider).generateKeyPair();
+			X509Certificate cert = createCertificate(pair.getPublic(), pair.getPrivate(), curve.getName());
+			KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+			keyStore.load(null, "secret".toCharArray());
+			keyStore.setKeyEntry("private", pair.getPrivate(), pin, new java.security.cert.Certificate[]{cert});
+			keyStore.setCertificateEntry("public", cert);
+
+			for (String alias : new String[]{"private", "public"}) {
+				OctetKeyPair jwk = OctetKeyPair.load(keyStore, alias, pin);
+				assertNotNull(jwk);
+				assertEquals(KeyType.OKP, jwk.getKeyType());
+				assertEquals(curve, jwk.getCurve());
+				assertTrue(Arrays.equals(SubjectPublicKeyInfo.getInstance(pair.getPublic().getEncoded()).getPublicKeyData().getBytes(), jwk.getDecodedX()));
+				assertEquals(KeyUse.SIGNATURE, jwk.getKeyUse());
+				assertEquals(alias, jwk.getKeyID());
+				assertEquals(keyStore, jwk.getKeyStore());
+				assertEquals(Collections.singletonList(Base64.encode(cert.getEncoded())), jwk.getX509CertChain());
+				assertEquals(Base64URL.encode(MessageDigest.getInstance("SHA-256").digest(cert.getEncoded())), jwk.getX509CertSHA256Thumbprint());
+				assertEquals(cert.getNotBefore(), jwk.getNotBeforeTime());
+				assertEquals(cert.getNotAfter(), jwk.getExpirationTime());
+				assertEquals(alias.equals("private"), jwk.isPrivate());
+				if (alias.equals("private")) {
+					assertTrue(Arrays.equals(pair.getPrivate().getEncoded(), jwk.toPrivateKey().getEncoded()));
+				} else {
+					assertNull(jwk.toPrivateKey());
+				}
+			}
+
+			try {
+				OctetKeyPair.load(keyStore, "private", "wrong".toCharArray());
+				fail();
+			} catch (JOSEException e) {
+				assertTrue(e.getMessage().startsWith("Couldn't retrieve private OKP key (bad pin?): "));
+				assertTrue(e.getCause() instanceof UnrecoverableKeyException);
+			}
+		}
+	}
+
+
+	public void testLoadFromKeyStore_missingAlias() throws Exception {
+		KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+		keyStore.load(null, "secret".toCharArray());
+		assertNull(OctetKeyPair.load(keyStore, "missing", null));
+	}
+
+
+	public void testLoadFromKeyStore_unsupportedCertificate() throws Exception {
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		KeyPair subject = KeyPairGenerator.getInstance("X25519", provider).generateKeyPair();
+		KeyPair signer = KeyPairGenerator.getInstance("Ed25519", provider).generateKeyPair();
+		X509Certificate cert = createCertificate(subject.getPublic(), signer.getPrivate(), "Ed25519");
+		KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
+		keyStore.load(null, "secret".toCharArray());
+		keyStore.setCertificateEntry("unsupported", cert);
+		try {
+			OctetKeyPair.load(keyStore, "unsupported", null);
+			fail();
+		} catch (JOSEException e) {
+			assertTrue(e.getMessage().contains("Unsupported"));
+		}
+	}
+
+
+	public void testParseEdCertificates() throws Exception {
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		for (Curve curve : new Curve[]{Curve.Ed25519, Curve.Ed448}) {
+			KeyPairGenerator generator = KeyPairGenerator.getInstance(curve.getName(), provider);
+			KeyPair pair = generator.generateKeyPair();
+			byte[] expected = curve.equals(Curve.Ed25519) ? EXAMPLE_OKP_ED25519.X.decode() : Hex.decode(
+				"5fd7449b59b461fd2ce787ec616ad46a1da1342485a70e1f8a0ea75d80e96778" +
+				"edf124769b46c7061bd6783df1e50f6cd1fa1abeafe8256180");
+			ASN1ObjectIdentifier oid = curve.equals(Curve.Ed25519) ? EdECObjectIdentifiers.id_Ed25519 : EdECObjectIdentifiers.id_Ed448;
+			PublicKey subjectKey = KeyFactory.getInstance(curve.getName(), provider).generatePublic(
+				new X509EncodedKeySpec(new SubjectPublicKeyInfo(new AlgorithmIdentifier(oid), expected).getEncoded()));
+			X500Name name = new X500Name("CN=subject");
+			Date notBefore = new Date(1700000000000L);
+			Date notAfter = new Date(1800000000000L);
+			JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(
+				name, BigInteger.valueOf(12345), notBefore, notAfter, name, subjectKey);
+			builder.addExtension(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature));
+			X509Certificate cert = new JcaX509CertificateConverter().setProvider(provider).getCertificate(
+				builder.build(new JcaContentSignerBuilder(curve.getName()).setProvider(provider).build(pair.getPrivate())));
+			OctetKeyPair jwk = OctetKeyPair.parse(cert);
+			assertEquals(KeyType.OKP, jwk.getKeyType());
+			assertEquals(curve, jwk.getCurve());
+			assertTrue(Arrays.equals(expected, jwk.getDecodedX()));
+			assertFalse(jwk.isPrivate());
+			assertNull(jwk.getAlgorithm());
+			assertEquals(KeyUse.SIGNATURE, jwk.getKeyUse());
+			assertEquals("12345", jwk.getKeyID());
+			assertEquals(Collections.singletonList(Base64.encode(cert.getEncoded())), jwk.getX509CertChain());
+			assertEquals(Base64URL.encode(MessageDigest.getInstance("SHA-256").digest(cert.getEncoded())), jwk.getX509CertSHA256Thumbprint());
+			assertEquals(notBefore, jwk.getNotBeforeTime());
+			assertEquals(notAfter, jwk.getExpirationTime());
+			assertEquals(jwk, OctetKeyPair.parse(jwk.toJSONString()));
+		}
+	}
+
+
+	public void testParseCertificateRejectsInvalidSPKI() throws Exception {
+		X509Certificate cert = mock(X509Certificate.class);
+		PublicKey publicKey = mock(PublicKey.class);
+		when(cert.getPublicKey()).thenReturn(publicKey);
+		byte[] valid = new byte[44];
+		byte[] prefix = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
+		System.arraycopy(prefix, 0, valid, 0, prefix.length);
+		for (int index : new int[]{0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11}) {
+			byte[] malformed = valid.clone();
+			malformed[index] ^= 1;
+			when(publicKey.getEncoded()).thenReturn(malformed);
+			Assert.assertThrows(JOSEException.class, () -> OctetKeyPair.parse(cert));
+		}
+		byte[] unsupported = valid.clone();
+		unsupported[8] = 0x6e;
+		when(publicKey.getEncoded()).thenReturn(unsupported, null, Arrays.copyOf(valid, 43));
+		for (int i = 0; i < 3; i++) {
+			Assert.assertThrows(JOSEException.class, () -> OctetKeyPair.parse(cert));
+		}
+		byte[] wrongLength = Arrays.copyOf(valid, 43);
+		wrongLength[1] = 41;
+		wrongLength[10] = 32;
+		when(publicKey.getEncoded()).thenReturn(wrongLength);
+		Assert.assertThrows(JOSEException.class, () -> OctetKeyPair.parse(cert));
+		byte[] withParameters = new byte[46];
+		System.arraycopy(valid, 0, withParameters, 0, 9);
+		withParameters[1] = 44;
+		withParameters[3] = 7;
+		withParameters[9] = 0x05;
+		System.arraycopy(valid, 9, withParameters, 11, valid.length - 9);
+		when(publicKey.getEncoded()).thenReturn(withParameters);
+		Assert.assertThrows(JOSEException.class, () -> OctetKeyPair.parse(cert));
+		when(publicKey.getEncoded()).thenReturn(valid);
+		when(cert.getEncoded()).thenThrow(new CertificateEncodingException("failure"));
+		JOSEException exception = Assert.assertThrows(JOSEException.class, () -> OctetKeyPair.parse(cert));
+		assertEquals("Couldn't encode x5c parameter: failure", exception.getMessage());
+		assertTrue(exception.getCause() instanceof CertificateEncodingException);
+	}
 
 
 	// From https://www.rfc-editor.org/rfc/rfc8037.html#appendix-A.1

@@ -28,12 +28,19 @@ import net.jcip.annotations.Immutable;
 
 import java.net.URI;
 import java.security.GeneralSecurityException;
+import java.security.Key;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.PublicKey;
+import java.security.UnrecoverableKeyException;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
@@ -89,7 +96,7 @@ import java.util.*;
  * </pre>
  *
  * @author Vladimir Dzhuvinov
- * @version 2026-12-02
+ * @version 2026-12-07
  */
 @Immutable
 public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
@@ -1212,6 +1219,127 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		throws ParseException {
 		
 		return parse(JSONObjectUtils.parse(s));
+	}
+
+
+	/**
+	 * Parses a public Ed25519 or Ed448 Octet Key Pair JWK from the
+	 * specified X.509 certificate. The subject public key determines the
+	 * JWK, independently of the certificate signature algorithm.
+	 *
+	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
+	 * signature is validated!
+	 *
+	 * <p>Sets the following JWK parameters:
+	 *
+	 * <ul>
+	 *     <li>The curve from the subject public key algorithm OID.
+	 *     <li>The JWK use inferred by {@link KeyUse#from}.
+	 *     <li>The JWK ID from the X.509 serial number (in base 10).
+	 *     <li>The JWK X.509 certificate chain (this certificate only).
+	 *     <li>The JWK X.509 certificate SHA-256 thumbprint.
+	 *     <li>The certificate validity dates as expiration and not-before
+         *         times.
+	 * </ul>
+	 *
+	 * @param cert The X.509 certificate. Must not be {@code null}.
+	 *
+	 * @return The public Octet Key Pair JWK.
+	 *
+	 * @throws JOSEException If parsing failed.
+	 */
+	public static OctetKeyPair parse(final X509Certificate cert)
+		throws JOSEException {
+
+		try {
+			PublicKey publicKey = cert.getPublicKey();
+			byte[] encoded = publicKey == null ? null : publicKey.getEncoded();
+			if (encoded == null || encoded.length < 12 ||
+				encoded[0] != 0x30 || (encoded[1] & 0xff) != encoded.length - 2 ||
+				encoded[2] != 0x30 || encoded[3] != 0x05 ||
+				encoded[4] != 0x06 || encoded[5] != 0x03 ||
+				encoded[6] != 0x2b || encoded[7] != 0x65 ||
+				encoded[9] != 0x03 || (encoded[10] & 0xff) != encoded.length - 11 ||
+				encoded[11] != 0) {
+				throw new JOSEException("Invalid RFC 8410 subject public key encoding");
+			}
+			Curve curve;
+			int length;
+			String oid = "1.3.101." + (encoded[8] & 0xff);
+			if (Curve.Ed25519.getOID().equals(oid)) {
+				curve = Curve.Ed25519;
+				length = 32;
+			} else if (Curve.Ed448.getOID().equals(oid)) {
+				curve = Curve.Ed448;
+				length = 57;
+			} else {
+				throw new JOSEException("Unsupported RFC 8410 subject public key OID: " + oid);
+			}
+			if (encoded.length != length + 12) {
+				throw new JOSEException("Invalid public key length for curve " + curve);
+			}
+			MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+			byte[] certificateBytes = cert.getEncoded();
+			return new Builder(curve, Base64URL.encode(Arrays.copyOfRange(encoded, 12, encoded.length)))
+				.keyUse(KeyUse.from(cert))
+				.keyID(cert.getSerialNumber().toString(10))
+				.x509CertChain(Collections.singletonList(Base64.encode(certificateBytes)))
+				.x509CertSHA256Thumbprint(Base64URL.encode(sha256.digest(certificateBytes)))
+				.expirationTime(cert.getNotAfter())
+				.notBeforeTime(cert.getNotBefore())
+				.build();
+		} catch (NoSuchAlgorithmException e) {
+			throw new JOSEException("Couldn't compute x5t#S256 parameter: " + e.getMessage(), e);
+		} catch (CertificateEncodingException e) {
+			throw new JOSEException("Couldn't encode x5c parameter: " + e.getMessage(), e);
+		} catch (RuntimeException e) {
+			throw new JOSEException("Couldn't parse X.509 certificate: " + e.getMessage(), e);
+		}
+	}
+
+
+	/**
+	 * Loads a public / private Ed25519 or Ed448 Octet Key Pair JWK from
+	 * the specified JCA key store.
+	 *
+	 * <p><strong>Important:</strong> The X.509 certificate is not validated!
+	 *
+	 * @param keyStore The key store. Must not be {@code null}.
+	 * @param alias    The alias. Must not be {@code null}.
+	 * @param pin      The pin to unlock the private key if any, empty or
+	 *                 {@code null} if not required.
+	 *
+	 * @return The public / private JWK, or {@code null} if no X.509
+	 *         certificate exists for the alias.
+	 *
+	 * @throws KeyStoreException On a key store exception.
+	 * @throws JOSEException     If key loading failed.
+	 */
+	public static OctetKeyPair load(final KeyStore keyStore, final String alias, final char[] pin)
+		throws KeyStoreException, JOSEException {
+
+		Certificate cert = keyStore.getCertificate(alias);
+		if (!(cert instanceof X509Certificate)) {
+			return null;
+		}
+
+		OctetKeyPair publicJWK = parse((X509Certificate)cert);
+		Key key;
+		try {
+			key = keyStore.getKey(alias, pin);
+		} catch (UnrecoverableKeyException | NoSuchAlgorithmException e) {
+			throw new JOSEException("Couldn't retrieve private OKP key (bad pin?): " + e.getMessage(), e);
+		}
+
+		try {
+			Builder builder = new Builder(publicJWK).keyID(alias).keyStore(keyStore);
+			if (key instanceof PrivateKey) {
+				builder.privateKey((PrivateKey)key);
+			}
+			return builder.build();
+		} catch (IllegalArgumentException e) {
+			throw new JOSEException("Couldn't load OKP JWK: " + e.getMessage(), e);
+		}
 	}
 	
 	

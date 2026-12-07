@@ -54,7 +54,7 @@ import java.util.*;
  *
  * @author Vladimir Dzhuvinov
  * @author Aleksei Doroganov
- * @version 2024-04-20
+ * @version 2026-12-07
  */
 @Immutable
 public final class Curve implements Serializable {
@@ -90,33 +90,33 @@ public final class Curve implements Serializable {
 	
 	
 	/**
-	 * P-521 curve (secp521r1).
+	 * P-521 curve (secp521r1, OID = 1.3.132.0.35).
 	 */
 	public static final Curve P_521 = new Curve("P-521", "secp521r1", "1.3.132.0.35");
 	
 	
 	/**
-	 * Ed25519 signature algorithm key pairs.
+	 * Ed25519 signature algorithm key pairs (OID = 1.3.101.112, RFC 8410).
 	 */
-	public static final Curve Ed25519 = new Curve("Ed25519", "Ed25519", null);
+	public static final Curve Ed25519 = new Curve("Ed25519", "Ed25519", "1.3.101.112");
 	
 	
 	/**
-	 * Ed448 signature algorithm key pairs.
+	 * Ed448 signature algorithm key pairs (OID = 1.3.101.113, RFC 8410).
 	 */
-	public static final Curve Ed448 = new Curve("Ed448", "Ed448", null);
+	public static final Curve Ed448 = new Curve("Ed448", "Ed448", "1.3.101.113");
 	
 	
 	/**
-	 * X25519 function key pairs.
+	 * X25519 function key pairs (OID = 1.3.101.110, RFC 8410).
 	 */
-	public static final Curve X25519 = new Curve("X25519", "X25519", null);
+	public static final Curve X25519 = new Curve("X25519", "X25519", "1.3.101.110");
 	
 	
 	/**
-	 * X448 function key pairs.
+	 * X448 function key pairs (OID = 1.3.101.111, RFC 8410).
 	 */
-	public static final Curve X448 = new Curve("X448", "X448", null);
+	public static final Curve X448 = new Curve("X448", "X448", "1.3.101.111");
 	
 	
 	/**
@@ -286,13 +286,13 @@ public final class Curve implements Serializable {
 	 * @return The curve, {@code null} if it cannot be determined.
 	 */
 	public static Curve forStdName(final String stdName) {
-		if( "secp256r1".equals(stdName) || "prime256v1".equals(stdName)) {
+		if (P_256.getStdName().equals(stdName) || "prime256v1".equals(stdName)) {
 			return P_256;
-		} else if("secp256k1".equals(stdName)) {
+		} else if (SECP256K1.getStdName().equals(stdName)) {
 			return SECP256K1;
-		} else if("secp384r1".equals(stdName)) {
+		} else if (P_384.getStdName().equals(stdName)) {
 			return P_384;
-		} else if("secp521r1".equals(stdName)) {
+		} else if (P_521.getStdName().equals(stdName)) {
 			return P_521;
 		} else if (Ed25519.getStdName().equals(stdName)) {
 			return Ed25519;
@@ -326,6 +326,14 @@ public final class Curve implements Serializable {
 			return P_384;
 		} else if (P_521.getOID().equals(oid)) {
 			return P_521;
+		} else if (Ed25519.getOID().equals(oid)) {
+			return Ed25519;
+		} else if (Ed448.getOID().equals(oid)) {
+			return Ed448;
+		} else if (X25519.getOID().equals(oid)) {
+			return X25519;
+		} else if (X448.getOID().equals(oid)) {
+			return X448;
 		} else {
 			return null;
 		}
