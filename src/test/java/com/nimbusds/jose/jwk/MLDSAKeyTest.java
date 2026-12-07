@@ -109,6 +109,35 @@ public class MLDSAKeyTest extends TestCase {
 	}
 
 
+	public void testEqualityWithNonExportablePrivateKeys()
+		throws Exception {
+
+		KeyPair pair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
+		PrivateKey handle = MLDSATestSupport.wrappedPrivateKey(pair.getPrivate(), JWSAlgorithm.ML_DSA_65.getName(), null);
+		PrivateKey otherHandle = MLDSATestSupport.wrappedPrivateKey(pair.getPrivate(), JWSAlgorithm.ML_DSA_65.getName(), null);
+		MLDSAKey opaque = new MLDSAKey(handle, pair.getPublic());
+		MLDSAKey copy = new MLDSAKey.Builder(opaque).build();
+		MLDSAKey other = new MLDSAKey(otherHandle, pair.getPublic());
+		MLDSAKey exportable = new MLDSAKey(pair);
+		MLDSAKey publicOnly = new MLDSAKey.Builder(opaque.toPublicJWK()).build();
+
+		assertEquals(opaque, opaque);
+		assertEquals(opaque, copy);
+		assertEquals(copy, opaque);
+		assertEquals(opaque.hashCode(), copy.hashCode());
+		assertFalse(opaque.equals(other));
+		assertFalse(other.equals(opaque));
+		assertFalse(opaque.equals(exportable));
+		assertFalse(exportable.equals(opaque));
+		assertFalse(opaque.equals(publicOnly));
+		assertFalse(publicOnly.equals(opaque));
+		Set<MLDSAKey> keys = new HashSet<>();
+		keys.add(opaque);
+		assertTrue(keys.contains(copy));
+		assertFalse(keys.contains(other));
+	}
+
+
 	public void testPreservesParsedDataOnlyKeyPaths()
 		throws Exception {
 

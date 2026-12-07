@@ -995,19 +995,29 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		}
 
 		MLDSAKey that = (MLDSAKey)o;
-		return super.equals(o) &&
-			Arrays.equals(publicDataBytes(), that.publicDataBytes()) &&
-			Arrays.equals(privateDataBytes(), that.privateDataBytes());
+		if (! super.equals(o) || ! Arrays.equals(publicDataBytes(), that.publicDataBytes())) {
+			return false;
+		}
+
+		boolean opaque = privateData == null && privateKey != null && privateKey.getEncoded() == null;
+		boolean thatOpaque = that.privateData == null && that.privateKey != null && that.privateKey.getEncoded() == null;
+		if (opaque || thatOpaque) {
+			// Opaque private material can only be compared by handle identity.
+			return opaque && thatOpaque && privateKey == that.privateKey;
+		}
+
+		return Arrays.equals(privateDataBytes(), that.privateDataBytes());
 	}
 
 
 	@Override
 	public int hashCode() {
 
+		// Avoid private-key extraction and remain stable across lazy conversion.
 		return Objects.hash(
                         super.hashCode(),
                         Arrays.hashCode(publicDataBytes()),
-                        Arrays.hashCode(privateDataBytes()));
+                        isPrivate());
 	}
 
 
