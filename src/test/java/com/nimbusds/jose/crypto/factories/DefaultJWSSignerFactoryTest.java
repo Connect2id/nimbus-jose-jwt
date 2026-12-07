@@ -236,7 +236,7 @@ public class DefaultJWSSignerFactoryTest extends TestCase {
 		factory.getJCAContext().setProvider(MLDSATestSupport.provider());
 
 		for (JWSAlgorithm alg: MLDSATestSupport.ALGORITHMS) {
-			JWK key = new MLDSAKey(MLDSATestSupport.generateKeyPair(alg));
+			JWK key = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(alg));
 
 			JWSObject jwsObject = testSignerWithAlg(key, alg, MLDSASigner.class);
 			assertTrue(jwsObject.verify(new MLDSAVerifier(key.toAlgorithmKeyPair().toMLDSAKey().toPublicJWK())));

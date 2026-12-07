@@ -208,7 +208,7 @@ public class JWSAlgorithmFamilyJWSKeySelectorTest {
 
 	@Test
 	public void testFromJWKSource_forML() throws Exception {
-		MLDSAKey one = new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)).toPublicJWK();
+		MLDSAKey one = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)).toPublicJWK();
 		one = new MLDSAKey.Builder(one)
 			.keyID("one")
 			.keyUse(KeyUse.SIGNATURE)

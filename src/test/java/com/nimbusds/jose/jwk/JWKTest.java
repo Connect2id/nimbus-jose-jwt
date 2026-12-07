@@ -462,7 +462,7 @@ public class JWKTest extends TestCase {
 	public void testParseMLDSA()
 		throws Exception {
 
-		MLDSAKey original = new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
+		MLDSAKey original = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
 
 		JWK jwk = JWK.parse(original.toJSONString());
 		assertEquals(KeyType.AKP, jwk.getKeyType());
@@ -475,7 +475,7 @@ public class JWKTest extends TestCase {
 	public void testParseMLDSALegacyKeyType()
 		throws Exception {
 
-		MLDSAKey original = new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
+		MLDSAKey original = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
 		Map<String, Object> json = original.toJSONObject();
 		json.put("kty", MLDSAKey.LEGACY_KEY_TYPE.getValue());
 

@@ -127,7 +127,7 @@ public class DefaultJWSVerifierFactoryTest extends TestCase {
 		factory.getJCAContext().setProvider(MLDSATestSupport.provider());
 
 		java.security.KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
-		MLDSAKey signerKey = new MLDSAKey(keyPair);
+		MLDSAKey signerKey = MLDSATestSupport.privateJWK(keyPair);
 		MLDSASigner signer = new MLDSASigner(signerKey);
 		signer.getJCAContext().setProvider(MLDSATestSupport.provider());
 

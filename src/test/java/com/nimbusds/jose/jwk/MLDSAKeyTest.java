@@ -61,7 +61,7 @@ public class MLDSAKeyTest extends TestCase {
 	public void testBuilderFromPublicKeyParameter() throws Exception {
 
 		for (JWSAlgorithm algorithm : MLDSATestSupport.ALGORITHMS) {
-			MLDSAKey original = new MLDSAKey(MLDSATestSupport.generateKeyPair(algorithm).getPublic());
+			MLDSAKey original = MLDSATestSupport.publicJWK(MLDSATestSupport.generateKeyPair(algorithm).getPublic());
 			MLDSAKey jwk = new MLDSAKey.Builder(algorithm, original.getPub())
 				.algorithm(null)
 				.build();
@@ -202,7 +202,7 @@ public class MLDSAKeyTest extends TestCase {
 
 		for (JWSAlgorithm algorithm : MLDSATestSupport.ALGORITHMS) {
 			KeyPair keyPair = MLDSATestSupport.generateKeyPair(algorithm);
-			MLDSAKey privateJWK = new MLDSAKey(keyPair);
+			MLDSAKey privateJWK = MLDSATestSupport.privateJWK(keyPair);
 			MLDSAKey publicJWK = (MLDSAKey) privateJWK.toPublicJWK();
 
 			assertEquals(algorithm, privateJWK.getAlgorithm());
@@ -239,10 +239,10 @@ public class MLDSAKeyTest extends TestCase {
 		KeyPair pair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
 		PrivateKey handle = MLDSATestSupport.wrappedPrivateKey(pair.getPrivate(), JWSAlgorithm.ML_DSA_65.getName(), null);
 		PrivateKey otherHandle = MLDSATestSupport.wrappedPrivateKey(pair.getPrivate(), JWSAlgorithm.ML_DSA_65.getName(), null);
-		MLDSAKey opaque = new MLDSAKey(handle, pair.getPublic());
+		MLDSAKey opaque = MLDSATestSupport.privateJWK(handle, pair.getPublic());
 		MLDSAKey copy = new MLDSAKey.Builder(opaque).build();
-		MLDSAKey other = new MLDSAKey(otherHandle, pair.getPublic());
-		MLDSAKey exportable = new MLDSAKey(pair);
+		MLDSAKey other = MLDSATestSupport.privateJWK(otherHandle, pair.getPublic());
+		MLDSAKey exportable = MLDSATestSupport.privateJWK(pair);
 		MLDSAKey publicOnly = new MLDSAKey.Builder(opaque.toPublicJWK()).build();
 
 		assertEquals(opaque, opaque);
@@ -268,7 +268,7 @@ public class MLDSAKeyTest extends TestCase {
 		Provider provider = MLDSATestSupport.provider();
 
 		for (JWSAlgorithm algorithm : MLDSATestSupport.ALGORITHMS) {
-			MLDSAKey original = new MLDSAKey(MLDSATestSupport.generateKeyPair(algorithm));
+			MLDSAKey original = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(algorithm));
 			MLDSAKey parsedPrivate = MLDSAKey.parse(original.toJSONObject());
 			MLDSAKey parsedPublic = MLDSAKey.parse(original.toPublicJWK().toJSONObject());
 			KeyRevocation revocation = new KeyRevocation(
@@ -295,8 +295,8 @@ public class MLDSAKeyTest extends TestCase {
 
 		for (JWSAlgorithm algorithm : MLDSATestSupport.ALGORITHMS) {
 			KeyPair keyPair = MLDSATestSupport.generateKeyPair(algorithm);
-			MLDSAKey key = new MLDSAKey(keyPair);
-			MLDSAKey publicKey = new MLDSAKey(keyPair.getPublic());
+			MLDSAKey key = MLDSATestSupport.privateJWK(keyPair);
+			MLDSAKey publicKey = MLDSATestSupport.publicJWK(keyPair.getPublic());
 			MLDSAKey parsed = MLDSAKey.parse(key.toJSONObject());
 
 			assertEquals(keyPair.getPublic(), key.toPublicKey());
@@ -323,8 +323,8 @@ public class MLDSAKeyTest extends TestCase {
 				MLDSATestSupport.wrappedPrivateKey(keyPair.getPrivate(), "ML-DSA");
 			PublicKey wrappedPublic =
 				MLDSATestSupport.wrappedPublicKey(keyPair.getPublic(), "ML-DSA");
-			MLDSAKey privateJWK = new MLDSAKey(wrappedPrivate, wrappedPublic);
-			MLDSAKey publicJWK = new MLDSAKey(wrappedPublic);
+			MLDSAKey privateJWK = MLDSATestSupport.privateJWK(wrappedPrivate, wrappedPublic);
+			MLDSAKey publicJWK = MLDSATestSupport.publicJWK(wrappedPublic);
 
 			assertEquals(algorithm, privateJWK.getAlgorithm());
 			assertEquals(algorithm, publicJWK.getAlgorithm());
@@ -406,7 +406,7 @@ public class MLDSAKeyTest extends TestCase {
 	public void testParsesLegacyKeyTypeAndOptionalMetadata()
 		throws Exception {
 
-		MLDSAKey key = new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
+		MLDSAKey key = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
 		Map<String, Object> json = new HashMap<String, Object>(key.toJSONObject());
 		KeyRevocation revocation = new KeyRevocation(
 			Date.from(Instant.parse("2026-04-02T00:00:00Z")),
@@ -493,7 +493,7 @@ public class MLDSAKeyTest extends TestCase {
 	public void testTreatsEmptyCertificateChainAsAbsentOnParse()
 		throws Exception {
 
-		MLDSAKey key = new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
+		MLDSAKey key = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
 		Map<String, Object> json = new HashMap<String, Object>(key.toJSONObject());
 		json.put("x5c", Collections.emptyList());
 
@@ -524,7 +524,7 @@ public class MLDSAKeyTest extends TestCase {
 
 	public void testRejectsInvalidCertificateChainOnParse() {
 
-		MLDSAKey key = new MLDSAKey(MLDSATestSupport.generateKeyPairUnchecked(JWSAlgorithm.ML_DSA_65));
+		MLDSAKey key = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPairUnchecked(JWSAlgorithm.ML_DSA_65));
 		Map<String, Object> json = new HashMap<String, Object>(key.toJSONObject());
 		json.put("x5c", Collections.singletonList(Base64.encode("not-a-certificate".getBytes(UTF_8)).toString()));
 
@@ -544,7 +544,7 @@ public class MLDSAKeyTest extends TestCase {
 		KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
 		KeyPair otherKeyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
 		final X509Certificate otherCert = MLDSATestSupport.generateSelfSignedCertificate(JWSAlgorithm.ML_DSA_65, otherKeyPair);
-		MLDSAKey key = new MLDSAKey(keyPair);
+		MLDSAKey key = MLDSATestSupport.privateJWK(keyPair);
 
 		assertFalse(key.matches(otherCert));
 
@@ -560,12 +560,15 @@ public class MLDSAKeyTest extends TestCase {
 	}
 
 
-	public void testRejectsInvalidMlDsaKeyObjects() {
+	public void testRejectsInvalidMlDsaKeyObjects()
+		throws Exception {
 
+		PublicKey publicKey = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic();
 		IllegalArgumentException privateException = assertException(IllegalArgumentException.class, new TestAction() {
 			@Override
 			public void run() {
-				new MLDSAKey(MLDSATestSupport.invalidPrivateKey(), MLDSATestSupport.invalidPublicKey());
+				new MLDSAKey.Builder(publicKey)
+					.privateKey(MLDSATestSupport.invalidPrivateKey());
 			}
 		});
 		assertTrue(privateException.getMessage().contains("Invalid ML-DSA private key"));
@@ -573,7 +576,7 @@ public class MLDSAKeyTest extends TestCase {
 		IllegalArgumentException publicException = assertException(IllegalArgumentException.class, new TestAction() {
 			@Override
 			public void run() {
-				new MLDSAKey(MLDSATestSupport.invalidPublicKey());
+				new MLDSAKey.Builder(MLDSATestSupport.invalidPublicKey());
 			}
 		});
 		assertTrue(publicException.getMessage().contains("Invalid ML-DSA public key"));
@@ -589,7 +592,7 @@ public class MLDSAKeyTest extends TestCase {
 		IllegalArgumentException exception = assertException(IllegalArgumentException.class, new TestAction() {
 			@Override
 			public void run() {
-				new MLDSAKey(privateKey, publicKey);
+				new MLDSAKey.Builder(publicKey).privateKey(privateKey);
 			}
 		});
 		assertTrue(exception.getMessage().contains("algorithm mismatch"));
@@ -606,7 +609,7 @@ public class MLDSAKeyTest extends TestCase {
 			keyPair.getPublic(),
 			JWSAlgorithm.ML_DSA_65.getName(),
 			new byte[] {1, 2, 3});
-		MLDSAKey key = new MLDSAKey(wrappedPublic);
+		MLDSAKey key = MLDSATestSupport.publicJWK(wrappedPublic);
 
 		IllegalStateException exception = assertException(IllegalStateException.class, new TestAction() {
 			@Override
@@ -626,7 +629,7 @@ public class MLDSAKeyTest extends TestCase {
 			keyPair.getPrivate(),
 			JWSAlgorithm.ML_DSA_65.getName(),
 			new byte[] {1, 2, 3});
-		MLDSAKey key = new MLDSAKey(wrappedPrivate, keyPair.getPublic());
+		MLDSAKey key = MLDSATestSupport.privateJWK(wrappedPrivate, keyPair.getPublic());
 
 		IllegalStateException exception = assertException(IllegalStateException.class, new TestAction() {
 			@Override
@@ -642,7 +645,7 @@ public class MLDSAKeyTest extends TestCase {
 		throws Exception {
 
 		MLDSAKey parsed = MLDSAKey.parse(
-			new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)).toJSONObject());
+			MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)).toJSONObject());
 
 		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toPublicKey().getAlgorithm());
 		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toPrivateKey().getAlgorithm());
@@ -655,7 +658,7 @@ public class MLDSAKeyTest extends TestCase {
 		throws Exception {
 
 		MLDSAKey parsed = MLDSAKey.parse(
-			new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)).toJSONObject());
+			MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)).toJSONObject());
 
 		PrivateKey defaultPrivateKey = parsed.toPrivateKey();
 		PublicKey defaultPublicKey = parsed.toPublicKey();
@@ -678,7 +681,7 @@ public class MLDSAKeyTest extends TestCase {
 	public void testMarksKeysAsRevokedOnlyOnce()
 		throws Exception {
 
-		MLDSAKey key = new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
+		MLDSAKey key = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
 		KeyRevocation revocation = new KeyRevocation(new Date(), KeyRevocation.Reason.UNSPECIFIED);
 		final MLDSAKey revoked = (MLDSAKey) key.toRevokedJWK(revocation);
 

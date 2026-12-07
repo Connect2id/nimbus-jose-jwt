@@ -1247,7 +1247,7 @@ public class JWKMatcherTest extends TestCase {
 
 	public void testMatchMLDSAJWSHeader() {
 
-		MLDSAKey mldsa = new MLDSAKey(MLDSATestSupport.generateKeyPairUnchecked(JWSAlgorithm.ML_DSA_65));
+		MLDSAKey mldsa = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPairUnchecked(JWSAlgorithm.ML_DSA_65));
 
 		JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65)
 			.keyID("Dave")

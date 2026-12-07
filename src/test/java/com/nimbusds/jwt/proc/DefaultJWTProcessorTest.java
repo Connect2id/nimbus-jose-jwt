@@ -29,7 +29,6 @@ import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.crypto.factories.DefaultJWEDecrypterFactory;
 import com.nimbusds.jose.crypto.factories.DefaultJWSVerifierFactory;
 import com.nimbusds.jose.jwk.JWKSet;
-import com.nimbusds.jose.jwk.MLDSAKey;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
@@ -115,7 +114,7 @@ public class DefaultJWTProcessorTest extends TestCase {
 		java.security.KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
 		JWTClaimsSet claims = new JWTClaimsSet.Builder().subject("alice").build();
 		SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.ML_DSA_65), claims);
-		jwt.sign(new MLDSASigner(new MLDSAKey(keyPair)));
+		jwt.sign(new MLDSASigner(MLDSATestSupport.privateJWK(keyPair)));
 
 		ConfigurableJWTProcessor<SimpleSecurityContext> processor = new DefaultJWTProcessor<>();
 		processor.setJWTClaimsSetVerifier(null);

@@ -19,6 +19,8 @@ package com.nimbusds.jose;
 
 
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
+import com.nimbusds.jose.jwk.KeyUse;
+import com.nimbusds.jose.jwk.MLDSAKey;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.Extension;
@@ -61,6 +63,31 @@ public final class MLDSATestSupport {
 
 
 	private MLDSATestSupport() {
+	}
+
+
+	public static MLDSAKey privateJWK(final KeyPair keyPair) {
+
+		return privateJWK(keyPair.getPrivate(), keyPair.getPublic());
+	}
+
+
+	public static MLDSAKey privateJWK(final PrivateKey privateKey, final PublicKey publicKey) {
+
+		return new MLDSAKey.Builder(publicKey)
+			.privateKey(privateKey)
+			.keyUse(KeyUse.SIGNATURE)
+			.keyOperations(MLDSAKey.KEY_OPS_SIGN)
+			.build();
+	}
+
+
+	public static MLDSAKey publicJWK(final PublicKey publicKey) {
+
+		return new MLDSAKey.Builder(publicKey)
+			.keyUse(KeyUse.SIGNATURE)
+			.keyOperations(MLDSAKey.KEY_OPS_VERIFY)
+			.build();
 	}
 
 

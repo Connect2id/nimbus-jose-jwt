@@ -511,76 +511,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
-	/**
-	 * Creates a new ML-DSA JWK from the specified key pair.
-	 *
-	 * @param keyPair The ML-DSA key pair. Must not be {@code null}.
-	 */
-	public MLDSAKey(final KeyPair keyPair) {
-
-		this(keyPair.getPrivate(), keyPair.getPublic());
-	}
-
-
-	/**
-	 * Creates a new private ML-DSA JWK from the specified keys.
-	 *
-	 * @param privateKey The ML-DSA private key. Must not be {@code null}.
-	 * @param publicKey  The ML-DSA public key. Must not be {@code null}.
-	 */
-	public MLDSAKey(final PrivateKey privateKey, final PublicKey publicKey) {
-
-		this(
-                        Objects.requireNonNull(privateKey),
-                        null,
-                        Objects.requireNonNull(publicKey),
-                        null,
-                        KeyUse.SIGNATURE,
-                        KEY_OPS_SIGN,
-                        inferAndValidateJWSAlgorithmForMLDSA(privateKey, publicKey),
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null
-		);
-	}
-
-
-	/**
-	 * Creates a new public ML-DSA JWK from the specified key.
-	 *
-	 * @param publicKey The ML-DSA public key. Must not be {@code null}.
-	 */
-	public MLDSAKey(final PublicKey publicKey) {
-
-		this(
-                        null,
-                        null,
-                        Objects.requireNonNull(publicKey),
-                        null,
-                        KeyUse.SIGNATURE,
-                        KEY_OPS_VERIFY,
-                        inferJWSAlgorithmForMLDSAOrThrow(publicKey),
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null
-		);
-	}
-
-
 	private MLDSAKey(final PrivateKey privateKey,
 			 final byte[] privateData,
 			 final PublicKey publicKey,
@@ -1380,16 +1310,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		}
 
 		return alg;
-	}
-
-
-	private static JWSAlgorithm inferAndValidateJWSAlgorithmForMLDSA(final PrivateKey privateKey,
-                                                                         final PublicKey publicKey) {
-
-		JWSAlgorithm privateAlg = inferJWSAlgorithmForMLDSAOrThrow(privateKey);
-		JWSAlgorithm publicAlg = inferJWSAlgorithmForMLDSAOrThrow(publicKey);
-		validateKeyPairAlgorithms(privateAlg, publicAlg);
-		return privateAlg;
 	}
 
 

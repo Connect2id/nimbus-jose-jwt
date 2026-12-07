@@ -32,6 +32,7 @@ import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.crypto.factories.DefaultJWSSignerFactory;
 import com.nimbusds.jose.crypto.factories.DefaultJWSVerifierFactory;
 import com.nimbusds.jose.crypto.opts.UserAuthenticationRequired;
+import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jose.util.Base64URL;
@@ -65,7 +66,7 @@ public class MLDSASignVerifyTest extends TestCase {
 		throws Exception {
 
 		for (JWSAlgorithm alg: MLDSATestSupport.ALGORITHMS) {
-			MLDSAKey signerKey = new MLDSAKey(MLDSATestSupport.generateKeyPair(alg));
+			MLDSAKey signerKey = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(alg));
 			MLDSAKey verifierKey = (MLDSAKey)signerKey.toPublicJWK();
 
 			MLDSASigner signer = new MLDSASigner(signerKey);
@@ -84,7 +85,7 @@ public class MLDSASignVerifyTest extends TestCase {
 		throws Exception {
 
 		for (JWSAlgorithm alg: MLDSATestSupport.ALGORITHMS) {
-			MLDSAKey original = new MLDSAKey(MLDSATestSupport.generateKeyPair(alg));
+			MLDSAKey original = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(alg));
 			MLDSAKey signerKey = MLDSAKey.parse(original.toJSONObject());
 			MLDSAKey verifierKey = MLDSAKey.parse(original.toPublicJWK().toJSONObject());
 
@@ -102,10 +103,10 @@ public class MLDSASignVerifyTest extends TestCase {
 		for (JWSAlgorithm alg: MLDSATestSupport.ALGORITHMS) {
 			java.security.KeyPair keyPair = MLDSATestSupport.generateKeyPair(alg);
 
-			MLDSAKey signerKey = new MLDSAKey(
+			MLDSAKey signerKey = MLDSATestSupport.privateJWK(
 				MLDSATestSupport.wrappedPrivateKey(keyPair.getPrivate(), "ML-DSA"),
 				MLDSATestSupport.wrappedPublicKey(keyPair.getPublic(), "ML-DSA"));
-			MLDSAKey verifierKey = new MLDSAKey(
+			MLDSAKey verifierKey = MLDSATestSupport.publicJWK(
 				MLDSATestSupport.wrappedPublicKey(keyPair.getPublic(), "ML-DSA"));
 
 			JWSObject jwsObject = new JWSObject(new JWSHeader.Builder(alg).build(), new Payload("wrapped"));
@@ -120,16 +121,15 @@ public class MLDSASignVerifyTest extends TestCase {
 		throws Exception {
 
 		KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
-		MLDSAKey signerKey = new MLDSAKey(
-			new OpaquePrivateKeyHandle(keyPair.getPrivate(), JWSAlgorithm.ML_DSA_65.getName()),
+		MLDSASigner signer = new MLDSASigner(
+			new OpaquePrivateKeyHandle(keyPair.getPrivate(), "ML-DSA"),
 			keyPair.getPublic());
-		MLDSASigner signer = new MLDSASigner(signerKey);
 		signer.getJCAContext().setProvider(new OpaqueHandleMLDSA65Provider());
 
 		JWSObject jwsObject = new JWSObject(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65).build(), new Payload("opaque"));
 		jwsObject.sign(signer);
 
-		assertTrue(jwsObject.verify(new MLDSAVerifier(new MLDSAKey(keyPair.getPublic()))));
+		assertTrue(jwsObject.verify(new MLDSAVerifier(MLDSATestSupport.publicJWK(keyPair.getPublic()))));
 	}
 
 
@@ -138,14 +138,19 @@ public class MLDSASignVerifyTest extends TestCase {
 
 		KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
 		MLDSASigner signer = new MLDSASigner(keyPair.getPrivate());
+		MLDSAVerifier verifier = new MLDSAVerifier(keyPair.getPublic());
 
 		assertNotNull(signer.getPrivateKey());
 		assertEquals(JWSAlgorithm.ML_DSA_65, signer.getPrivateKey().getAlgorithm());
+		assertEquals(KeyUse.SIGNATURE, signer.getPrivateKey().getKeyUse());
+		assertEquals(MLDSAKey.KEY_OPS_SIGN, signer.getPrivateKey().getKeyOperations());
+		assertEquals(KeyUse.SIGNATURE, verifier.getPublicKey().getKeyUse());
+		assertEquals(MLDSAKey.KEY_OPS_VERIFY, verifier.getPublicKey().getKeyOperations());
 
 		JWSObject jwsObject = new JWSObject(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65).build(), new Payload("private-only"));
 		jwsObject.sign(signer);
 
-		assertTrue(jwsObject.verify(new MLDSAVerifier(new MLDSAKey(keyPair.getPublic()))));
+		assertTrue(jwsObject.verify(verifier));
 	}
 
 
@@ -159,7 +164,7 @@ public class MLDSASignVerifyTest extends TestCase {
 		for (boolean asJWK : Arrays.asList(true, false)) {
 			JWSSigner signer =
 				asJWK ?
-					new MLDSASigner(new MLDSAKey(keyPair), opts) :
+					new MLDSASigner(MLDSATestSupport.privateJWK(keyPair), opts) :
 					new MLDSASigner(keyPair.getPrivate(), opts);
 
 			JWSObject jwsObject = new JWSObject(new JWSHeader(JWSAlgorithm.ML_DSA_65), new Payload("Hello, world!"));
@@ -184,7 +189,7 @@ public class MLDSASignVerifyTest extends TestCase {
 			}
 
 			assertEquals(JWSObject.State.SIGNED, jwsObject.getState());
-			assertTrue(jwsObject.verify(new MLDSAVerifier(new MLDSAKey(keyPair.getPublic()))));
+			assertTrue(jwsObject.verify(new MLDSAVerifier(MLDSATestSupport.publicJWK(keyPair.getPublic()))));
 		}
 	}
 
@@ -192,7 +197,7 @@ public class MLDSASignVerifyTest extends TestCase {
 	public void testRejectsPublicOnlySignerConstruction()
 		throws Exception {
 
-		MLDSAKey publicOnlyKey = new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic());
+		MLDSAKey publicOnlyKey = MLDSATestSupport.publicJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic());
 
 		try {
 			new MLDSASigner(publicOnlyKey);
@@ -206,7 +211,7 @@ public class MLDSASignVerifyTest extends TestCase {
 	public void testRejectsAlgorithmMismatch()
 		throws Exception {
 
-		MLDSAKey signerKey = new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
+		MLDSAKey signerKey = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
 		MLDSASigner signer = new MLDSASigner(signerKey);
 
 		try {
@@ -221,9 +226,9 @@ public class MLDSASignVerifyTest extends TestCase {
 	public void testRejectsUnexpectedHeaderAlgorithm()
 		throws Exception {
 
-		MLDSASigner signer = new MLDSASigner(new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)));
+		MLDSASigner signer = new MLDSASigner(MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)));
 		MLDSAVerifier verifier = new MLDSAVerifier(
-			new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic()));
+			MLDSATestSupport.publicJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic()));
 
 		try {
 			signer.sign(new JWSHeader.Builder(JWSAlgorithm.RS256).build(), "x".getBytes(UTF_8));
@@ -255,8 +260,8 @@ public class MLDSASignVerifyTest extends TestCase {
 				.build(),
 			new Payload("crit"));
 
-		jwsObject.sign(new MLDSASigner(new MLDSAKey(keyPair)));
-		assertFalse(jwsObject.verify(new MLDSAVerifier(new MLDSAKey(keyPair.getPublic()))));
+		jwsObject.sign(new MLDSASigner(MLDSATestSupport.privateJWK(keyPair)));
+		assertFalse(jwsObject.verify(new MLDSAVerifier(MLDSATestSupport.publicJWK(keyPair.getPublic()))));
 	}
 
 
@@ -271,9 +276,9 @@ public class MLDSASignVerifyTest extends TestCase {
 				.build(),
 			new Payload("crit"));
 
-		jwsObject.sign(new MLDSASigner(new MLDSAKey(keyPair)));
+		jwsObject.sign(new MLDSASigner(MLDSATestSupport.privateJWK(keyPair)));
 		assertTrue(jwsObject.verify(new MLDSAVerifier(
-			new MLDSAKey(keyPair.getPublic()),
+			MLDSATestSupport.publicJWK(keyPair.getPublic()),
 			Collections.singleton("custom"))));
 	}
 
@@ -281,9 +286,9 @@ public class MLDSASignVerifyTest extends TestCase {
 	public void testExposesSupportedAlgorithmsAndCriticalHeaderParams()
 		throws Exception {
 
-		MLDSASigner signer = new MLDSASigner(new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)));
+		MLDSASigner signer = new MLDSASigner(MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)));
 		MLDSAVerifier verifier = new MLDSAVerifier(
-			new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic()),
+			MLDSATestSupport.publicJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic()),
 			Collections.singleton("custom"));
 
 		assertEquals(new HashSet<JWSAlgorithm>(MLDSATestSupport.ALGORITHMS), signer.supportedJWSAlgorithms());
@@ -304,8 +309,8 @@ public class MLDSASignVerifyTest extends TestCase {
 				.build(),
 			new Payload("unencoded-payload"));
 
-		jwsObject.sign(new MLDSASigner(new MLDSAKey(keyPair)));
-		assertTrue(jwsObject.verify(new MLDSAVerifier(new MLDSAKey(keyPair.getPublic()))));
+		jwsObject.sign(new MLDSASigner(MLDSATestSupport.privateJWK(keyPair)));
+		assertTrue(jwsObject.verify(new MLDSAVerifier(MLDSATestSupport.publicJWK(keyPair.getPublic()))));
 	}
 
 
@@ -313,7 +318,7 @@ public class MLDSASignVerifyTest extends TestCase {
 		throws Exception {
 
 		MLDSAVerifier verifier = new MLDSAVerifier(
-			new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic()));
+			MLDSATestSupport.publicJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic()));
 
 		assertFalse(verifier.verify(
 			new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65).build(),
@@ -327,7 +332,7 @@ public class MLDSASignVerifyTest extends TestCase {
 
 		java.security.Provider provider = MLDSATestSupport.provider();
 		java.security.KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
-		MLDSAKey signerKey = new MLDSAKey(keyPair);
+		MLDSAKey signerKey = MLDSATestSupport.privateJWK(keyPair);
 
 		DefaultJWSSignerFactory signerFactory = new DefaultJWSSignerFactory();
 		DefaultJWSVerifierFactory verifierFactory = new DefaultJWSVerifierFactory();
@@ -346,7 +351,7 @@ public class MLDSASignVerifyTest extends TestCase {
 	public void testParseSerializedJWSWithEmbeddedMLDSAJWK()
 		throws Exception {
 
-		MLDSAKey signerKey = new MLDSAKey(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
+		MLDSAKey signerKey = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
 		JWSObject jwsObject = new JWSObject(
 			new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65).jwk(signerKey.toPublicJWK()).build(),
 			new Payload("header-jwk"));
@@ -364,13 +369,13 @@ public class MLDSASignVerifyTest extends TestCase {
 
 		for (JWSAlgorithm alg : MLDSATestSupport.ALGORITHMS) {
 			java.security.KeyPair keyPair = MLDSATestSupport.generateKeyPair(alg);
-			MLDSAKey signerKey = new MLDSAKey(keyPair);
+			MLDSAKey signerKey = MLDSATestSupport.privateJWK(keyPair);
 			JWSObject jwsObject = new JWSObject(new JWSHeader.Builder(alg).build(), new Payload(Arrays.asList("m", alg.getName()).toString()));
 
 			jwsObject.sign(new MLDSASigner(signerKey));
 
 			JWSObject parsed = JWSObject.parse(jwsObject.serialize());
-			assertTrue(parsed.verify(new MLDSAVerifier(new MLDSAKey(keyPair.getPublic()))));
+			assertTrue(parsed.verify(new MLDSAVerifier(MLDSATestSupport.publicJWK(keyPair.getPublic()))));
 		}
 	}
 
@@ -380,7 +385,7 @@ public class MLDSASignVerifyTest extends TestCase {
 
 		for (JWSAlgorithm alg : MLDSATestSupport.ALGORITHMS) {
 			java.security.KeyPair keyPair = MLDSATestSupport.generateKeyPair(alg);
-			MLDSAKey signerKey = new MLDSAKey(keyPair);
+			MLDSAKey signerKey = MLDSATestSupport.privateJWK(keyPair);
 			List<Base64> availableCertificates = generateRealisticCertificateChainEntries(alg, keyPair);
 
 			for (int chainLength = 1; chainLength <= 3; chainLength++) {
@@ -421,7 +426,7 @@ public class MLDSASignVerifyTest extends TestCase {
 
 				JWSObject parsed = JWSObject.parse(jwsObject.serialize());
 				assertEquals(chainLength, parsed.getHeader().getX509CertChain().size());
-				assertTrue(parsed.verify(new MLDSAVerifier(new MLDSAKey(keyPair.getPublic()))));
+				assertTrue(parsed.verify(new MLDSAVerifier(MLDSATestSupport.publicJWK(keyPair.getPublic()))));
 			}
 		}
 	}

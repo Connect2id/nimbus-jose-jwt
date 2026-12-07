@@ -115,7 +115,7 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 				.provider(jdkProvider)
 				.generate();
 
-			assertEquals(algorithm, new MLDSAKey(jwk.toPublicKey()).getAlgorithm());
+			assertEquals(algorithm, MLDSATestSupport.publicJWK(jwk.toPublicKey()).getAlgorithm());
 		}
 	}
 

@@ -94,7 +94,7 @@ public class DefaultJOSEProcessorTest extends TestCase {
 
 		java.security.KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
 		JWSObject jwsObject = new JWSObject(new JWSHeader(JWSAlgorithm.ML_DSA_65), new Payload("Hello PQC!"));
-		jwsObject.sign(new MLDSASigner(new MLDSAKey(keyPair)));
+		jwsObject.sign(new MLDSASigner(MLDSATestSupport.privateJWK(keyPair)));
 
 		ConfigurableJOSEProcessor<SimpleSecurityContext> processor = new DefaultJOSEProcessor<>();
 		processor.setJWSKeySelector(new JWSKeySelector<SimpleSecurityContext>() {

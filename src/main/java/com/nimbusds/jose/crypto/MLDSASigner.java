@@ -32,6 +32,7 @@ import com.nimbusds.jose.crypto.impl.AlgorithmSupportMessage;
 import com.nimbusds.jose.crypto.impl.MLDSA;
 import com.nimbusds.jose.crypto.impl.MLDSAProvider;
 import com.nimbusds.jose.crypto.opts.UserAuthenticationRequired;
+import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import com.nimbusds.jose.util.Base64URL;
 import net.jcip.annotations.ThreadSafe;
@@ -50,6 +51,7 @@ import java.security.SignatureException;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.Collections;
+import java.util.Objects;
 import java.util.Set;
 
 
@@ -106,7 +108,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 	public MLDSASigner(final KeyPair keyPair, final Set<JWSSignerOption> opts)
 		throws JOSEException {
 
-		this(new MLDSAKey(keyPair), opts);
+		this(keyPair.getPrivate(), keyPair.getPublic(), opts);
 	}
 
 
@@ -145,7 +147,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 	public MLDSASigner(final PrivateKey privateKey, final Set<JWSSignerOption> opts)
 		throws JOSEException {
 
-		this(new MLDSAKey(privateKey, derivePublicKey(privateKey)), opts);
+		this(privateKey, derivePublicKey(privateKey), opts);
 	}
 
 
@@ -176,7 +178,11 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 	public MLDSASigner(final PrivateKey privateKey, final PublicKey publicKey, final Set<JWSSignerOption> opts)
 		throws JOSEException {
 
-		this(new MLDSAKey(privateKey, publicKey), opts);
+		this(new MLDSAKey.Builder(publicKey)
+			.privateKey(Objects.requireNonNull(privateKey))
+			.keyUse(KeyUse.SIGNATURE)
+			.keyOperations(MLDSAKey.KEY_OPS_SIGN)
+			.build(), opts);
 	}
 
 
