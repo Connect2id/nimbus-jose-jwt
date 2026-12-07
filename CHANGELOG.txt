@@ -1894,6 +1894,8 @@ version 9.40 (2024-06-06)
       JWTClaimsSetVerifier.
     * Updates Curve.forJWSAlgorithm to support Ed25519 and Ed448 JWS
       algorithms.
+    * Updates Curve.forOID to support Ed25519 (1.3.101.112), Ed448
+      (1.3.101.113), X25519 (1.3.101.110), and X448 (1.3.101.111).
     * Adds JCA public and private key export to OctetKeyPair for Ed25519,
       Ed448, X25519 and X448 using RFC 8410 encodings. Adds a Provider overload
       for toPrivateKey.
