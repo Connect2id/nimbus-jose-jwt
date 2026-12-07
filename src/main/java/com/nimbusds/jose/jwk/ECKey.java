@@ -102,7 +102,7 @@ import java.util.*;
  *
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
- * @version 2024-10-31
+ * @version 2026-12-07
  */
 @Immutable
 public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
@@ -2068,10 +2068,12 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	
 	/**
 	 * Parses a public Elliptic Curve JWK from the specified X.509
-	 * certificate. Requires BouncyCastle.
+	 * certificate. Requires BouncyCastle. The subject public key
+         * determines the JWK, independently of the certificate signature
+         * algorithm.
 	 *
-	 * <p><strong>Important:</strong> The X.509 certificate is not
-	 * validated!
+	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
+	 * signature is validated!
 	 *
 	 * <p>Sets the following JWK parameters:
 	 *
@@ -2082,6 +2084,8 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	 *     <li>The JWK ID from the X.509 serial number (in base 10).
 	 *     <li>The JWK X.509 certificate chain (this certificate only).
 	 *     <li>The JWK X.509 certificate SHA-256 thumbprint.
+	 *     <li>The certificate validity dates as expiration and not-before
+         *         times.
 	 * </ul>
 	 *
 	 * @param cert The X.509 certificate. Must not be {@code null}.
@@ -2111,19 +2115,22 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 			}
 			
 			MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+			byte[] certificateBytes = cert.getEncoded();
 			
 			return new ECKey.Builder(crv, publicKey)
 				.keyUse(KeyUse.from(cert))
 				.keyID(cert.getSerialNumber().toString(10))
-				.x509CertChain(Collections.singletonList(Base64.encode(cert.getEncoded())))
-				.x509CertSHA256Thumbprint(Base64URL.encode(sha256.digest(cert.getEncoded())))
+				.x509CertChain(Collections.singletonList(Base64.encode(certificateBytes)))
+				.x509CertSHA256Thumbprint(Base64URL.encode(sha256.digest(certificateBytes)))
 				.expirationTime(cert.getNotAfter())
 				.notBeforeTime(cert.getNotBefore())
 				.build();
 		} catch (NoSuchAlgorithmException e) {
-			throw new JOSEException("Couldn't encode x5t parameter: " + e.getMessage(), e);
+			throw new JOSEException("Couldn't compute x5t#S256 parameter: " + e.getMessage(), e);
 		} catch (CertificateEncodingException e) {
 			throw new JOSEException("Couldn't encode x5c parameter: " + e.getMessage(), e);
+		} catch (RuntimeException e) {
+			throw new JOSEException("Couldn't parse X.509 certificate: " + e.getMessage(), e);
 		}
 	}
 	

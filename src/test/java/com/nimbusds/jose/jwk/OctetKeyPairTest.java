@@ -63,7 +63,7 @@ import static org.mockito.Mockito.*;
  * Tests the Octet Key Pair JWK class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2026-12-02
+ * @version 2026-12-07
  */
 public class OctetKeyPairTest extends TestCase {
 
@@ -138,7 +138,9 @@ public class OctetKeyPairTest extends TestCase {
 		Assert.assertThrows(JOSEException.class, () -> OctetKeyPair.parse(cert));
 		when(publicKey.getEncoded()).thenReturn(valid);
 		when(cert.getEncoded()).thenThrow(new CertificateEncodingException("failure"));
-		assertTrue(Assert.assertThrows(JOSEException.class, () -> OctetKeyPair.parse(cert)).getCause() instanceof CertificateEncodingException);
+		JOSEException exception = Assert.assertThrows(JOSEException.class, () -> OctetKeyPair.parse(cert));
+		assertEquals("Couldn't encode x5c parameter: failure", exception.getMessage());
+		assertTrue(exception.getCause() instanceof CertificateEncodingException);
 	}
 
 

@@ -75,7 +75,7 @@ import java.util.*;
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
  * @author Stefan Larsson
- * @version 2024-10-31
+ * @version 2026-12-07
  */
 public abstract class JWK implements Serializable {
 
@@ -850,11 +850,14 @@ public abstract class JWK implements Serializable {
 	 * <ul>
 	 *     <li>For an EC key the curve is obtained from the subject public
 	 *         key info algorithm parameters.
+	 *     <li>For an EdDSA key the curve is obtained from the subject
+         *         public key algorithm OID.
 	 *     <li>The JWK use inferred by {@link KeyUse#from}.
 	 *     <li>The JWK ID from the X.509 serial number (in base 10).
 	 *     <li>The JWK X.509 certificate chain (this certificate only).
 	 *     <li>The JWK X.509 certificate SHA-256 thumbprint.
-	 *     <li>The certificate validity dates as expiration and not-before times.
+	 *     <li>The certificate validity dates as expiration and not-before
+         *         times.
 	 * </ul>
 	 *
 	 * @param cert The X.509 certificate. Must not be {@code null}.
@@ -879,8 +882,9 @@ public abstract class JWK implements Serializable {
 	/**
 	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or Ed25519 or
 	 * Ed448 {@link OctetKeyPair} JWK from the specified PEM-encoded X.509
-	 * certificate. The subject public key determines the JWK type, independently
-	 * of the certificate signature algorithm. EC parsing requires BouncyCastle.
+	 * certificate. The subject public key determines the JWK type,
+         * independently of the certificate signature algorithm. EC parsing
+         * requires BouncyCastle.
 	 *
 	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
 	 * signature is validated!
@@ -890,11 +894,14 @@ public abstract class JWK implements Serializable {
 	 * <ul>
 	 *     <li>For an EC key the curve is obtained from the subject public
 	 *         key info algorithm parameters.
+	 *     <li>For an EdDSA key the curve is obtained from the subject
+         *         public key algorithm OID.
 	 *     <li>The JWK use inferred by {@link KeyUse#from}.
 	 *     <li>The JWK ID from the X.509 serial number (in base 10).
 	 *     <li>The JWK X.509 certificate chain (this certificate only).
 	 *     <li>The JWK X.509 certificate SHA-256 thumbprint.
-	 *     <li>The certificate validity dates as expiration and not-before times.
+	 *     <li>The certificate validity dates as expiration and not-before
+         *         times.
 	 * </ul>
 	 *
 	 * @param pemEncodedCert The PEM-encoded X.509 certificate. Must not be

@@ -92,7 +92,7 @@ import java.util.*;
  * </pre>
  *
  * @author Vladimir Dzhuvinov
- * @version 2026-12-02
+ * @version 2026-12-07
  */
 @Immutable
 public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
@@ -1219,15 +1219,30 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 
 
 	/**
-	 * Parses an Ed25519 or Ed448 subject public key from an X.509 certificate.
-	 * The certificate and its signature are not validated; the signature
-	 * algorithm does not determine the subject key curve.
+	 * Parses a public Ed25519 or Ed448 Octet Key Pair JWK from the
+	 * specified X.509 certificate. The subject public key determines the
+	 * JWK, independently of the certificate signature algorithm.
 	 *
-	 * @param cert The certificate. Must not be {@code null}.
+	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
+	 * signature is validated!
 	 *
-	 * @return The public OKP JWK with certificate metadata.
+	 * <p>Sets the following JWK parameters:
 	 *
-	 * @throws JOSEException If parsing or encoding fails.
+	 * <ul>
+	 *     <li>The curve from the subject public key algorithm OID.
+	 *     <li>The JWK use inferred by {@link KeyUse#from}.
+	 *     <li>The JWK ID from the X.509 serial number (in base 10).
+	 *     <li>The JWK X.509 certificate chain (this certificate only).
+	 *     <li>The JWK X.509 certificate SHA-256 thumbprint.
+	 *     <li>The certificate validity dates as expiration and not-before
+         *         times.
+	 * </ul>
+	 *
+	 * @param cert The X.509 certificate. Must not be {@code null}.
+	 *
+	 * @return The public Octet Key Pair JWK.
+	 *
+	 * @throws JOSEException If parsing failed.
 	 */
 	public static OctetKeyPair parse(final X509Certificate cert)
 		throws JOSEException {
@@ -1246,28 +1261,34 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 			}
 			Curve curve;
 			int length;
-			if (encoded[8] == 0x70) {
+			String oid = "1.3.101." + (encoded[8] & 0xff);
+			if (Curve.Ed25519.getOID().equals(oid)) {
 				curve = Curve.Ed25519;
 				length = 32;
-			} else if (encoded[8] == 0x71) {
+			} else if (Curve.Ed448.getOID().equals(oid)) {
 				curve = Curve.Ed448;
 				length = 57;
 			} else {
-				throw new JOSEException("Unsupported RFC 8410 subject public key OID");
+				throw new JOSEException("Unsupported RFC 8410 subject public key OID: " + oid);
 			}
 			if (encoded.length != length + 12) {
 				throw new JOSEException("Invalid public key length for curve " + curve);
 			}
+			MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
 			byte[] certificateBytes = cert.getEncoded();
 			return new Builder(curve, Base64URL.encode(Arrays.copyOfRange(encoded, 12, encoded.length)))
 				.keyUse(KeyUse.from(cert))
 				.keyID(cert.getSerialNumber().toString(10))
 				.x509CertChain(Collections.singletonList(Base64.encode(certificateBytes)))
-				.x509CertSHA256Thumbprint(Base64URL.encode(MessageDigest.getInstance("SHA-256").digest(certificateBytes)))
+				.x509CertSHA256Thumbprint(Base64URL.encode(sha256.digest(certificateBytes)))
 				.expirationTime(cert.getNotAfter())
 				.notBeforeTime(cert.getNotBefore())
 				.build();
-		} catch (CertificateEncodingException | NoSuchAlgorithmException | RuntimeException e) {
+		} catch (NoSuchAlgorithmException e) {
+			throw new JOSEException("Couldn't compute x5t#S256 parameter: " + e.getMessage(), e);
+		} catch (CertificateEncodingException e) {
+			throw new JOSEException("Couldn't encode x5c parameter: " + e.getMessage(), e);
+		} catch (RuntimeException e) {
 			throw new JOSEException("Couldn't parse X.509 certificate: " + e.getMessage(), e);
 		}
 	}
