@@ -50,6 +50,7 @@ import java.security.KeyStore;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.Provider;
+import java.security.ProviderException;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.security.UnrecoverableKeyException;
@@ -145,7 +146,8 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		 *            key bytes. Must not be {@code null}.
 		 *
 		 * @throws IllegalArgumentException If the algorithm is outside
-		 *                                  the ML-DSA family.
+		 *                                  the ML-DSA family or the public
+		 *                                  key has an invalid encoding or length.
 		 */
 		public Builder(final JWSAlgorithm alg, final Base64URL pub) {
 
@@ -154,8 +156,8 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 				throw new IllegalArgumentException("The algorithm must be an ML-DSA JWS algorithm");
 			}
 			this.alg = alg;
-			this.publicData = decodeKeyParameter(Objects.requireNonNull(pub, "pub"), PUBLIC_KEY_PARAMETER);
-			validatePublicKeyLength(alg, publicData);
+			this.publicData = decodeKeyParameter(Objects.requireNonNull(pub, "pub"),
+				PUBLIC_KEY_PARAMETER, publicKeyLength(alg));
 			this.pub = null;
 		}
 
@@ -599,11 +601,14 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			return null;
 		}
 
-		if (privateKey.getEncoded() == null) {
-			return privateKey;
+		try {
+			if (privateKey.getEncoded() == null) {
+				return privateKey;
+			}
+			return toMLDSAPrivateKey(provider);
+		} catch (IllegalArgumentException | IllegalStateException | ProviderException e) {
+			throw new JOSEException("Couldn't convert ML-DSA private key", e);
 		}
-
-		return toMLDSAPrivateKey(provider);
 	}
 
 
@@ -820,7 +825,8 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 					mldsaPublicKey.getClass().getName()
 			);
 
-		} catch (InvalidKeySpecException | NoSuchAlgorithmException e) {
+		} catch (InvalidKeySpecException | NoSuchAlgorithmException |
+			IllegalArgumentException | IllegalStateException | ProviderException e) {
 			throw new JOSEException(e);
 		}
 	}
@@ -884,6 +890,10 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public static MLDSAKey parse(final Map<String, Object> jsonObject)
 		throws ParseException {
 
+		if (jsonObject == null) {
+			throw new ParseException("Missing ML-DSA JWK JSON object", 0);
+		}
+
 		String keyType = JSONObjectUtils.getString(jsonObject, "kty");
 
 		if (! KEY_TYPE.getValue().equals(keyType)) {
@@ -900,14 +910,13 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		Base64URL privateData = JSONObjectUtils.getBase64URL(jsonObject, PRIVATE_KEY_PARAMETER);
 
 		try {
-			byte[] publicBytes = decodeKeyParameter(publicData, PUBLIC_KEY_PARAMETER);
-			validatePublicKeyLength(algorithm, publicBytes);
+			byte[] publicBytes = decodeKeyParameter(publicData, PUBLIC_KEY_PARAMETER, publicKeyLength(algorithm));
 			PrivateKey privateKey = null;
 			if (jsonObject.containsKey(PRIVATE_KEY_PARAMETER)) {
-				byte[] seed = privateData == null ? null : decodeKeyParameter(privateData, PRIVATE_KEY_PARAMETER);
-				if (seed == null || seed.length != SEED_LENGTH) {
+				if (privateData == null) {
 					throw new IllegalArgumentException("The ML-DSA priv parameter must be a 32-byte seed");
 				}
+				byte[] seed = decodeKeyParameter(privateData, PRIVATE_KEY_PARAMETER, SEED_LENGTH);
 				privateKey = importPrivateSeed(algorithm, seed, publicBytes);
 			}
 
@@ -929,7 +938,8 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 				JWKMetadata.parseKeyRevocation(jsonObject),
 				null
 			);
-		} catch (GeneralSecurityException | JOSEException | IllegalArgumentException e) {
+		} catch (GeneralSecurityException | JOSEException |
+			IllegalArgumentException | IllegalStateException | ProviderException e) {
 			ParseException exception = new ParseException("Invalid ML-DSA JWK: " + e.getMessage(), 0);
 			exception.initCause(e);
 			throw exception;
@@ -952,31 +962,41 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
-	private static byte[] decodeKeyParameter(final Base64URL value, final String name) {
+	private static byte[] decodeKeyParameter(final Base64URL value, final String name, final int length) {
 
+		String encoded = value.toString();
+		// Check the unpadded length before allocating a decoded byte array.
+		if (encoded.length() != (length * 8 + 5) / 6) {
+			throw invalidKeyParameter(name, length);
+		}
 		byte[] decoded = value.decode();
-		if (! Base64URL.encode(decoded).toString().equals(value.toString())) {
-			throw new IllegalArgumentException("The ML-DSA " + name + " parameter must be base64url encoded without padding");
+		if (decoded.length != length || ! Base64URL.encode(decoded).toString().equals(encoded)) {
+			throw invalidKeyParameter(name, length);
 		}
 		return decoded;
 	}
 
 
-	private static void validatePublicKeyLength(final JWSAlgorithm alg, final byte[] publicBytes) {
+	private static IllegalArgumentException invalidKeyParameter(final String name, final int length) {
 
-		int length;
+		String material = PRIVATE_KEY_PARAMETER.equals(name) ? "a " + length + "-byte seed" : length + " bytes";
+		return new IllegalArgumentException("The ML-DSA " + name + " parameter must encode " + material +
+			" in canonical unpadded base64url");
+	}
+
+
+	private static int publicKeyLength(final JWSAlgorithm alg) {
+
 		if (JWSAlgorithm.ML_DSA_44.equals(alg)) {
-			length = 1312;
-		} else if (JWSAlgorithm.ML_DSA_65.equals(alg)) {
-			length = 1952;
-		} else if (JWSAlgorithm.ML_DSA_87.equals(alg)) {
-			length = 2592;
-		} else {
-			throw new IllegalArgumentException("Unsupported ML-DSA JWS algorithm: " + alg);
+			return 1312;
 		}
-		if (publicBytes.length != length) {
-			throw new IllegalArgumentException("The ML-DSA pub parameter for " + alg + " must be " + length + " bytes");
+		if (JWSAlgorithm.ML_DSA_65.equals(alg)) {
+			return 1952;
 		}
+		if (JWSAlgorithm.ML_DSA_87.equals(alg)) {
+			return 2592;
+		}
+		throw new IllegalArgumentException("Unsupported ML-DSA JWS algorithm: " + alg);
 	}
 
 
@@ -1377,7 +1397,10 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 		if (data == null) {
 			data = extractPublicData(publicKey);
-			validatePublicKeyLength((JWSAlgorithm)getAlgorithm(), data);
+			int length = publicKeyLength((JWSAlgorithm)getAlgorithm());
+			if (data.length != length) {
+				throw new IllegalStateException("The ML-DSA public key for " + getAlgorithm() + " must be " + length + " bytes");
+			}
 			publicData = data;
 		}
 

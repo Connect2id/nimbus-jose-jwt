@@ -158,11 +158,24 @@ public class MLDSAKeyTest extends TestCase {
 		json.put("priv", jwk.getPriv().toString() + "=");
 		assertTrue(assertException(ParseException.class, () -> MLDSAKey.parse(json)).getMessage().contains("base64url"));
 
+		json.put("priv", null);
+		assertTrue(assertException(ParseException.class, () -> MLDSAKey.parse(json)).getMessage().contains("32-byte seed"));
+
 		json.remove("priv");
+		String publicKey = jwk.getPub().toString();
+		json.put("pub", "!" + publicKey.substring(1));
+		assertTrue(assertException(ParseException.class, () -> MLDSAKey.parse(json)).getMessage().contains("base64url"));
+
 		Base64URL shortPublicKey = Base64URL.encode(new byte[1951]);
 		json.put("pub", shortPublicKey.toString());
 		assertTrue(assertException(ParseException.class, () -> MLDSAKey.parse(json)).getMessage().contains("1952 bytes"));
 		assertException(IllegalArgumentException.class, () -> new MLDSAKey.Builder(JWSAlgorithm.ML_DSA_65, shortPublicKey));
+	}
+
+
+	public void testRejectsNullJWKOnParse() {
+
+		assertException(ParseException.class, () -> MLDSAKey.parse("null"));
 	}
 
 
@@ -750,6 +763,25 @@ public class MLDSAKeyTest extends TestCase {
 			}
 		});
 		assertTrue(exception.getMessage().contains("Unable to extract the ML-DSA private key seed"));
+	}
+
+
+	public void testWrapsUncheckedKeyEncodingErrorsWhenConvertingToJCAKeys()
+		throws Exception {
+
+		PublicKey publicKey = mock(PublicKey.class);
+		when(publicKey.getAlgorithm()).thenReturn("ML-DSA-65");
+		IllegalArgumentException publicError = new IllegalArgumentException("Invalid public key encoding");
+		when(publicKey.getEncoded()).thenThrow(publicError);
+
+		PrivateKey privateKey = mock(PrivateKey.class);
+		when(privateKey.getAlgorithm()).thenReturn("ML-DSA-65");
+		IllegalStateException privateError = new IllegalStateException("Private key encoding unavailable");
+		when(privateKey.getEncoded()).thenThrow(privateError);
+
+		MLDSAKey jwk = new MLDSAKey.Builder(publicKey).privateKey(privateKey).build();
+		assertSame(publicError, assertException(JOSEException.class, jwk::toPublicKey).getCause());
+		assertSame(privateError, assertException(JOSEException.class, jwk::toPrivateKey).getCause());
 	}
 
 
