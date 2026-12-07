@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -22,8 +22,8 @@ import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
-import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jose.util.*;
+import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jwt.util.DateUtils;
 import junit.framework.TestCase;
 import org.bouncycastle.asn1.x500.X500Name;
@@ -48,13 +48,15 @@ import java.text.ParseException;
 import java.util.*;
 
 import static org.junit.Assert.assertNotEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 
 /**
  * Tests the EC JWK class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2025-01-02
+ * @version 2026-12-07
  */
 public class ECKeyTest extends TestCase {
 
@@ -1072,6 +1074,25 @@ public class ECKeyTest extends TestCase {
 			assertEquals("The public key of the X.509 certificate is not EC", e.getMessage());
 		}
 	}
+
+
+        public void testParseFromX09CertUnsupportedParameters() {
+
+                X509Certificate cert = mock(X509Certificate.class);
+                ECPublicKey publicKey = mock(ECPublicKey.class);
+                when(cert.getPublicKey()).thenReturn(publicKey);
+                ECParameterSpec spec = Curve.P_256.toECParameterSpec();
+                when(publicKey.getParams()).thenReturn(null, new ECParameterSpec(
+                        spec.getCurve(), spec.getGenerator(), spec.getOrder().add(BigInteger.ONE), spec.getCofactor()));
+                for (int i = 0; i < 2; i++) {
+                        try {
+                                ECKey.parse(cert);
+                                fail();
+                        } catch (JOSEException e) {
+                                assertEquals("Couldn't determine EC JWK curve from public key parameters", e.getMessage());
+                        }
+                }
+        }
 	
 	
 	public void testLoadFromKeyStore()

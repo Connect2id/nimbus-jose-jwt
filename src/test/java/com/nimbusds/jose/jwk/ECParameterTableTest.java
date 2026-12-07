@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,20 +18,23 @@
 package com.nimbusds.jose.jwk;
 
 
-import java.security.spec.ECParameterSpec;
-import java.util.Arrays;
-
 import junit.framework.TestCase;
 import org.bouncycastle.jce.ECNamedCurveTable;
 import org.bouncycastle.jce.spec.ECNamedCurveParameterSpec;
 import org.bouncycastle.jce.spec.ECNamedCurveSpec;
+
+import java.math.BigInteger;
+import java.security.spec.ECFieldFp;
+import java.security.spec.ECParameterSpec;
+import java.security.spec.EllipticCurve;
+import java.util.Arrays;
 
 
 /**
  * Tests the EC parameter table.
  *
  * @author Vladimir Dzhuvinov
- * @version 2018-03-28
+ * @version 2026-12-07
  */
 public class ECParameterTableTest extends TestCase {
 	
@@ -62,4 +65,16 @@ public class ECParameterTableTest extends TestCase {
 			assertEquals(crv, ECParameterTable.get(expectedSpec));
 		}
 	}
+
+
+        public void testRejectDifferentFieldOfSameSize() {
+
+                for (Curve curve : Arrays.asList(Curve.P_256, Curve.SECP256K1, Curve.P_384, Curve.P_521)) {
+                        ECParameterSpec spec = curve.toECParameterSpec();
+                        BigInteger prime = ((ECFieldFp) spec.getCurve().getField()).getP();
+                        EllipticCurve altered = new EllipticCurve(new ECFieldFp(prime.subtract(BigInteger.valueOf(2))),
+                                                                  spec.getCurve().getA(), spec.getCurve().getB());
+                        assertNull(ECParameterTable.get(new ECParameterSpec(altered, spec.getGenerator(), spec.getOrder(), spec.getCofactor())));
+                }
+        }
 }

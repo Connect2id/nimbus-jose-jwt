@@ -840,7 +840,7 @@ public abstract class JWK implements Serializable {
 	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or Ed25519 or
 	 * Ed448 {@link OctetKeyPair} JWK from the specified X.509 certificate.
 	 * The subject public key determines the JWK type, independently of the
-	 * certificate signature algorithm. EC parsing requires BouncyCastle.
+	 * certificate signature algorithm.
 	 *
 	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
 	 * signature is validated!
@@ -848,8 +848,8 @@ public abstract class JWK implements Serializable {
 	 * <p>Sets the following JWK parameters:
 	 *
 	 * <ul>
-	 *     <li>For an EC key the curve is obtained from the subject public
-	 *         key info algorithm parameters.
+	 *     <li>For an EC key the curve is determined from the subject public
+	 *         key parameters.
 	 *     <li>For an EdDSA key the curve is obtained from the subject
          *         public key algorithm OID.
 	 *     <li>The JWK use inferred by {@link KeyUse#from}.
@@ -883,8 +883,7 @@ public abstract class JWK implements Serializable {
 	 * Parses a public {@link RSAKey RSA}, {@link ECKey EC}, or Ed25519 or
 	 * Ed448 {@link OctetKeyPair} JWK from the specified PEM-encoded X.509
 	 * certificate. The subject public key determines the JWK type,
-         * independently of the certificate signature algorithm. EC parsing
-         * requires BouncyCastle.
+	 * independently of the certificate signature algorithm.
 	 *
 	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
 	 * signature is validated!
@@ -892,8 +891,8 @@ public abstract class JWK implements Serializable {
 	 * <p>Sets the following JWK parameters:
 	 *
 	 * <ul>
-	 *     <li>For an EC key the curve is obtained from the subject public
-	 *         key info algorithm parameters.
+	 *     <li>For an EC key the curve is determined from the subject public
+	 *         key parameters.
 	 *     <li>For an EdDSA key the curve is obtained from the subject
          *         public key algorithm OID.
 	 *     <li>The JWK use inferred by {@link KeyUse#from}.
@@ -928,7 +927,6 @@ public abstract class JWK implements Serializable {
 	 * Loads a JWK from the specified JCE key store. The JWK can be a
 	 * public / private {@link RSAKey RSA key}, a public / private
 	 * {@link ECKey EC key}, or a {@link OctetSequenceKey secret key}.
-	 * Requires BouncyCastle.
 	 *
 	 * <p><strong>Important:</strong> The X.509 certificate is not
 	 * validated!

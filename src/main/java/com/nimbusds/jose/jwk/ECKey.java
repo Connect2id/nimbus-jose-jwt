@@ -26,7 +26,6 @@ import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.BigIntegerUtils;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import net.jcip.annotations.Immutable;
-import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
 
 import java.math.BigInteger;
 import java.net.URI;
@@ -2068,9 +2067,8 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	
 	/**
 	 * Parses a public Elliptic Curve JWK from the specified X.509
-	 * certificate. Requires BouncyCastle. The subject public key
-         * determines the JWK, independently of the certificate signature
-         * algorithm.
+	 * certificate. The subject public key determines the JWK,
+         * independently of the certificate signature algorithm.
 	 *
 	 * <p><strong>Important:</strong> Neither the X.509 certificate nor its
 	 * signature is validated!
@@ -2078,8 +2076,8 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	 * <p>Sets the following JWK parameters:
 	 *
 	 * <ul>
-	 *     <li>The curve is obtained from the subject public key info
-	 *         algorithm parameters.
+	 *     <li>The curve is determined from the subject public key
+         *         parameters.
 	 *     <li>The JWK use inferred by {@link KeyUse#from}.
 	 *     <li>The JWK ID from the X.509 serial number (in base 10).
 	 *     <li>The JWK X.509 certificate chain (this certificate only).
@@ -2104,14 +2102,10 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 		ECPublicKey publicKey = (ECPublicKey) cert.getPublicKey();
 		
 		try {
-			JcaX509CertificateHolder certHolder = new JcaX509CertificateHolder(cert);
-			
-			String oid = certHolder.getSubjectPublicKeyInfo().getAlgorithm().getParameters().toString();
-			
-			Curve crv = Curve.forOID(oid);
+			Curve crv = Curve.forECParameterSpec(publicKey.getParams());
 			
 			if (crv == null) {
-				throw new JOSEException("Couldn't determine EC JWK curve for OID " + oid);
+				throw new JOSEException("Couldn't determine EC JWK curve from public key parameters");
 			}
 			
 			MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
@@ -2137,7 +2131,7 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	
 	/**
 	 * Loads a public / private Elliptic Curve JWK from the specified JCA
-	 * key store. Requires BouncyCastle.
+	 * key store.
 	 *
 	 * <p><strong>Important:</strong> The X.509 certificate is not
 	 * validated!

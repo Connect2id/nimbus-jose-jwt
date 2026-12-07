@@ -593,7 +593,7 @@ public class JWKSet implements Serializable {
 	/**
 	 * Loads a JWK set from the specified JCA key store. Key
 	 * conversion exceptions are silently swallowed. PKCS#11 stores are
-	 * also supported. Requires BouncyCastle.
+	 * also supported.
 	 *
 	 * <p><strong>Important:</strong> The X.509 certificates are not
 	 * validated!
