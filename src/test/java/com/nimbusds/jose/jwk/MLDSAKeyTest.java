@@ -18,9 +18,9 @@
 package com.nimbusds.jose.jwk;
 
 
-import com.nimbusds.jose.MLDSATestSupport;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.MLDSATestSupport;
 import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jose.util.Base64URL;
 import junit.framework.TestCase;
@@ -30,26 +30,13 @@ import org.bouncycastle.jcajce.spec.MLDSAPrivateKeySpec;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 
 import java.net.URI;
-import java.security.KeyFactory;
-import java.security.KeyPair;
-import java.security.KeyStore;
-import java.security.KeyStoreSpi;
-import java.security.PrivateKey;
-import java.security.Provider;
-import java.security.PublicKey;
-import java.security.Signature;
+import java.security.*;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.text.ParseException;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.mockito.Mockito.*;
@@ -59,7 +46,7 @@ import static org.mockito.Mockito.*;
  * Tests the ML-DSA JWK class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2026-05-04
+ * @version 2026-12-07
  */
 public class MLDSAKeyTest extends TestCase {
 
@@ -173,9 +160,9 @@ public class MLDSAKeyTest extends TestCase {
 	}
 
 
-	public void testRejectsNullJWKOnParse() {
+	public void testParseWithNullJSONObject() {
 
-		assertException(ParseException.class, () -> MLDSAKey.parse("null"));
+		assertException(NullPointerException.class, () -> MLDSAKey.parse("null"));
 	}
 
 

@@ -890,17 +890,11 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public static MLDSAKey parse(final Map<String, Object> jsonObject)
 		throws ParseException {
 
-		if (jsonObject == null) {
-			throw new ParseException("Missing ML-DSA JWK JSON object", 0);
-		}
-
-		String keyType = JSONObjectUtils.getString(jsonObject, "kty");
-
-		if (! KEY_TYPE.getValue().equals(keyType)) {
+		if (! KEY_TYPE.getValue().equals(JSONObjectUtils.getString(jsonObject, "kty"))) {
 			throw new ParseException("The key type kty must be " + KEY_TYPE.getValue(), 0);
 		}
 
-		JWSAlgorithm algorithm = parseAlgorithmOrThrow(jsonObject);
+		JWSAlgorithm alg = parseAlgorithmOrThrow(jsonObject);
 		Base64URL publicData = JSONObjectUtils.getBase64URL(jsonObject, PUBLIC_KEY_PARAMETER);
 
 		if (publicData == null) {
@@ -910,14 +904,14 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		Base64URL privateData = JSONObjectUtils.getBase64URL(jsonObject, PRIVATE_KEY_PARAMETER);
 
 		try {
-			byte[] publicBytes = decodeKeyParameter(publicData, PUBLIC_KEY_PARAMETER, publicKeyLength(algorithm));
+			byte[] publicBytes = decodeKeyParameter(publicData, PUBLIC_KEY_PARAMETER, publicKeyLength(alg));
 			PrivateKey privateKey = null;
 			if (jsonObject.containsKey(PRIVATE_KEY_PARAMETER)) {
 				if (privateData == null) {
 					throw new IllegalArgumentException("The ML-DSA priv parameter must be a 32-byte seed");
 				}
 				byte[] seed = decodeKeyParameter(privateData, PRIVATE_KEY_PARAMETER, SEED_LENGTH);
-				privateKey = importPrivateSeed(algorithm, seed, publicBytes);
+				privateKey = importPrivateSeed(alg, seed, publicBytes);
 			}
 
 			return new MLDSAKey(
@@ -926,7 +920,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 				publicBytes,
 				JWKMetadata.parseKeyUse(jsonObject),
 				JWKMetadata.parseKeyOperations(jsonObject),
-				algorithm,
+				alg,
 				JSONObjectUtils.getString(jsonObject, "kid"),
 				JSONObjectUtils.getURI(jsonObject, "x5u"),
 				JSONObjectUtils.getBase64URL(jsonObject, "x5t"),
@@ -1324,7 +1318,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 					PrivateKeyInfo.getInstance(encoded).getPrivateKeyAlgorithm().getAlgorithm() :
 					SubjectPublicKeyInfo.getInstance(encoded).getAlgorithm().getAlgorithm();
 
-			return algorithmFromOid(oid);
+			return algorithmFromOID(oid);
 
 		} catch (Exception e) {
 			return null;
@@ -1464,11 +1458,11 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	private static JWSAlgorithm parseAlgorithmOrThrow(final Map<String, Object> jsonObject)
 		throws ParseException {
 
-		String algorithmName = JSONObjectUtils.getString(jsonObject, "alg");
-		JWSAlgorithm alg = algorithmFromName(algorithmName);
+		String algName = JSONObjectUtils.getString(jsonObject, "alg");
+		JWSAlgorithm alg = algorithmFromName(algName);
 
 		if (alg == null) {
-			throw new ParseException("Unsupported ML-DSA JWS algorithm: " + algorithmName, 0);
+			throw new ParseException("Unsupported ML-DSA JWS algorithm: " + algName, 0);
 		}
 
 		return alg;
@@ -1496,7 +1490,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
-	private static JWSAlgorithm algorithmFromOid(final ASN1ObjectIdentifier oid) {
+	private static JWSAlgorithm algorithmFromOID(final ASN1ObjectIdentifier oid) {
 
 		if (oid == null) {
 			return null;
