@@ -97,9 +97,7 @@ The Nimbus JOSE+JWT library requires Java 8+ and has minimal dependencies.
 * (shaded) JCIP for concurrency annotations
 * (shaded) GSon for parsing and serialisation of JSON
 * (optional) BouncyCastle as an alternative JCA provider and for selected key
-  and certificate utilities. ML-DSA functionality requires a JCA provider with
-  ML-DSA support; BouncyCastle is supported out of the box. Must not be
-  imported together with the BouncyCastle FIPS provider!
+  and certificate utilities.
 * (optional) BouncyCastle FIPS as a FIPS 140-2, Level 1 compliant JCA provider.
   Must not be imported together with the plain BouncyCastle provider!
 * (optional) Tink for OKP generation, the Tink-backed `Ed25519Signer` and

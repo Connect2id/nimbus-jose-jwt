@@ -21,7 +21,6 @@ package com.nimbusds.jose.jwk.gen;
 import com.nimbusds.jose.Algorithm;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import org.bouncycastle.jcajce.spec.MLDSAParameterSpec;
 
@@ -42,8 +41,7 @@ import java.util.Objects;
  * </ul>
  *
  * <p>A configured key store takes precedence over an explicitly configured
- * provider. When neither is set, uses the JCA provider search with
- * BouncyCastle as a fallback.
+ * provider. When neither is set, uses the JCA provider search.
  *
  * @author Robert Stupp
  * @author Vladimir Dzhuvinov
@@ -95,8 +93,13 @@ public class MLDSAKeyGenerator extends JWKGenerator<MLDSAKey> {
 		final KeyPairGenerator generator;
 		try {
 			generator = resolvedProvider != null ?
-				initGenerator(KeyPairGenerator.getInstance("ML-DSA", resolvedProvider), parameterSpec) :
-				initDefaultGenerator(parameterSpec);
+				KeyPairGenerator.getInstance("ML-DSA", resolvedProvider) :
+				KeyPairGenerator.getInstance("ML-DSA");
+			if (secureRandom != null) {
+				generator.initialize(parameterSpec, secureRandom);
+			} else {
+				generator.initialize(parameterSpec);
+			}
 		} catch (NoSuchAlgorithmException | InvalidAlgorithmParameterException e) {
 			throw new JOSEException(e.getMessage(), e);
 		}
@@ -121,36 +124,6 @@ public class MLDSAKeyGenerator extends JWKGenerator<MLDSAKey> {
 		}
 
 		return mldsaKey;
-	}
-
-
-	private KeyPairGenerator initDefaultGenerator(final AlgorithmParameterSpec parameterSpec)
-		throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
-
-		try {
-			return initGenerator(KeyPairGenerator.getInstance("ML-DSA"), parameterSpec);
-		} catch (NoSuchAlgorithmException | InvalidAlgorithmParameterException e) {
-			try {
-				return initGenerator(
-					KeyPairGenerator.getInstance("ML-DSA", BouncyCastleProviderSingleton.getInstance()), parameterSpec);
-			} catch (NoSuchAlgorithmException | InvalidAlgorithmParameterException fallbackError) {
-				fallbackError.addSuppressed(e);
-				throw fallbackError;
-			}
-		}
-	}
-
-
-	private KeyPairGenerator initGenerator(final KeyPairGenerator generator,
-                                               final AlgorithmParameterSpec parameterSpec)
-		throws InvalidAlgorithmParameterException {
-
-		if (secureRandom != null) {
-			generator.initialize(parameterSpec, secureRandom);
-		} else {
-			generator.initialize(parameterSpec);
-		}
-		return generator;
 	}
 
 

@@ -105,6 +105,7 @@ public class JWSAlgorithmFamilyJWSKeySelectorTest {
 	@Test
 	public void testForMLFamily() throws Exception {
 		MLDSAKey one = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65)
+				.provider(MLDSATestSupport.provider())
 				.keyID("one").keyUse(KeyUse.SIGNATURE).generate().toPublicJWK();
 		JWKSet jwks = new JWKSet(one);
 		JWSAlgorithmFamilyJWSKeySelector<SecurityContext> selector =

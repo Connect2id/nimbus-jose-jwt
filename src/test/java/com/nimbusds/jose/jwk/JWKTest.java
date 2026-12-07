@@ -701,7 +701,9 @@ public class JWKTest extends TestCase {
 		OctetKeyPair okp = jwk.toOctetKeyPair();
 		assertEquals(jwk, okp);
 
-		jwk = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65).generate();
+		jwk = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65)
+			.provider(MLDSATestSupport.provider())
+			.generate();
 		AlgorithmKeyPair akp = jwk.toAlgorithmKeyPair();
 		assertEquals(jwk, akp);
 		MLDSAKey mldsaKey = jwk.toAlgorithmKeyPair().toMLDSAKey();

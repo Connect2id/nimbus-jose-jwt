@@ -73,7 +73,9 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 		throws JOSEException {
 
 		for (JWSAlgorithm algorithm : MLDSATestSupport.ALGORITHMS) {
-			MLDSAKey mldsaJWK = new MLDSAKeyGenerator(algorithm).generate();
+			MLDSAKey mldsaJWK = new MLDSAKeyGenerator(algorithm)
+				.provider(MLDSATestSupport.provider())
+				.generate();
 
 			assertTrue(mldsaJWK.size() > 0);
 			assertEquals(algorithm, mldsaJWK.getAlgorithm());
@@ -118,6 +120,24 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 	}
 
 
+	public void testDefaultProviderUsesJCAProviderSearch()
+		throws JOSEException {
+
+		MLDSAKeyGenerator generator = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65);
+		if (Security.getProviders("KeyPairGenerator.ML-DSA") != null) {
+			assertEquals(JWSAlgorithm.ML_DSA_65, generator.generate().getAlgorithm());
+			return;
+		}
+
+		try {
+			generator.generate();
+			fail();
+		} catch (JOSEException e) {
+			assertTrue(e.getCause() instanceof NoSuchAlgorithmException);
+		}
+	}
+
+
 	public void testKeyStoreProviderOverridesExplicitProvider()
 		throws Exception {
 
@@ -153,6 +173,7 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 		final AtomicInteger nextBytesCalls = new AtomicInteger();
 
 		MLDSAKey mldsaJWK = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65)
+			.provider(MLDSATestSupport.provider())
 			.secureRandom(new SecureRandom() {
 				@Override
 				public void nextBytes(final byte[] bytes) {
@@ -171,6 +192,7 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 		throws JOSEException {
 
 		MLDSAKey mldsaJWK = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65)
+			.provider(MLDSATestSupport.provider())
 			.keyUse(KeyUse.SIGNATURE)
 			.keyOperations(Collections.singleton(KeyOperation.SIGN))
 			.keyID("1")
@@ -188,6 +210,7 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 		throws JOSEException {
 
 		MLDSAKey mldsaJWK = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65)
+			.provider(MLDSATestSupport.provider())
 			.keyUse(KeyUse.SIGNATURE)
 			.keyOperations(Collections.singleton(KeyOperation.SIGN))
 			.keyIDFromThumbprint(true)
@@ -205,6 +228,7 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 		throws JOSEException {
 
 		MLDSAKey mldsaJWK = new MLDSAKeyGenerator(JWSAlgorithm.ML_DSA_65)
+			.provider(MLDSATestSupport.provider())
 			.keyUse(KeyUse.SIGNATURE)
 			.expirationTime(EXP)
 			.notBeforeTime(NBF)
