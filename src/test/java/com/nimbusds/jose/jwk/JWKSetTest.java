@@ -1354,6 +1354,37 @@ public class JWKSetTest {
 	
 
 	@Test
+	public void testParse_ignoreUnsupportedAKPAlgorithm() throws Exception {
+
+		ECKey ec = new ECKeyGenerator(Curve.P_256).generate().toPublicJWK();
+		MLDSAKey mldsa = MLDSATestSupport.publicJWK(
+			MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic());
+		Map<String, Object> unsupported = JSONObjectUtils.parse(
+			"{\"kty\":\"AKP\",\"alg\":\"FN-DSA-512\",\"pub\":\"AQI\"}");
+		Map<String, Object> json = Collections.singletonMap("keys",
+			Arrays.asList(ec.toJSONObject(), unsupported, mldsa.toJSONObject()));
+
+		assertEquals(Arrays.asList(ec, mldsa), JWKSet.parse(JSONObjectUtils.toJSONString(json)).getKeys());
+	}
+
+
+	@Test
+	public void testParse_rejectMalformedAKP() {
+
+		String[] malformed = {
+			"{\"kty\":\"AKP\",\"pub\":\"AQI\"}",
+			"{\"kty\":\"AKP\",\"alg\":512,\"pub\":\"AQI\"}",
+			"{\"kty\":\"AKP\",\"alg\":\"ML-DSA-65\",\"pub\":\"AQI\"}"
+		};
+
+		for (String key : malformed) {
+			ParseException error = assertThrows(ParseException.class, () -> JWKSet.parse("{\"keys\":[" + key + "]}"));
+			assertTrue(error.getMessage(), error.getMessage().startsWith("Invalid JWK at position 0:"));
+		}
+	}
+
+
+	@Test
 	public void testToString()
 		throws JOSEException, ParseException {
 	

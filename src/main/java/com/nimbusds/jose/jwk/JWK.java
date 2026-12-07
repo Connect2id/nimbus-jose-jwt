@@ -848,7 +848,7 @@ public abstract class JWK implements Serializable {
 
 		} else {
 
-			throw new ParseException("Unsupported key type \"" + JWKParameterNames.KEY_TYPE + "\" parameter: " + kty, 0);
+			throw new UnsupportedJWKException("Unsupported key type \"" + JWKParameterNames.KEY_TYPE + "\" parameter: " + kty);
 		}
 	}
 
@@ -874,10 +874,17 @@ public abstract class JWK implements Serializable {
 			return MLDSAKey.parse(jsonObject);
 		}
 
-		throw new ParseException(
-			"Unsupported algorithm \"alg\" parameter for AKP key type: " + algName,
-			0
-		);
+		throw new UnsupportedJWKException("Unsupported algorithm \"alg\" parameter for AKP key type: " + algName);
+	}
+
+
+	static final class UnsupportedJWKException extends ParseException {
+
+		private static final long serialVersionUID = 1L;
+
+		private UnsupportedJWKException(final String message) {
+			super(message, 0);
+		}
 	}
 
 

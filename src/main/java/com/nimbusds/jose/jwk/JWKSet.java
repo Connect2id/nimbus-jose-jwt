@@ -423,8 +423,8 @@ public class JWKSet implements Serializable {
 	 *
 	 * @return The JWK set.
 	 *
-	 * @throws ParseException If the string couldn't be parsed to a valid
-	 *                        JWK set.
+	 * @throws ParseException If the JSON object couldn't be parsed to a
+         *                        valid JWK set.
 	 */
 	public static JWKSet parse(final Map<String, Object> json)
 		throws ParseException {
@@ -447,13 +447,10 @@ public class JWKSet implements Serializable {
 				
 				throw new ParseException("The \"keys\" JSON array must contain JSON objects only", 0);
 				
+			} catch (JWK.UnsupportedJWKException e) {
+				// Ignore unsupported keys (RFC 7517, section 5).
+				continue;
 			} catch (ParseException e) {
-				
-				if (e.getMessage() != null && e.getMessage().startsWith("Unsupported key type")) {
-					// Ignore unknown key type
-					// https://tools.ietf.org/html/rfc7517#section-5
-					continue;
-				}
 
 				throw new ParseException("Invalid JWK at position " + i + ": " + e.getMessage(), 0);
 			}
