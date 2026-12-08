@@ -39,7 +39,6 @@ import net.jcip.annotations.ThreadSafe;
 import org.bouncycastle.jcajce.interfaces.MLDSAPrivateKey;
 
 import java.security.KeyFactory;
-import java.security.GeneralSecurityException;
 import java.security.InvalidKeyException;
 import java.security.KeyPair;
 import java.security.NoSuchAlgorithmException;
@@ -297,20 +296,40 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 		}
 
 		try {
-			final Provider jcaContextProvider = getJCAContext().getProvider();
-			final Provider provider =
-				jcaContextProvider != null ?
-					jcaContextProvider :
-					privateKey.getKeyStore() != null ? privateKey.getKeyStore().getProvider() : null;
-			final Signature signer = MLDSA.getSignerAndVerifier(alg, provider);
-			signer.initSign(privateKey.toPrivateKey(provider), getJCAContext().getSecureRandom());
-			return signer;
+			return initSign(alg);
 
 		} catch (InvalidKeyException e) {
 			throw new JOSEException("Invalid ML-DSA private key: " + e.getMessage(), e);
-		} catch (GeneralSecurityException | RuntimeException e) {
+		} catch (RuntimeException e) {
 			throw new JOSEException(e.getMessage(), e);
 		}
+	}
+
+
+	private Signature initSign(final JWSAlgorithm alg)
+		throws JOSEException, InvalidKeyException {
+
+		Provider requested = getJCAContext().getProvider();
+		Provider preferred = requested != null ? requested :
+			privateKey.getKeyStore() != null ? privateKey.getKeyStore().getProvider() : null;
+		Signature signer;
+		PrivateKey signingKey;
+		try {
+			signer = MLDSA.getSignerAndVerifier(alg, preferred);
+			signingKey = privateKey.toPrivateKey(preferred);
+		} catch (JOSEException e) {
+			if (requested != null || preferred == null || ! (e.getCause() instanceof NoSuchAlgorithmException)) {
+				throw e;
+			}
+			// A storage-only provider can supply a key for the default signer.
+			signingKey = privateKey.toPrivateKey();
+			if (signingKey.getEncoded() == null) {
+				throw e;
+			}
+			signer = MLDSA.getSignerAndVerifier(alg, null);
+		}
+		signer.initSign(signingKey, getJCAContext().getSecureRandom());
+		return signer;
 	}
 
 

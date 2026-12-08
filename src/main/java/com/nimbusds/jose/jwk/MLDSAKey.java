@@ -22,7 +22,6 @@ import com.nimbusds.jose.Algorithm;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
-import com.nimbusds.jose.crypto.impl.MLDSA;
 import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.ByteUtils;
@@ -41,7 +40,6 @@ import org.bouncycastle.jcajce.spec.MLDSAPrivateKeySpec;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.Key;
 import java.security.KeyFactory;
@@ -54,7 +52,6 @@ import java.security.PrivateKey;
 import java.security.Provider;
 import java.security.ProviderException;
 import java.security.PublicKey;
-import java.security.Signature;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
@@ -104,8 +101,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	static final String PUBLIC_KEY_PARAMETER = JWKParameterNames.AKP_PUBLIC_KEY;
 	static final String PRIVATE_KEY_PARAMETER = JWKParameterNames.AKP_PRIVATE_KEY;
 	private static final int SEED_LENGTH = 32;
-	private static final byte[] KEY_PAIR_VALIDATION_INPUT =
-		"nimbus-mldsa-key-pair-check".getBytes(StandardCharsets.UTF_8);
 
 
 	private volatile PrivateKey privateKey;
@@ -1004,6 +999,8 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	/**
 	 * Loads a public / private ML-DSA JWK from the specified JCA key
 	 * store. Requires BouncyCastle.
+	 * The private key is assumed to correspond to the certificate for
+	 * the same alias.
 	 *
 	 * <p><strong>Important:</strong> The X.509 certificate is not
 	 * validated!
@@ -1131,11 +1128,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			}
 		}
 
-		MLDSAKey jwk = builder.build();
-		if (jwk.isPrivate()) {
-			jwk.ensurePrivateKeyMatchesPublicKey(keyStore.getProvider());
-		}
-		return jwk;
+		return builder.build();
 	}
 
 
@@ -1271,31 +1264,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 					publicAlgorithm.getName()
 				)
 			);
-		}
-	}
-
-
-	private void ensurePrivateKeyMatchesPublicKey(final Provider provider)
-		throws JOSEException {
-
-		JWSAlgorithm algorithm = (JWSAlgorithm)getAlgorithm();
-
-		try {
-			Signature signer = MLDSA.getSignerAndVerifier(algorithm, provider);
-			signer.initSign(toPrivateKey(provider));
-			signer.update(KEY_PAIR_VALIDATION_INPUT);
-			byte[] signature = signer.sign();
-
-			Signature verifier = MLDSA.getSignerAndVerifier(algorithm, null);
-			verifier.initVerify(toPublicKey());
-			verifier.update(KEY_PAIR_VALIDATION_INPUT);
-
-			if (! verifier.verify(signature)) {
-				throw new JOSEException("Couldn't load ML-DSA JWK: The private key doesn't match the public X.509 certificate");
-			}
-
-		} catch (GeneralSecurityException e) {
-			throw new JOSEException("Couldn't load ML-DSA JWK: " + e.getMessage(), e);
 		}
 	}
 

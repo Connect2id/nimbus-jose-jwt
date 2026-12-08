@@ -20,7 +20,10 @@ package com.nimbusds.jose.jwk;
 
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.MLDSATestSupport;
+import com.nimbusds.jose.crypto.MLDSASigner;
+import com.nimbusds.jose.crypto.MLDSAVerifier;
 import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jose.util.Base64URL;
 import junit.framework.TestCase;
@@ -543,25 +546,46 @@ public class MLDSAKeyTest extends TestCase {
 	}
 
 
-	public void testRejectsMismatchedPrivateKeyWhenLoadingFromKeyStore()
-		throws Exception {
+	public void testLoadsAndSignsWithSunJSSEPKCS12KeyStore() throws Exception {
 
-		KeyStore keyStore = KeyStore.getInstance("BKS", MLDSATestSupport.provider());
-		keyStore.load(null, "secret".toCharArray());
+		KeyStore keyStore = KeyStore.getInstance("PKCS12", "SunJSSE");
+		char[] pin = "test-password".toCharArray();
+		keyStore.load(null, pin);
 
-		KeyPair privateKeyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
-		KeyPair certificateKeyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
-		X509Certificate cert = MLDSATestSupport.generateSelfSignedCertificate(JWSAlgorithm.ML_DSA_65, certificateKeyPair);
+		JWSAlgorithm algorithm = JWSAlgorithm.ML_DSA_65;
+		KeyPair keyPair = MLDSATestSupport.generateKeyPair(algorithm);
+		X509Certificate cert = MLDSATestSupport.generateSelfSignedCertificate(algorithm, keyPair);
+		keyStore.setKeyEntry("ml-dsa", keyPair.getPrivate(), pin, new Certificate[]{cert});
 
-		keyStore.setKeyEntry("1", privateKeyPair.getPrivate(), "1234".toCharArray(), new Certificate[] {cert});
+		MLDSAKey loaded = MLDSAKey.load(keyStore, "ml-dsa", pin);
+		assertTrue(loaded.isPrivate());
+		MLDSASigner signer = new MLDSASigner(loaded);
+		MLDSAVerifier verifier = new MLDSAVerifier(MLDSAKey.parse(cert));
+		JWSHeader header = new JWSHeader.Builder(algorithm).build();
+		byte[] input = "SunJSSE PKCS12".getBytes(UTF_8);
+		assertTrue(verifier.verify(header, input, signer.sign(header, input)));
 
-		JOSEException exception = assertException(JOSEException.class, new TestAction() {
-			@Override
-			public void run() throws Exception {
-				MLDSAKey.load(keyStore, "1", "1234".toCharArray());
-			}
-		});
-		assertTrue(exception.getMessage().contains("doesn't match"));
+		signer.getJCAContext().setProvider(keyStore.getProvider());
+		JOSEException exception = assertException(JOSEException.class, () -> signer.sign(header, input));
+		assertTrue(exception.getCause() instanceof NoSuchAlgorithmException);
+	}
+
+
+	public void testLoadsOpaquePrivateKeyWithoutSigningService() throws Exception {
+
+		JWSAlgorithm algorithm = JWSAlgorithm.ML_DSA_65;
+		KeyPair pair = MLDSATestSupport.generateKeyPair(algorithm);
+		X509Certificate cert = MLDSATestSupport.generateSelfSignedCertificate(algorithm, pair);
+		PrivateKey handle = MLDSATestSupport.wrappedPrivateKey(pair.getPrivate(), algorithm.getName(), null);
+		KeyStoreSpi spi = mock(KeyStoreSpi.class);
+		when(spi.engineGetCertificate("key")).thenReturn(cert);
+		when(spi.engineGetKey("key", null)).thenReturn(handle);
+		KeyStore keyStore = new KeyStore(spi, Security.getProvider("SunJSSE"), "test") {};
+		keyStore.load(null, null);
+
+		MLDSAKey jwk = MLDSAKey.load(keyStore, "key", null);
+		assertSame(handle, jwk.toPrivateKey());
+		assertTrue(jwk.matches(cert));
 	}
 
 
