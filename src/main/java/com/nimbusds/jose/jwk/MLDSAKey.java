@@ -70,11 +70,35 @@ import java.util.Set;
 
 
 /**
- * ML-DSA {@link JWK} implementation for signing and verification flows that
- * need to transport ML-DSA public keys as JOSE JWKs.
+ * Public and private ML-DSA {@link KeyType#AKP Algorithm Key Pair} JSON Web
+ * Key (JWK).
  *
- * <p>Private {@code kty=AKP} JWKs contain a 32-byte seed as specified in
- * RFC 9964.
+ * <p>Supported JWS algorithms:
+ *
+ * <ul>
+ *     <li>{@link JWSAlgorithm#ML_DSA_44 ML-DSA-44}
+ *     <li>{@link JWSAlgorithm#ML_DSA_65 ML-DSA-65}
+ *     <li>{@link JWSAlgorithm#ML_DSA_87 ML-DSA-87}
+ * </ul>
+ *
+ * <p>Provides ML-DSA JWK import from and export to {@link PublicKey} and
+ * {@link PrivateKey}. Exports both as a Java {@link KeyPair}.
+ *
+ * <p>The {@code alg} parameter identifies the ML-DSA parameter set. The
+ * {@code pub} parameter encodes the public key. In a private JWK, the
+ * {@code priv} parameter encodes the 32-byte private seed.
+ *
+ * <p>Use the builder to create a new ML-DSA JWK from a Java key pair:
+ *
+ * <pre>
+ * MLDSAKey key = new MLDSAKey.Builder(keyPair.getPublic())
+ *     .privateKey(keyPair.getPrivate())
+ *     .keyUse(KeyUse.SIGNATURE)
+ *     .keyID("1")
+ *     .build();
+ * </pre>
+ *
+ * @see <a href="https://www.rfc-editor.org/rfc/rfc9964.html#appendix-A.1">RFC 9964, Appendix A.1 (JOSE examples)</a>
  *
  * @author Robert Stupp
  * @author Vladimir Dzhuvinov
