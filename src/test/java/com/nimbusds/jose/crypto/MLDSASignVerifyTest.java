@@ -239,7 +239,7 @@ public class MLDSASignVerifyTest extends TestCase {
 			signer.sign(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_44).build(), "x".getBytes(UTF_8));
 			fail();
 		} catch (JOSEException e) {
-			assertTrue(e.getMessage().contains("mismatch"));
+			assertEquals("Unsupported JWS algorithm ML-DSA-44, must be ML-DSA-65", e.getMessage());
 		}
 	}
 

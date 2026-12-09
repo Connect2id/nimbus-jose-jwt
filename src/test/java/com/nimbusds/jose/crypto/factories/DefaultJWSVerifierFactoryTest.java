@@ -153,8 +153,7 @@ public class DefaultJWSVerifierFactoryTest extends TestCase {
 			verifier.verify(header, new byte[0], Base64URL.encode(new byte[0]));
 			fail("Expected the verifier to reject a mismatched ML-DSA algorithm");
 		} catch (JOSEException e) {
-			assertTrue(e.getMessage().contains(JWSAlgorithm.ML_DSA_44.getName()));
-			assertTrue(e.getMessage().contains(JWSAlgorithm.ML_DSA_65.getName()));
+			assertEquals("Unsupported JWS algorithm ML-DSA-44, must be ML-DSA-65", e.getMessage());
 		}
 	}
 }

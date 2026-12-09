@@ -195,15 +195,9 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 			return false;
 		}
 
-		final JWSAlgorithm keyAlg = (JWSAlgorithm)publicKey.getAlgorithm();
-		if (! keyAlg.equals(alg)) {
+		if (! supportedJWSAlgorithms().contains(alg)) {
 			throw new JOSEException(
-				String.format(
-					"ML-DSA JWS algorithm mismatch: header=%s key=%s",
-					alg.getName(),
-					keyAlg.getName()
-				)
-			);
+				AlgorithmSupportMessage.unsupportedJWSAlgorithm(alg, supportedJWSAlgorithms()));
 		}
 
 		try {

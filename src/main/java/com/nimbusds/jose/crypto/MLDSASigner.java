@@ -258,20 +258,9 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 
 		final JWSAlgorithm alg = header.getAlgorithm();
 
-		if (! SUPPORTED_ALGORITHMS.contains(alg)) {
+		if (! supportedJWSAlgorithms().contains(alg)) {
 			throw new JOSEException(
 				AlgorithmSupportMessage.unsupportedJWSAlgorithm(alg, supportedJWSAlgorithms()));
-		}
-
-		final JWSAlgorithm keyAlg = (JWSAlgorithm)privateKey.getAlgorithm();
-		if (! keyAlg.equals(alg)) {
-			throw new JOSEException(
-				String.format(
-					"ML-DSA JWS algorithm mismatch: header=%s key=%s",
-					alg.getName(),
-					keyAlg.getName()
-				)
-			);
 		}
 
 		try {
