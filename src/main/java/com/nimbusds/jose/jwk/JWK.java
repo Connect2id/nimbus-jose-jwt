@@ -1069,7 +1069,7 @@ public abstract class JWK implements Serializable {
 			final ECParameterSpec pubParams = ecPubKey.getParams();
 
 			if (privateKey instanceof ECPrivateKey) {
-				validateEcCurves(ecPubKey, (ECPrivateKey) privateKey);
+				validateCurves(ecPubKey, (ECPrivateKey) privateKey);
 			}
 			if (privateKey != null && !(privateKey instanceof ECPrivateKey)) {
 				throw new JOSEException("Unsupported " + KeyType.EC.getValue() + " private key type: " + privateKey);
@@ -1108,22 +1108,22 @@ public abstract class JWK implements Serializable {
 	}
 	
 
-	private static void validateEcCurves(final ECPublicKey publicKey, final ECPrivateKey privateKey)
+	private static void validateCurves(final ECPublicKey publicKey, final ECPrivateKey privateKey)
                 throws JOSEException {
 
 		final ECParameterSpec pubParams = publicKey.getParams();
 		final ECParameterSpec privParams = privateKey.getParams();
 		if (!pubParams.getCurve().equals(privParams.getCurve())) {
-			throw new JOSEException("Public/private " + KeyType.EC.getValue() + " key curve mismatch: " + publicKey);
+			throw new JOSEException("EC public and private keys have different elliptic curves");
 		}
 		if (pubParams.getCofactor() != privParams.getCofactor()) {
-			throw new JOSEException("Public/private " + KeyType.EC.getValue() + " key cofactor mismatch: " + publicKey);
+			throw new JOSEException("EC public and private keys have different cofactors");
 		}
 		if (!pubParams.getGenerator().equals(privParams.getGenerator())) {
-			throw new JOSEException("Public/private " + KeyType.EC.getValue() + " key generator mismatch: " + publicKey);
+			throw new JOSEException("EC public and private keys have different generator points");
 		}
 		if (!pubParams.getOrder().equals(privParams.getOrder())) {
-			throw new JOSEException("Public/private " + KeyType.EC.getValue() + " key order mismatch: " + publicKey);
+			throw new JOSEException("EC public and private keys have different generator orders");
 		}
 	}
 
