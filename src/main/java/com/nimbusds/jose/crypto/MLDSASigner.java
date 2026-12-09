@@ -86,20 +86,6 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 	 * Creates a new ML-DSA signer.
 	 *
 	 * @param keyPair The ML-DSA key pair. Must not be {@code null}.
-	 *
-	 * @throws JOSEException If the key pair is invalid.
-	 */
-	public MLDSASigner(final KeyPair keyPair)
-		throws JOSEException {
-
-		this(keyPair, Collections.emptySet());
-	}
-
-
-	/**
-	 * Creates a new ML-DSA signer.
-	 *
-	 * @param keyPair The ML-DSA key pair. Must not be {@code null}.
 	 * @param opts    The signing options, empty or {@code null} if none.
 	 *
 	 * @throws JOSEException If the key pair is invalid.
