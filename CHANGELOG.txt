@@ -1878,12 +1878,25 @@ version 9.40 (2024-06-06)
     * Updates to BouncyCastle 1.87
 
 11.0 (2026-12-xx)
-    * Compile source and target bumped from Java 7 to Java 8.
-    * Requires JDK 17 or later to build the library.
-    * Optimises JWS input composition for unencoded payloads (RFC 7797) to
-      conserve memory and CPU cycles. Introduces a helper JWSInput interface
-      with a ByteArrayJWSInput and ComposedJWSInput implementation for the JWS
-      input composition when the payload is encoded and when not (iss #613).
+    * Raises the library's Java baseline from Java 7 to Java 8.
+    * Requires JDK 25 or later to build the library.
+    * Adds support for the ML-DSA JWS algorithms ML-DSA-44, ML-DSA-65 and
+      ML-DSA-87 with MLDSASigner, MLDSAVerifier, MLDSAKey and
+      MLDSAKeyGenerator. Each signer and verifier reports the algorithm
+      supported by its key.
+    * Supports RFC 9964 ML-DSA JWKs with the AKP key type and a 32-byte
+      private seed in the "priv" parameter. Integrates ML-DSA with JSON, PEM,
+      X.509 and key-store loading, the default JWS signer and verifier
+      factories, JWK selection and JCA support helpers.
+    * Uses standard JCA provider lookup by default for ML-DSA key generation
+      and export. MLDSAKey uses Bouncy Castle for ASN.1 key encodings and
+      RFC 9964 private-seed handling.
+    * Skips JWK Set entries with unsupported AKP algorithms and preserves
+      the order of the remaining keys.
+    * Optimises JWS signing input for unencoded payloads (RFC 7797) to reduce
+      memory use and copying. Adds the JWSInput interface and its
+      ByteArrayJWSInput and ComposedJWSInput implementations, with overloads
+      on JWSSigner and JWSVerifier (iss #613).
     * Adds JWTClaimsSet.getInstantClaims, getExpirationInstant,
       getNotBeforeInstant and getIssueInstant methods. Adds
       JWTClaimsSet.Builder.expirationInstant, notBeforeInstant and issueInstant
@@ -1896,14 +1909,22 @@ version 9.40 (2024-06-06)
       algorithms.
     * Updates Curve.forOID to support Ed25519 (1.3.101.112), Ed448
       (1.3.101.113), X25519 (1.3.101.110), and X448 (1.3.101.111).
-    * Removes the BouncyCastle dependency from EC certificate conversion.
+    * Removes the Bouncy Castle dependency from EC certificate conversion.
     * Adds JCA public and private key export to OctetKeyPair for Ed25519,
-      Ed448, X25519 and X448 using RFC 8410 encodings. Adds a Provider overload
-      for toPrivateKey.
+      Ed448, X25519 and X448 using RFC 8410 encodings. Adds toKeyPair() and a
+      Provider overload for toPrivateKey().
     * Adds support for JCA private key references, including PKCS#11 keys, to
       OctetKeyPair.Builder and a new public constructor. Private key
       references are omitted from JWK JSON. Deprecates the previous
       constructor that accepts a private "d" value without a key reference.
+    * Adds Ed25519 and Ed448 X.509 certificate parsing without Bouncy Castle
+      and supports loading these keys through OctetKeyPair.load and
+      JWKSet.load.
+    * Adds PEM parsing for Ed25519, Ed448, X25519 and X448 public keys,
+      certificates and PKCS#8 private keys. Derives the public key from a
+      standalone private key and rejects mismatched key pairs.
+    * Omits provider-specific public key dumps from EC parameter mismatch
+      errors during PEM parsing.
     * Adds JCA-based EdDSASigner and EdDSAVerifier for Ed25519, Ed448 and
       legacy EdDSA JWS algorithms.
     * Updates DefaultJWSVerifierFactory and JWSVerificationKeySelector to
@@ -1911,23 +1932,12 @@ version 9.40 (2024-06-06)
       processors. Requires an EdDSA-capable JCA provider.
     * Adds KeyConverter.toJavaPublicKeys and toJavaSecretKeys for converting
       JWKs to public and secret JCA keys, respectively.
-    * Updates JWSVerificationKeySelector to convert only the public key for
-      RSA, ECDSA and EdDSA, and only the secret key for HMAC. A JWK with a
-      usable public key remains a candidate if its private key cannot be
-      imported.
-    * Changes the hashCode method of asymmetric JWKs to use a private-key
-      presence flag to avoid hashing of private key material and
+    * Updates JWSVerificationKeySelector to export public keys for signature
+      algorithms and secret keys for HMAC. A JWK with a usable public key
+      remains a candidate if its private key cannot be imported.
+    * Computes asymmetric JWK hash codes from public key data, metadata and
+      private key presence, avoiding access to private key material and
       provider-backed key handles.
-    * CriticalHeaderParamsDeferral.setDeferredCriticalHeaderParams must take a
-      snapshot of the header set.
-    * Adds support for the ML-DSA JWS algorithms ML-DSA-44, ML-DSA-65 and
-      ML-DSA-87.
-	    * Adds MLDSASigner, MLDSAVerifier, MLDSAKey and MLDSAKeyGenerator.
-	    * Adds support for RFC 9964 ML-DSA JWKs using the AKP key type and a
-	      32-byte seed for the private priv parameter.
-	    * Integrates ML-DSA into JWK parsing and loading from JSON, PEM, X.509
-	      and key stores, default JWS signer / verifier factories, JWK
-	      selection and JCA support helpers.
-	    * Known limitation: larger x5c chains with ML-DSA, especially ML-DSA-65
-	      and ML-DSA-87, may exceed Nimbus's existing protected-header size
-	      limit.
+    * Takes immutable snapshots of options passed to ECDSASigner,
+      RSASSASigner and MLDSASigner, and of deferred critical header sets
+      passed to verifiers and decrypters.
