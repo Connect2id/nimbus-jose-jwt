@@ -49,6 +49,7 @@ import java.security.SignatureException;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
@@ -185,7 +186,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 
 		super(resolveSigningAlgorithm(privateKey));
 		this.privateKey = privateKey;
-		this.opts = opts != null ? opts : Collections.emptySet();
+		this.opts = opts != null ? Collections.unmodifiableSet(new HashSet<>(opts)) : Collections.emptySet();
 	}
 
 

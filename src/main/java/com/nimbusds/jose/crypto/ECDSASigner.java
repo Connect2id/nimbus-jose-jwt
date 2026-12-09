@@ -33,6 +33,7 @@ import java.security.Signature;
 import java.security.SignatureException;
 import java.security.interfaces.ECPrivateKey;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 
 
@@ -121,7 +122,7 @@ public class ECDSASigner extends ECDSAProvider implements JWSSigner {
 		super(ECDSA.resolveAlgorithm(privateKey));
 
 		this.privateKey = privateKey;
-		this.opts = opts != null ? opts : Collections.<JWSSignerOption>emptySet();
+		this.opts = opts != null ? Collections.unmodifiableSet(new HashSet<>(opts)) : Collections.emptySet();
 	}
 
 
@@ -169,7 +170,7 @@ public class ECDSASigner extends ECDSAProvider implements JWSSigner {
 		}
 
 		this.privateKey = privateKey;
-		this.opts = opts != null ? opts : Collections.<JWSSignerOption>emptySet();
+		this.opts = opts != null ? Collections.unmodifiableSet(new HashSet<>(opts)) : Collections.emptySet();
 	}
 
 
@@ -213,7 +214,7 @@ public class ECDSASigner extends ECDSAProvider implements JWSSigner {
 		}
 
 		privateKey = ecJWK.toPrivateKey();
-		this.opts = opts != null ? opts : Collections.<JWSSignerOption>emptySet();
+		this.opts = opts != null ? Collections.unmodifiableSet(new HashSet<>(opts)) : Collections.emptySet();
 	}
 
 

@@ -27,6 +27,7 @@ import java.security.interfaces.ECPublicKey;
 import java.security.spec.*;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Set;
 
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.crypto.opts.UserAuthenticationRequired;
@@ -318,11 +319,10 @@ public class ECDSARoundTripTest extends TestCase {
 		JWSObject jwsObject = createInitialJWSObject(JWSAlgorithm.ES256);
 
 		// Initialise signer
-		ECDSASigner signer = new ECDSASigner(
-				privateKey,
-				new HashSet<JWSSignerOption>(){{
-					this.add(UserAuthenticationRequired.getInstance());
-				}} );
+		Set<JWSSignerOption> opts = new HashSet<>();
+		opts.add(UserAuthenticationRequired.getInstance());
+		ECDSASigner signer = new ECDSASigner(privateKey, opts);
+		opts.clear();
 		assertEquals(privateKey, signer.getPrivateKey());
 
 		boolean signingInterrupted;

@@ -179,14 +179,15 @@ public class MLDSASignVerifyTest extends TestCase {
 		throws Exception {
 
 		KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
-		Set<JWSSignerOption> opts = new HashSet<JWSSignerOption>();
-		opts.add(UserAuthenticationRequired.getInstance());
 
 		for (boolean asJWK : Arrays.asList(true, false)) {
+			Set<JWSSignerOption> opts = new HashSet<>();
+			opts.add(UserAuthenticationRequired.getInstance());
 			JWSSigner signer =
 				asJWK ?
 					new MLDSASigner(MLDSATestSupport.privateJWK(keyPair), opts) :
 					new MLDSASigner(keyPair.getPrivate(), opts);
+			opts.clear();
 
 			JWSObject jwsObject = new JWSObject(new JWSHeader(JWSAlgorithm.ML_DSA_65), new Payload("Hello, world!"));
 			ActionRequiredForJWSCompletionException actionRequired = null;

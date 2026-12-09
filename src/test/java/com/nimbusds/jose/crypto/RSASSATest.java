@@ -937,14 +937,11 @@ public class RSASSATest {
 		RSAKey rsaJWK = new RSAKeyGenerator(2048)
 			.generate();
 		
-		// Option to trigger a user authentication prompt after the
-		// signature gets initiated
-		Set<JWSSignerOption> opts = new HashSet<>();
-		opts.add(UserAuthenticationRequired.getInstance());
-		
 		for (boolean asJWK: Arrays.asList(true, false)) {
-			
+			Set<JWSSignerOption> opts = new HashSet<>();
+			opts.add(UserAuthenticationRequired.getInstance());
 			JWSSigner signer = asJWK ? new RSASSASigner(rsaJWK, opts) : new RSASSASigner(rsaJWK.toPrivateKey(), opts);
+			opts.clear();
 			
 			Payload payload = new Payload("Hello, world!");
 			

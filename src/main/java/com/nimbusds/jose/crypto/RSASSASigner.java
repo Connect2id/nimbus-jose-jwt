@@ -34,6 +34,7 @@ import java.security.Signature;
 import java.security.SignatureException;
 import java.security.interfaces.RSAPrivateKey;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 
 
@@ -162,7 +163,7 @@ public class RSASSASigner extends RSASSAProvider implements JWSSigner {
 			throw new IllegalArgumentException("The private key algorithm must be RSA");
 		}
 		
-		this.opts = opts != null ? opts : Collections.<JWSSignerOption>emptySet();
+		this.opts = opts != null ? Collections.unmodifiableSet(new HashSet<>(opts)) : Collections.emptySet();
 		OptionUtils.ensureMinRSAPrivateKeySize(privateKey, this.opts);
 	}
 
