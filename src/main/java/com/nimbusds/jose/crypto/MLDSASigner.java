@@ -32,7 +32,6 @@ import com.nimbusds.jose.crypto.impl.AlgorithmSupportMessage;
 import com.nimbusds.jose.crypto.impl.MLDSA;
 import com.nimbusds.jose.crypto.impl.MLDSAProvider;
 import com.nimbusds.jose.crypto.opts.UserAuthenticationRequired;
-import com.nimbusds.jose.jwk.KeyOperation;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import com.nimbusds.jose.util.Base64URL;
@@ -71,7 +70,7 @@ import java.util.Set;
  * </ul>
  *
  * @author Robert Stupp
- * @version 2026-12-07
+ * @version 2026-12-09
  */
 @ThreadSafe
 public class MLDSASigner extends MLDSAProvider implements JWSSigner {
@@ -167,7 +166,6 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 		this(new MLDSAKey.Builder(publicKey)
 			.privateKey(Objects.requireNonNull(privateKey))
 			.keyUse(KeyUse.SIGNATURE)
-			.keyOperations(Collections.singleton(KeyOperation.SIGN))
 			.build(), opts);
 	}
 

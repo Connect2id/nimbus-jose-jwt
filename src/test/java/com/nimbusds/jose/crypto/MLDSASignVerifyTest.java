@@ -164,7 +164,7 @@ public class MLDSASignVerifyTest extends TestCase {
 		assertNotNull(signer.getPrivateKey());
 		assertEquals(JWSAlgorithm.ML_DSA_65, signer.getPrivateKey().getAlgorithm());
 		assertEquals(KeyUse.SIGNATURE, signer.getPrivateKey().getKeyUse());
-		assertEquals(Collections.singleton(KeyOperation.SIGN), signer.getPrivateKey().getKeyOperations());
+		assertNull(signer.getPrivateKey().getKeyOperations());
 		assertEquals(KeyUse.SIGNATURE, verifier.getPublicKey().getKeyUse());
 		assertEquals(Collections.singleton(KeyOperation.VERIFY), verifier.getPublicKey().getKeyOperations());
 
