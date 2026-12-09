@@ -60,7 +60,7 @@ import java.util.Set;
  * <p>Each verifier instance supports the algorithm of its public key.
  *
  * @author Robert Stupp
- * @version 2026-05-04
+ * @version 2026-12-090
  */
 @ThreadSafe
 public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, CriticalHeaderParamsAware {
@@ -77,7 +77,8 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 	 *
 	 * @param publicKey The public ML-DSA key. Must not be {@code null}.
 	 *
-	 * @throws JOSEException If the key is invalid.
+	 * @throws IllegalArgumentException If the key is {@code null}.
+	 * @throws JOSEException            If the key is invalid.
 	 */
 	public MLDSAVerifier(final PublicKey publicKey)
 		throws JOSEException {
@@ -95,7 +96,8 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 	 *                       that are deferred to the application for
 	 *                       processing, empty set or {@code null} if none.
 	 *
-	 * @throws JOSEException If the key is invalid.
+	 * @throws IllegalArgumentException If the key is {@code null}.
+	 * @throws JOSEException            If the key is invalid.
 	 */
 	public MLDSAVerifier(final PublicKey publicKey, final Set<String> defCritHeaders)
 		throws JOSEException {
@@ -109,7 +111,8 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 	 *
 	 * @param publicKey The public ML-DSA key. Must not be {@code null}.
 	 *
-	 * @throws JOSEException If the key is invalid.
+	 * @throws IllegalArgumentException If the key is {@code null}.
+	 * @throws JOSEException            If the key is invalid.
 	 */
 	public MLDSAVerifier(final MLDSAKey publicKey)
 		throws JOSEException {
@@ -127,7 +130,8 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 	 *                       that are deferred to the application for
 	 *                       processing, empty set or {@code null} if none.
 	 *
-	 * @throws JOSEException If the key is invalid.
+	 * @throws IllegalArgumentException If the key is {@code null}.
+	 * @throws JOSEException            If the key is invalid.
 	 */
 	public MLDSAVerifier(final MLDSAKey publicKey, final Set<String> defCritHeaders)
 		throws JOSEException {
@@ -219,13 +223,17 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 	private static MLDSAKey toMLDSAKey(final PublicKey publicKey)
 		throws JOSEException {
 
+		if (publicKey == null) {
+			throw new IllegalArgumentException("The ML-DSA public key must not be null");
+		}
+
 		try {
 			return new MLDSAKey.Builder(publicKey)
 				.keyUse(KeyUse.SIGNATURE)
 				.keyOperations(Collections.singleton(KeyOperation.VERIFY))
 				.build();
 		} catch (IllegalArgumentException e) {
-			throw new JOSEException("Invalid ML-DSA public key: " + e.getMessage(), e);
+			throw new JOSEException("Invalid ML-DSA public key", e);
 		}
 	}
 }

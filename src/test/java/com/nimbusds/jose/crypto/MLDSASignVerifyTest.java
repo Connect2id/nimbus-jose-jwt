@@ -59,6 +59,7 @@ import java.util.List;
 import java.util.Set;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.Assert.assertThrows;
 
 
 public class MLDSASignVerifyTest extends TestCase {
@@ -227,6 +228,26 @@ public class MLDSASignVerifyTest extends TestCase {
 		} catch (JOSEException e) {
 			assertTrue(e.getMessage().contains("private part"));
 		}
+	}
+
+
+	public void testRejectsNullVerifierKeys() {
+
+		IllegalArgumentException jcaError = assertThrows(IllegalArgumentException.class,
+			() -> new MLDSAVerifier((PublicKey)null));
+		IllegalArgumentException jwkError = assertThrows(IllegalArgumentException.class,
+			() -> new MLDSAVerifier((MLDSAKey)null));
+		assertEquals("The ML-DSA public key must not be null", jcaError.getMessage());
+		assertEquals(jcaError.getMessage(), jwkError.getMessage());
+	}
+
+
+	public void testRejectsInvalidVerifierPublicKey() {
+
+		JOSEException error = assertThrows(JOSEException.class,
+			() -> new MLDSAVerifier(MLDSATestSupport.invalidPublicKey()));
+		assertEquals("Invalid ML-DSA public key", error.getMessage());
+		assertTrue(error.getCause() instanceof IllegalArgumentException);
 	}
 
 
