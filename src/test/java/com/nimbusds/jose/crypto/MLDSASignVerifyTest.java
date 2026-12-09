@@ -19,7 +19,6 @@ package com.nimbusds.jose.crypto;
 
 
 import com.nimbusds.jose.ActionRequiredForJWSCompletionException;
-import com.nimbusds.jose.Header;
 import com.nimbusds.jose.HeaderParameterNames;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -440,28 +439,6 @@ public class MLDSASignVerifyTest extends TestCase {
 				JWSHeader header = new JWSHeader.Builder(alg)
 					.x509CertChain(availableCertificates.subList(0, chainLength))
 					.build();
-				int headerLength = header.toString().length();
-
-				// Nimbus rejects these specific ML-DSA / x5c combinations because the
-				// protected header exceeds the fixed 20k decoded-string parse limit
-				// before signature verification is reached.
-				// Header.MAX_HEADER_STRING_LENGTH=32_000 would let the hard header-length
-				// check pass, but that's a change that would affect more than just the
-				// ML-DSA work.
-				// ML-DSA keys are much bigger than even ES512 keys, hence the certificates
-				// are much bigger. It seems that at least a dozen (rough estimate)
-				// ES512 certs fit into a `x5c` header, which is way more than for ML-DSA:
-				// 3 for ML-DSA-44, 2 for ML-DSA-65 and 1 for ML-DSA-87.
-				boolean skipForHeaderLengthLimit =
-						(JWSAlgorithm.ML_DSA_65.equals(alg) && chainLength == 3) ||
-						(JWSAlgorithm.ML_DSA_87.equals(alg) && chainLength >= 2);
-				if (skipForHeaderLengthLimit) {
-					assertTrue(headerLength > Header.MAX_HEADER_STRING_LENGTH);
-					continue;
-				}
-
-				assertTrue(headerLength <= Header.MAX_HEADER_STRING_LENGTH);
-
 				JWSObject jwsObject = new JWSObject(
 					header,
 					new Payload(Arrays.asList(

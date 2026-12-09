@@ -1893,6 +1893,8 @@ version 9.40 (2024-06-06)
       RFC 9964 private-seed handling.
     * Skips JWK Set entries with unsupported AKP algorithms and preserves
       the order of the remaining keys.
+    * Raises the decoded JOSE header size limit from 20,000 to 32,000
+      characters to accommodate larger ML-DSA certificate chains in "x5c".
     * Optimises JWS signing input for unencoded payloads (RFC 7797) to reduce
       memory use and copying. Adds the JWSInput interface and its
       ByteArrayJWSInput and ComposedJWSInput implementations, with overloads

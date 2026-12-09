@@ -137,12 +137,13 @@ public class JWSObjectTest extends TestCase {
 	
 	public void testParseNestedJSONObjectInHeader() {
 		
-		int recursions = 8000;
+		String nestedObjectStart = "{\"\":";
+		int recursions = Header.MAX_HEADER_STRING_LENGTH / nestedObjectStart.length() + 1;
 		
 		StringBuilder headerBuilder = new StringBuilder();
 		
 		for (int i = 0; i < recursions; i++) {
-			headerBuilder.append("{\"\":");
+			headerBuilder.append(nestedObjectStart);
 		}
 		
 		String header = Base64URL.encode(headerBuilder.toString()).toString();

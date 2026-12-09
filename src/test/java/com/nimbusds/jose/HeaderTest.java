@@ -30,14 +30,14 @@ import com.nimbusds.jose.util.JSONObjectUtils;
  * Tests the base JOSE header class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2021-08-11
+ * @version 2026-12-09
  */
 public class HeaderTest extends TestCase {
 	
 	
 	public void testMaxHeaderSizeConstant() {
 		
-		assertEquals(20_000, Header.MAX_HEADER_STRING_LENGTH);
+		assertEquals(32_000, Header.MAX_HEADER_STRING_LENGTH);
 	}
 
 
@@ -120,7 +120,7 @@ public class HeaderTest extends TestCase {
 			.build();
 		
 		try {
-			Header.parse(header.toBase64URL().toString());
+			Header.parse(header.toBase64URL());
 			fail();
 		} catch (ParseException e) {
 			assertEquals(
