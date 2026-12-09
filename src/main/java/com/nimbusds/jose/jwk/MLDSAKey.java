@@ -84,6 +84,11 @@ import java.util.Set;
  * <p>Provides ML-DSA JWK import from and export to {@link PublicKey} and
  * {@link PrivateKey}. Exports both as a Java {@link KeyPair}.
  *
+ * <p>Requires Bouncy Castle ({@code bcprov-jdk18on}) at runtime for ASN.1
+ * key encodings and for importing, extracting and validating RFC 9964
+ * private seeds. JCA key export uses the specified provider or standard
+ * JCA provider lookup.
+ *
  * <p>The {@code alg} parameter identifies the ML-DSA parameter set. The
  * {@code pub} parameter encodes the public key. In a private JWK, the
  * {@code priv} parameter encodes the 32-byte private seed.
@@ -102,7 +107,7 @@ import java.util.Set;
  *
  * @author Robert Stupp
  * @author Vladimir Dzhuvinov
- * @version 2026-12-07
+ * @version 2026-12-09
  */
 public final class MLDSAKey extends AlgorithmKeyPair {
 
