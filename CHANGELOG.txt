@@ -1918,6 +1918,8 @@ version 9.40 (2024-06-06)
     * Changes the hashCode method of asymmetric JWKs to use a private-key
       presence flag to avoid hashing of private key material and
       provider-backed key handles.
+    * CriticalHeaderParamsDeferral.setDeferredCriticalHeaderParams must take a
+      snapshot of the header set.
     * Adds support for the ML-DSA JWS algorithms ML-DSA-44, ML-DSA-65 and
       ML-DSA-87.
 	    * Adds MLDSASigner, MLDSAVerifier, MLDSAKey and MLDSAKeyGenerator.

@@ -305,6 +305,11 @@ public class MLDSASignVerifyTest extends TestCase {
 
 		jwsObject.sign(new MLDSASigner(MLDSATestSupport.privateJWK(keyPair)));
 		assertFalse(jwsObject.verify(new MLDSAVerifier(MLDSATestSupport.publicJWK(keyPair.getPublic()))));
+
+		Set<String> deferredHeaders = new HashSet<>();
+		MLDSAVerifier verifier = new MLDSAVerifier(keyPair.getPublic(), deferredHeaders);
+		deferredHeaders.add("custom");
+		assertFalse(jwsObject.verify(verifier));
 	}
 
 

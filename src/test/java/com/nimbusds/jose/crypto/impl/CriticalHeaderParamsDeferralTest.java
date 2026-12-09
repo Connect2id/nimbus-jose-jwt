@@ -18,25 +18,23 @@
 package com.nimbusds.jose.crypto.impl;
 
 
+import com.nimbusds.jose.HeaderParameterNames;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jwt.JWTClaimNames;
+import junit.framework.TestCase;
+
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
-
-import com.nimbusds.jose.HeaderParameterNames;
-import com.nimbusds.jose.crypto.impl.CriticalHeaderParamsDeferral;
-import com.nimbusds.jwt.JWTClaimNames;
-import junit.framework.TestCase;
-
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
 
 
 /**
  * Tests the critical parameters checker.
  *
  * @author Vladimir Dzhuvinov
- * @version 2020-04-17
+ * @version 2026-12-09
  */
 public class CriticalHeaderParamsDeferralTest extends TestCase {
 
@@ -60,6 +58,10 @@ public class CriticalHeaderParamsDeferralTest extends TestCase {
 		
 		assertEquals(Collections.singleton(HeaderParameterNames.BASE64_URL_ENCODE_PAYLOAD), checker.getProcessedCriticalHeaderParams());
 		assertEquals(deferred, checker.getDeferredCriticalHeaderParams());
+
+		deferred.clear();
+		assertEquals(new HashSet<>(Arrays.asList(JWTClaimNames.EXPIRATION_TIME, "hs")),
+			checker.getDeferredCriticalHeaderParams());
 	}
 	
 	

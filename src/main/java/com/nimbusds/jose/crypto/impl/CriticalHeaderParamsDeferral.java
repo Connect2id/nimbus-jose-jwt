@@ -19,6 +19,7 @@ package com.nimbusds.jose.crypto.impl;
 
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 
 import com.nimbusds.jose.*;
@@ -30,7 +31,7 @@ import com.nimbusds.jose.*;
  * @see CriticalHeaderParamsAware
  *
  * @author Vladimir Dzhuvinov
- * @version 2020-04-17
+ * @version 2029-12-09
  */
 public class CriticalHeaderParamsDeferral {
 
@@ -63,7 +64,7 @@ public class CriticalHeaderParamsDeferral {
 	 */
 	public Set<String> getDeferredCriticalHeaderParams() {
 
-		return Collections.unmodifiableSet(deferredParams);
+		return deferredParams;
 	}
 
 
@@ -77,11 +78,8 @@ public class CriticalHeaderParamsDeferral {
 	 */
 	public void setDeferredCriticalHeaderParams(final Set<String> defCritHeaders) {
 
-		if (defCritHeaders == null) {
-			this.deferredParams = Collections.emptySet();
-		} else {
-			this.deferredParams = defCritHeaders;
-		}
+		this.deferredParams = defCritHeaders == null ? Collections.emptySet() :
+			Collections.unmodifiableSet(new HashSet<>(defCritHeaders));
 	}
 
 
