@@ -37,6 +37,8 @@ import java.security.*;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.X509EncodedKeySpec;
 import java.text.ParseException;
 import java.time.Instant;
 import java.util.*;
@@ -181,10 +183,10 @@ public class MLDSAKeyTest extends TestCase {
 
 		byte[] message = "expanded ML-DSA key".getBytes(UTF_8);
 		Signature signature = Signature.getInstance("ML-DSA-65", MLDSATestSupport.provider());
-		signature.initSign(jwk.toPrivateKey());
+		signature.initSign(jwk.toPrivateKey(signature.getProvider()));
 		signature.update(message);
 		byte[] signed = signature.sign();
-		signature.initVerify(jwk.toPublicKey());
+		signature.initVerify(jwk.toPublicKey(signature.getProvider()));
 		signature.update(message);
 		assertTrue(signature.verify(signed));
 
@@ -361,12 +363,12 @@ public class MLDSAKeyTest extends TestCase {
 			signer.initSign(keyPair.getPrivate());
 			signer.update(message);
 			Signature verifier = Signature.getInstance(algorithm.getName(), MLDSATestSupport.provider());
-			verifier.initVerify(parsedPublic.toPublicKey());
+			verifier.initVerify(parsedPublic.toPublicKey(verifier.getProvider()));
 			verifier.update(message);
 			assertTrue(algorithm.getName(), verifier.verify(signer.sign()));
 
 			signer = Signature.getInstance(algorithm.getName(), MLDSATestSupport.provider());
-			signer.initSign(parsedPrivate.toPrivateKey());
+			signer.initSign(parsedPrivate.toPrivateKey(signer.getProvider()));
 			signer.update(message);
 			verifier = Signature.getInstance(algorithm.getName(), provider);
 			verifier.initVerify(keyPair.getPublic());
@@ -442,15 +444,13 @@ public class MLDSAKeyTest extends TestCase {
 			MLDSAKey publicKey = MLDSATestSupport.publicJWK(keyPair.getPublic());
 			MLDSAKey parsed = MLDSAKey.parse(key.toJSONObject());
 
-			assertEquals(keyPair.getPublic(), key.toPublicKey());
-			assertEquals(keyPair.getPrivate(), key.toPrivateKey());
-			assertEquals(keyPair.getPublic(), key.toKeyPair().getPublic());
-			assertEquals(keyPair.getPrivate(), key.toKeyPair().getPrivate());
+			assertEquals(key.toPublicKey(), key.toKeyPair().getPublic());
+			assertEquals(key.toPrivateKey(), key.toKeyPair().getPrivate());
 
 			assertNull(publicKey.toPrivateKey());
 			assertNull(publicKey.toKeyPair().getPrivate());
-			assertEquals(algorithm.getName(), parsed.toPublicKey().getAlgorithm());
-			assertEquals(algorithm.getName(), parsed.toPrivateKey().getAlgorithm());
+			assertEquals(key.toPublicKey(), parsed.toPublicKey());
+			assertEquals(key.toPrivateKey(), parsed.toPrivateKey());
 		}
 	}
 
@@ -863,20 +863,31 @@ public class MLDSAKeyTest extends TestCase {
 	}
 
 
-	public void testUsesDefaultBouncyCastleProviderWhenRehydratingJCAKeys()
+	public void testUsesStandardJCAProviderLookupWhenExportingKeys()
 		throws Exception {
 
-		MLDSAKey parsed = MLDSAKey.parse(
-			MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65)).toJSONObject());
+		KeyPair original = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
+		MLDSAKey parsed = MLDSAKey.parse(MLDSATestSupport.privateJWK(original).toJSONObject());
+		final KeyFactory factory;
+		try {
+			factory = KeyFactory.getInstance("ML-DSA");
+		} catch (NoSuchAlgorithmException e) {
+			assertTrue(assertException(JOSEException.class, parsed::toPublicKey).getCause() instanceof NoSuchAlgorithmException);
+			assertTrue(assertException(JOSEException.class, parsed::toPrivateKey).getCause() instanceof NoSuchAlgorithmException);
+			assertNotNull(parsed.toKeyPair(MLDSATestSupport.provider()).getPrivate());
+			return;
+		}
+		PublicKey expectedPublic = factory.generatePublic(new X509EncodedKeySpec(original.getPublic().getEncoded()));
+		PrivateKey expectedPrivate = factory.generatePrivate(new PKCS8EncodedKeySpec(original.getPrivate().getEncoded()));
 
-		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toPublicKey().getAlgorithm());
-		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toPrivateKey().getAlgorithm());
-		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toPublicKey(null).getAlgorithm());
-		assertEquals(JWSAlgorithm.ML_DSA_65.getName(), parsed.toPrivateKey(null).getAlgorithm());
+		assertEquals(expectedPublic, parsed.toPublicKey());
+		assertEquals(expectedPrivate, parsed.toPrivateKey());
+		assertEquals(expectedPublic.getClass(), parsed.toPublicKey(null).getClass());
+		assertEquals(expectedPrivate.getClass(), parsed.toPrivateKey(null).getClass());
 	}
 
 
-	public void testExplicitProviderRehydrationDoesNotReuseCachedDefaultProviderKeys()
+	public void testExplicitProviderUsesItsOwnKeyFactory()
 		throws Exception {
 
 		MLDSAKey parsed = MLDSAKey.parse(

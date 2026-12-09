@@ -198,7 +198,7 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 
 		try {
 			final Signature verifier = MLDSA.getSignerAndVerifier(alg, getJCAContext().getProvider());
-			verifier.initVerify(publicKey.toPublicKey(getJCAContext().getProvider()));
+			verifier.initVerify(publicKey.toPublicKey(verifier.getProvider()));
 			jwsInput.apply(verifier);
 			return verifier.verify(signature.decode());
 

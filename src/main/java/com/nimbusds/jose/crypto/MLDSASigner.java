@@ -316,17 +316,17 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 		PrivateKey signingKey;
 		try {
 			signer = MLDSA.getSignerAndVerifier(alg, preferred);
-			signingKey = privateKey.toPrivateKey(preferred);
+			signingKey = privateKey.toPrivateKey(signer.getProvider());
 		} catch (JOSEException e) {
 			if (requested != null || preferred == null || ! (e.getCause() instanceof NoSuchAlgorithmException)) {
 				throw e;
 			}
 			// A storage-only provider can supply a key for the default signer.
-			signingKey = privateKey.toPrivateKey();
+			signer = MLDSA.getSignerAndVerifier(alg, null);
+			signingKey = privateKey.toPrivateKey(signer.getProvider());
 			if (signingKey.getEncoded() == null) {
 				throw e;
 			}
-			signer = MLDSA.getSignerAndVerifier(alg, null);
 		}
 		signer.initSign(signingKey, getJCAContext().getSecureRandom());
 		return signer;

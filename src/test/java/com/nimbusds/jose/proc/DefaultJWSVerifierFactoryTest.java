@@ -313,7 +313,7 @@ public class DefaultJWSVerifierFactoryTest extends TestCase {
 		assertTrue(verifier.supportedJWSAlgorithms().contains(header.getAlgorithm()));
 
 		MLDSAVerifier mldsaVerifier = (MLDSAVerifier)verifier;
-		assertEquals(key, mldsaVerifier.getPublicKey().toPublicKey());
+		assertEquals(key, mldsaVerifier.getPublicKey().toPublicKey(MLDSATestSupport.provider()));
 	}
 
 

@@ -118,8 +118,8 @@ public class MLDSAKeyGeneratorTest extends TestCase {
 			assertEquals(algorithm, jwk.getAlgorithm());
 			assertTrue(jwk.isPrivate());
 			assertEquals(32, jwk.getPriv().decode().length);
-			assertEquals(algorithm.getName(), jwk.toPublicKey().getAlgorithm());
-			assertEquals(algorithm.getName(), jwk.toPrivateKey().getAlgorithm());
+			assertEquals(jwk.toPublicKey(jdkProvider), jwk.toPublicKey());
+			assertEquals(jwk.toPrivateKey(jdkProvider), jwk.toPrivateKey());
 			assertEquals(jwk.computeThumbprint().toString(), jwk.getKeyID());
 		}
 	}

@@ -127,8 +127,8 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	private static final int SEED_LENGTH = 32;
 
 
-	private volatile PrivateKey privateKey;
-	private volatile PublicKey publicKey;
+	private final PrivateKey privateKey;
+	private final PublicKey publicKey;
 	private volatile byte[] publicData;
 
 
@@ -584,7 +584,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	/**
 	 * Returns the public key using the specified JCA provider.
 	 *
-	 * @param provider The provider, {@code null} to use BouncyCastle.
+	 * @param provider The provider, {@code null} for standard JCA lookup.
          *
 	 * @return The public key.
          *
@@ -593,24 +593,15 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public PublicKey toPublicKey(final Provider provider)
 		throws JOSEException {
 
-		PublicKey key = publicKey;
-		if (provider == null && key instanceof MLDSAPublicKey) {
-			return key;
-		}
-
 		try {
-			KeyFactory factory = KeyFactory.getInstance("ML-DSA", resolveJCAProvider(provider));
-			byte[] encoded = key == null ? null : key.getEncoded();
+			KeyFactory factory = createKeyFactory(provider);
+			byte[] encoded = publicKey == null ? null : publicKey.getEncoded();
 			if (encoded == null || encoded.length == 0) {
 				encoded = new SubjectPublicKeyInfo(
                                         new AlgorithmIdentifier(oidFromAlgorithm((JWSAlgorithm)getAlgorithm())), publicDataBytes())
 					.getEncoded(ASN1Encoding.DER);
 			}
-			PublicKey converted = factory.generatePublic(new X509EncodedKeySpec(encoded));
-			if (provider == null) {
-				publicKey = converted;
-			}
-			return converted;
+			return factory.generatePublic(new X509EncodedKeySpec(encoded));
 		} catch (GeneralSecurityException | IOException |
 			IllegalArgumentException | IllegalStateException | ProviderException e) {
 			throw new JOSEException(e);
@@ -630,7 +621,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	 * Returns the private key using the specified JCA provider. A
 	 * non-exportable private key is returned as-is.
 	 *
-	 * @param provider The provider, {@code null} to use BouncyCastle.
+	 * @param provider The provider, {@code null} for standard JCA lookup.
          *
 	 * @return The private key, or {@code null} for a public-only JWK.
          *
@@ -639,22 +630,16 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	public PrivateKey toPrivateKey(final Provider provider)
 		throws JOSEException {
 
-		PrivateKey key = privateKey;
-		if (key == null || (provider == null && key instanceof MLDSAPrivateKey)) {
-			return key;
+		if (privateKey == null) {
+			return null;
 		}
 
 		try {
-			byte[] encoded = key.getEncoded();
+			byte[] encoded = privateKey.getEncoded();
 			if (encoded == null) {
-				return key;
+				return privateKey;
 			}
-			KeyFactory factory = KeyFactory.getInstance("ML-DSA", resolveJCAProvider(provider));
-			PrivateKey converted = factory.generatePrivate(new PKCS8EncodedKeySpec(encoded));
-			if (provider == null) {
-				privateKey = converted;
-			}
-			return converted;
+			return createKeyFactory(provider).generatePrivate(new PKCS8EncodedKeySpec(encoded));
 		} catch (GeneralSecurityException e) {
 			throw new JOSEException(e);
 		} catch (IllegalArgumentException | IllegalStateException | ProviderException e) {
@@ -675,7 +660,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	 * Returns the ML-DSA key pair using the specified JCA provider. A
 	 * non-exportable private key is returned as-is.
 	 *
-	 * @param provider The JCA provider, {@code null} to use BouncyCastle.
+	 * @param provider The JCA provider, {@code null} for standard JCA lookup.
 	 *
 	 * @return The key pair, with a {@code null} private key for a public-only
 	 *         JWK.
@@ -1215,8 +1200,8 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 		}
 		try {
 			return MessageDigest.isEqual(
-				((MLDSAPrivateKey)toPrivateKey()).getPrivateData(),
-				((MLDSAPrivateKey)that.toPrivateKey()).getPrivateData());
+				((MLDSAPrivateKey)privateKeyForJWK()).getPrivateData(),
+				((MLDSAPrivateKey)that.privateKeyForJWK()).getPrivateData());
 		} catch (JOSEException e) {
 			throw new IllegalStateException("Unable to compare ML-DSA private keys", e);
 		}
@@ -1226,7 +1211,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	@Override
 	public int hashCode() {
 
-		// Avoid private-key extraction and remain stable across lazy conversion.
+		// Avoid private-key extraction.
 		return Objects.hash(
                         super.hashCode(),
                         Arrays.hashCode(publicDataBytes()),
@@ -1333,7 +1318,7 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 		final PrivateKey key;
 		try {
-			key = toPrivateKey();
+			key = privateKeyForJWK();
 		} catch (JOSEException e) {
 			throw new IllegalStateException("Unable to extract the ML-DSA private key seed", e);
 		}
@@ -1349,6 +1334,15 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			throw new IllegalStateException("The ML-DSA public key doesn't match the private seed");
 		}
 		return Base64URL.encode(seed);
+	}
+
+
+	private PrivateKey privateKeyForJWK()
+		throws JOSEException {
+
+		// RFC 9964 seed extraction and private key comparison use the BC key API.
+		return privateKey instanceof MLDSAPrivateKey ? privateKey :
+			toPrivateKey(BouncyCastleProviderSingleton.getInstance());
 	}
 
 
@@ -1454,8 +1448,9 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
-	private static Provider resolveJCAProvider(final Provider provider) {
+	private static KeyFactory createKeyFactory(final Provider provider)
+		throws NoSuchAlgorithmException {
 
-		return provider != null ? provider : BouncyCastleProviderSingleton.getInstance();
+		return provider != null ? KeyFactory.getInstance("ML-DSA", provider) : KeyFactory.getInstance("ML-DSA");
 	}
 }
