@@ -230,6 +230,17 @@ public class MLDSASignVerifyTest extends TestCase {
 	}
 
 
+	public void testRejectsMismatchedSignerKeys() throws Exception {
+
+		JWSAlgorithm algorithm = JWSAlgorithm.ML_DSA_65;
+		PrivateKey privateKey = MLDSATestSupport.generateKeyPair(algorithm).getPrivate();
+		PublicKey unrelatedPublicKey = MLDSATestSupport.generateKeyPair(algorithm).getPublic();
+		JOSEException error = assertThrows(JOSEException.class,
+			() -> new MLDSASigner(privateKey, unrelatedPublicKey));
+		assertEquals("ML-DSA public and private keys do not match", error.getMessage());
+	}
+
+
 	public void testRejectsNullVerifierKeys() {
 
 		IllegalArgumentException jcaError = assertThrows(IllegalArgumentException.class,

@@ -804,6 +804,30 @@ public class MLDSAKeyTest extends TestCase {
 	}
 
 
+	public void testRejectsMismatchedMlDsaKeyPairWithSameAlgorithm()
+		throws Exception {
+
+		JWSAlgorithm algorithm = JWSAlgorithm.ML_DSA_65;
+		KeyPair pair = MLDSATestSupport.generateKeyPair(algorithm);
+		PublicKey unrelatedPublicKey = MLDSATestSupport.generateKeyPair(algorithm).getPublic();
+		Base64URL unrelatedPublicData = MLDSATestSupport.publicJWK(unrelatedPublicKey).getPub();
+
+		PrivateKey privateKey = pair.getPrivate();
+		PrivateKey wrappedPrivateKey = MLDSATestSupport.wrappedPrivateKey(privateKey, "ML-DSA");
+		MLDSAPrivateKey opaqueKey = mock(MLDSAPrivateKey.class);
+		when(opaqueKey.getAlgorithm()).thenReturn("ML-DSA");
+		when(opaqueKey.getPublicKey()).thenReturn(((MLDSAPrivateKey)privateKey).getPublicKey());
+
+		for (PrivateKey candidate : Arrays.asList(privateKey, wrappedPrivateKey, opaqueKey)) {
+			IllegalArgumentException error = assertException(IllegalArgumentException.class,
+				() -> new MLDSAKey.Builder(unrelatedPublicKey).privateKey(candidate));
+			assertEquals("ML-DSA public and private keys do not match", error.getMessage());
+			assertException(IllegalArgumentException.class,
+				() -> new MLDSAKey.Builder(algorithm, unrelatedPublicData).privateKey(candidate));
+		}
+	}
+
+
 	public void testRejectsWrappedPublicKeyWithMalformedEncodingWhenExtractingPublicData()
 		throws Exception {
 
@@ -824,7 +848,7 @@ public class MLDSAKeyTest extends TestCase {
 	}
 
 
-	public void testRejectsWrappedPrivateKeyWithMalformedEncodingWhenExtractingPrivateData()
+	public void testRejectsWrappedPrivateKeyWithMalformedEncodingWhenBuilding()
 		throws Exception {
 
 		KeyPair keyPair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
@@ -832,30 +856,25 @@ public class MLDSAKeyTest extends TestCase {
 			keyPair.getPrivate(),
 			JWSAlgorithm.ML_DSA_65.getName(),
 			new byte[] {1, 2, 3});
-		MLDSAKey key = MLDSATestSupport.privateJWK(wrappedPrivate, keyPair.getPublic());
-
-		IllegalStateException exception = assertException(IllegalStateException.class, new TestAction() {
-			@Override
-			public void run() {
-				key.toJSONObject();
-			}
-		});
-		assertTrue(exception.getMessage().contains("Unable to extract the ML-DSA private key seed"));
+		IllegalArgumentException exception = assertException(IllegalArgumentException.class,
+			() -> MLDSATestSupport.privateJWK(wrappedPrivate, keyPair.getPublic()));
+		assertEquals("Invalid ML-DSA private key", exception.getMessage());
 	}
 
 
 	public void testWrapsUncheckedKeyEncodingErrorsWhenConvertingToJCAKeys()
 		throws Exception {
 
+		KeyPair pair = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65);
 		PublicKey publicKey = mock(PublicKey.class);
 		when(publicKey.getAlgorithm()).thenReturn("ML-DSA-65");
 		IllegalArgumentException publicError = new IllegalArgumentException("Invalid public key encoding");
-		when(publicKey.getEncoded()).thenThrow(publicError);
+		when(publicKey.getEncoded()).thenReturn(pair.getPublic().getEncoded()).thenThrow(publicError);
 
 		PrivateKey privateKey = mock(PrivateKey.class);
 		when(privateKey.getAlgorithm()).thenReturn("ML-DSA-65");
 		IllegalStateException privateError = new IllegalStateException("Private key encoding unavailable");
-		when(privateKey.getEncoded()).thenThrow(privateError);
+		when(privateKey.getEncoded()).thenReturn(pair.getPrivate().getEncoded()).thenThrow(privateError);
 
 		MLDSAKey jwk = new MLDSAKey.Builder(publicKey).privateKey(privateKey).build();
 		assertSame(publicError, assertException(JOSEException.class, jwk::toPublicKey).getCause());

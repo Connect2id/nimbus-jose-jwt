@@ -150,10 +150,21 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 	public MLDSASigner(final PrivateKey privateKey, final PublicKey publicKey, final Set<JWSSignerOption> opts)
 		throws JOSEException {
 
-		this(new MLDSAKey.Builder(publicKey)
-			.privateKey(Objects.requireNonNull(privateKey))
-			.keyUse(KeyUse.SIGNATURE)
-			.build(), opts);
+		this(toMLDSAKey(privateKey, publicKey), opts);
+	}
+
+
+	private static MLDSAKey toMLDSAKey(final PrivateKey privateKey, final PublicKey publicKey)
+		throws JOSEException {
+
+		try {
+			return new MLDSAKey.Builder(publicKey)
+				.privateKey(Objects.requireNonNull(privateKey))
+				.keyUse(KeyUse.SIGNATURE)
+				.build();
+		} catch (IllegalArgumentException e) {
+			throw new JOSEException(e.getMessage(), e);
+		}
 	}
 
 

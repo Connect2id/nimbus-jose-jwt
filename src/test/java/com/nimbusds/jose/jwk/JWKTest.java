@@ -677,6 +677,19 @@ public class JWKTest extends TestCase {
 		assertTrue(mldsaKey.isPrivate());
 	}
 
+	public void testParsePemRejectsMismatchedMLDSAKeyPair() throws Exception {
+		JWSAlgorithm algorithm = JWSAlgorithm.ML_DSA_65;
+		KeyPair pair = MLDSATestSupport.generateKeyPair(algorithm);
+		PublicKey unrelatedPublicKey = MLDSATestSupport.generateKeyPair(algorithm).getPublic();
+		String pem = MLDSATestSupport.toPEM(unrelatedPublicKey) + MLDSATestSupport.toPEM(pair.getPrivate());
+		try {
+			JWK.parseFromPEMEncodedObjects(pem);
+			fail("Expected mismatched ML-DSA keys to be rejected");
+		} catch (JOSEException e) {
+			assertEquals("Invalid AKP key: ML-DSA public and private keys do not match", e.getMessage());
+		}
+	}
+
 	public void testPemRoundTripSignVerify() throws JOSEException, ParseException {
 		RSAKey signingKey = (RSAKey) JWK.parseFromPEMEncodedObjects(SamplePEMEncodedObjects.RSA_PRIVATE_KEY_PEM);
 		RSAKey validationKey = (RSAKey) JWK.parseFromPEMEncodedObjects(SamplePEMEncodedObjects.RSA_PUBLIC_KEY_PEM);

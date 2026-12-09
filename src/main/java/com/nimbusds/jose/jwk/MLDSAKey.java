@@ -235,20 +235,20 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 
 
 		/**
-		 * Sets the private ML-DSA key. For a non-exportable key that
-                 * reports only the {@code ML-DSA} family name, the public key
-                 * supplies the parameter set.
+		 * Sets the private ML-DSA key. If the private key supplies its public
+		 * key or can be exported as PKCS#8, its derived public key must match
+		 * the builder's public key. For an opaque key that supplies neither,
+		 * the caller is responsible for providing the corresponding public
+		 * key.
 		 *
 		 * @param priv The private key with the same ML-DSA algorithm
-                 *             as the public key, or {@code null} to remove
-                 *             the private key.
+		 *             as the public key, or {@code null} to remove
+		 *             the private key.
 		 *
 		 * @return This builder.
 		 *
-		 * @throws IllegalArgumentException If the private key uses an
-		 *                                  unsupported algorithm or a
-		 *                                  different ML-DSA parameter
-                 *                                  set.
+		 * @throws IllegalArgumentException If the private key is invalid or
+		 *                                  does not match the public key.
 		 */
 		public Builder privateKey(final PrivateKey priv) {
 
@@ -265,9 +265,30 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 			if (priv != null) {
 				JWSAlgorithm privateAlgorithm = inferJWSAlgorithmForMLDSA(priv);
 				if (privateAlgorithm != null) {
-					validateKeyPairAlgorithms(privateAlgorithm, alg);
-				} else if (! allowOpaqueFamilyKey ||
-					! "ML-DSA".equalsIgnoreCase(priv.getAlgorithm()) || priv.getEncoded() != null) {
+					ensureEqual(privateAlgorithm, alg);
+				} else if (! "ML-DSA".equalsIgnoreCase(priv.getAlgorithm()) || priv.getEncoded() != null) {
+					return false;
+				}
+
+				final PublicKey derivedPublicKey;
+				try {
+					derivedPublicKey = derivePublicKeyIfAvailable(priv);
+				} catch (GeneralSecurityException | IllegalArgumentException | IllegalStateException | ProviderException e) {
+					throw new IllegalArgumentException("Invalid ML-DSA private key", e);
+				}
+
+				if (derivedPublicKey != null) {
+					ensureEqual(inferJWSAlgorithmForMLDSAOrThrow(derivedPublicKey), alg);
+					final byte[] expectedPublicData;
+					try {
+						expectedPublicData = publicData != null ? publicData : extractPublicData(pub);
+					} catch (IllegalStateException e) {
+						throw new IllegalArgumentException("Invalid ML-DSA public key", e);
+					}
+					if (! Arrays.equals(expectedPublicData, extractPublicData(derivedPublicKey))) {
+						throw new IllegalArgumentException("ML-DSA public and private keys do not match");
+					}
+				} else if (privateAlgorithm == null && ! allowOpaqueFamilyKey) {
 					return false;
 				}
 			}
@@ -1255,18 +1276,43 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	}
 
 
-	private static void validateKeyPairAlgorithms(final JWSAlgorithm privateAlgorithm,
-						      final JWSAlgorithm publicAlgorithm) {
+	private static void ensureEqual(final JWSAlgorithm privateAlg,
+                                        final JWSAlgorithm publicAlg) {
 
-		if (! privateAlgorithm.equals(publicAlgorithm)) {
+		if (! privateAlg.equals(publicAlg)) {
 			throw new IllegalArgumentException(
 				String.format(
 					"ML-DSA key pair algorithm mismatch: private=%s public=%s",
-					privateAlgorithm.getName(),
-					publicAlgorithm.getName()
+					privateAlg.getName(),
+					publicAlg.getName()
 				)
 			);
 		}
+	}
+
+
+	private static PublicKey derivePublicKeyIfAvailable(final PrivateKey privateKey)
+		throws GeneralSecurityException {
+
+		if (privateKey instanceof MLDSAPrivateKey) {
+			MLDSAPublicKey publicKey = ((MLDSAPrivateKey)privateKey).getPublicKey();
+			if (publicKey != null) {
+				return publicKey;
+			}
+		}
+
+		byte[] encoded = privateKey.getEncoded();
+		if (encoded == null) {
+			return null;
+		}
+
+		KeyFactory factory = createKeyFactory(BouncyCastleProviderSingleton.getInstance());
+		MLDSAPrivateKey importedKey = (MLDSAPrivateKey)factory.generatePrivate(new PKCS8EncodedKeySpec(encoded));
+		MLDSAPublicKey publicKey = importedKey.getPublicKey();
+		if (publicKey == null) {
+			throw new InvalidKeySpecException("Unable to derive the ML-DSA public key");
+		}
+		return publicKey;
 	}
 
 
