@@ -1535,6 +1535,7 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	
 	@Override
 	public int hashCode() {
-		return Objects.hash(super.hashCode(), crv, x, d, privateKey);
+		// Use the fields checked by equals even if a subclass overrides isPrivate().
+		return Objects.hash(super.hashCode(), crv, x, d != null || privateKey != null);
 	}
 }

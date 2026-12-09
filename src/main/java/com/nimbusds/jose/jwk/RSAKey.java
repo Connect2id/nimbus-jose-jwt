@@ -3316,6 +3316,6 @@ public final class RSAKey extends JWK implements AsymmetricJWK {
 	
 	@Override
 	public int hashCode() {
-		return Objects.hash(super.hashCode(), n, e, d, p, q, dp, dq, qi, oth, privateKey);
+		return Objects.hash(super.hashCode(), n, e, isPrivate());
 	}
 }

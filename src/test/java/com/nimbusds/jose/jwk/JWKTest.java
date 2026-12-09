@@ -790,6 +790,53 @@ public class JWKTest extends TestCase {
 		}
 	
 	
+	public void testAsymmetricHashCodesUsePrivateKeyPresence() throws Exception {
+		RSAKey rsa = JWK.parseFromPEMEncodedObjects(SamplePEMEncodedObjects.RSA_PRIVATE_KEY_PEM).toRSAKey();
+		ECKey ec = JWK.parseFromPEMEncodedObjects(SamplePEMEncodedObjects.EC_PRIVATE_KEY_PEM).toECKey();
+		OctetKeyPair okp = new OctetKeyPairGenerator(Curve.Ed25519).generate();
+		MLDSAKey mldsa = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
+
+		assertPrivateKeyHash(rsa, new RSAKey.Builder(rsa.toPublicJWK()).privateKey(opaqueKey("RSA")).build());
+		assertPrivateKeyHash(ec, new ECKey.Builder(ec.toPublicJWK()).privateKey(opaqueKey("EC")).build());
+		assertPrivateKeyHash(okp, new OctetKeyPair.Builder(okp.toPublicJWK()).privateKey(opaqueKey("Ed25519")).build());
+		assertPrivateKeyHash(mldsa, new MLDSAKey.Builder(mldsa.toPublicJWK())
+			.privateKey(opaqueKey(JWSAlgorithm.ML_DSA_65.getName()))
+			.build());
+	}
+
+
+	private static void assertPrivateKeyHash(final JWK rawKey, final JWK opaqueKey) {
+		assertFalse(rawKey.equals(opaqueKey));
+		assertEquals(rawKey.hashCode(), opaqueKey.hashCode());
+		assertTrue(rawKey.toPublicJWK().hashCode() != rawKey.hashCode());
+	}
+
+
+	private static PrivateKey opaqueKey(final String algorithm) {
+		return new PrivateKey() {
+			@Override
+			public String getAlgorithm() {
+				return algorithm;
+			}
+
+			@Override
+			public String getFormat() {
+				return null;
+			}
+
+			@Override
+			public byte[] getEncoded() {
+				return null;
+			}
+
+			@Override
+			public int hashCode() {
+				throw new AssertionError("The JWK must not hash the private key");
+			}
+		};
+	}
+
+
 	// https://bitbucket.org/connect2id/nimbus-jose-jwt/issues/355/parsing-of-key_ops-from-jwk-output
 	public void testParseKeyOps()
 		throws Exception {

@@ -2209,6 +2209,6 @@ public final class ECKey extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	
 	@Override
 	public int hashCode() {
-		return Objects.hash(super.hashCode(), crv, x, y, d, privateKey);
+		return Objects.hash(super.hashCode(), crv, x, y, isPrivate());
 	}
 }

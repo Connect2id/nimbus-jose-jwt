@@ -1915,6 +1915,9 @@ version 9.40 (2024-06-06)
       RSA, ECDSA and EdDSA, and only the secret key for HMAC. A JWK with a
       usable public key remains a candidate if its private key cannot be
       imported.
+    * Changes the hashCode method of asymmetric JWKs to use a private-key
+      presence flag to avoid hashing of private key material and
+      provider-backed key handles.
     * Adds support for the ML-DSA JWS algorithms ML-DSA-44, ML-DSA-65 and
       ML-DSA-87.
 	    * Adds MLDSASigner, MLDSAVerifier, MLDSAKey and MLDSAKeyGenerator.
