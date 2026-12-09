@@ -39,7 +39,7 @@ import java.util.Set;
  * key type.
  *
  * @author Justin Richer
- * @since 2024-05-07
+ * @since 2026-12-09
  */
 public class DefaultJWSSignerFactory implements JWSSignerFactory {
 
@@ -151,7 +151,8 @@ public class DefaultJWSSignerFactory implements JWSSignerFactory {
 
 		} else if (
 			MLDSASigner.SUPPORTED_ALGORITHMS.contains(alg) &&
-			key instanceof MLDSAKey) {
+			key instanceof MLDSAKey &&
+			alg.equals(key.getAlgorithm())) {
 
 			signer = new MLDSASigner((MLDSAKey)key);
 

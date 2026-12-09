@@ -57,6 +57,8 @@ import java.util.Set;
  *     <li>{@link com.nimbusds.jose.JWSAlgorithm#ML_DSA_87}
  * </ul>
  *
+ * <p>Each verifier instance supports the algorithm of its public key.
+ *
  * @author Robert Stupp
  * @version 2026-05-04
  */
@@ -130,12 +132,18 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 	public MLDSAVerifier(final MLDSAKey publicKey, final Set<String> defCritHeaders)
 		throws JOSEException {
 
+		super(resolveVerificationAlgorithm(publicKey));
+		this.publicKey = publicKey.toPublicJWK();
+		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
+	}
+
+
+	private static JWSAlgorithm resolveVerificationAlgorithm(final MLDSAKey publicKey) {
+
 		if (publicKey == null) {
 			throw new IllegalArgumentException("The ML-DSA public key must not be null");
 		}
-
-		this.publicKey = publicKey.toPublicJWK();
-		critPolicy.setDeferredCriticalHeaderParams(defCritHeaders);
+		return (JWSAlgorithm)publicKey.getAlgorithm();
 	}
 
 
@@ -178,7 +186,7 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 
 		final JWSAlgorithm alg = header.getAlgorithm();
 
-		if (! supportedJWSAlgorithms().contains(alg)) {
+		if (! SUPPORTED_ALGORITHMS.contains(alg)) {
 			throw new JOSEException(
 				AlgorithmSupportMessage.unsupportedJWSAlgorithm(alg, supportedJWSAlgorithms()));
 		}

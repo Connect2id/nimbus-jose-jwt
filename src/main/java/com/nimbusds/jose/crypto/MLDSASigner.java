@@ -68,6 +68,8 @@ import java.util.Set;
  *     <li>{@link com.nimbusds.jose.JWSAlgorithm#ML_DSA_87}
  * </ul>
  *
+ * <p>Each signer instance supports the algorithm of its private key.
+ *
  * @author Robert Stupp
  * @version 2026-12-09
  */
@@ -181,6 +183,15 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 	public MLDSASigner(final MLDSAKey privateKey, final Set<JWSSignerOption> opts)
 		throws JOSEException {
 
+		super(resolveSigningAlgorithm(privateKey));
+		this.privateKey = privateKey;
+		this.opts = opts != null ? opts : Collections.<JWSSignerOption>emptySet();
+	}
+
+
+	private static JWSAlgorithm resolveSigningAlgorithm(final MLDSAKey privateKey)
+		throws JOSEException {
+
 		if (privateKey == null) {
 			throw new IllegalArgumentException("The ML-DSA private key must not be null");
 		}
@@ -189,8 +200,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 			throw new JOSEException("The MLDSAKey doesn't contain a private part");
 		}
 
-		this.privateKey = privateKey;
-		this.opts = opts != null ? opts : Collections.<JWSSignerOption>emptySet();
+		return (JWSAlgorithm)privateKey.getAlgorithm();
 	}
 
 
@@ -248,7 +258,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 
 		final JWSAlgorithm alg = header.getAlgorithm();
 
-		if (! supportedJWSAlgorithms().contains(alg)) {
+		if (! SUPPORTED_ALGORITHMS.contains(alg)) {
 			throw new JOSEException(
 				AlgorithmSupportMessage.unsupportedJWSAlgorithm(alg, supportedJWSAlgorithms()));
 		}

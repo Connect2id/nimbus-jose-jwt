@@ -44,7 +44,7 @@ import java.util.Set;
  * that implements the requested signature algorithm.
  *
  * @author Vladimir Dzhuvinov
- * @version 2026-12-02
+ * @version 2026-12-09
  */
 @ThreadSafe
 public class DefaultJWSVerifierFactory implements JWSVerifierFactory {
@@ -125,9 +125,11 @@ public class DefaultJWSVerifierFactory implements JWSVerifierFactory {
 
 		} else if (MLDSAVerifier.SUPPORTED_ALGORITHMS.contains(header.getAlgorithm())) {
 
-                        PublicKey publicKey = (PublicKey)key;
+			if (!(key instanceof PublicKey)) {
+				throw new KeyTypeException(PublicKey.class);
+			}
 
-                        verifier = new MLDSAVerifier(publicKey);
+			verifier = new MLDSAVerifier((PublicKey)key);
 
 		} else if (JWSAlgorithm.Family.ED.contains(header.getAlgorithm())) {
 

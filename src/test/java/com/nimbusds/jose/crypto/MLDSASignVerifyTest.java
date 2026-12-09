@@ -312,8 +312,8 @@ public class MLDSASignVerifyTest extends TestCase {
 			MLDSATestSupport.publicJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic()),
 			Collections.singleton("custom"));
 
-		assertEquals(new HashSet<JWSAlgorithm>(MLDSATestSupport.ALGORITHMS), signer.supportedJWSAlgorithms());
-		assertEquals(new HashSet<JWSAlgorithm>(MLDSATestSupport.ALGORITHMS), verifier.supportedJWSAlgorithms());
+		assertEquals(Collections.singleton(JWSAlgorithm.ML_DSA_65), signer.supportedJWSAlgorithms());
+		assertEquals(Collections.singleton(JWSAlgorithm.ML_DSA_65), verifier.supportedJWSAlgorithms());
 		assertEquals(Collections.singleton(HeaderParameterNames.BASE64_URL_ENCODE_PAYLOAD), verifier.getProcessedCriticalHeaderParams());
 		assertEquals(Collections.singleton("custom"), verifier.getDeferredCriticalHeaderParams());
 	}

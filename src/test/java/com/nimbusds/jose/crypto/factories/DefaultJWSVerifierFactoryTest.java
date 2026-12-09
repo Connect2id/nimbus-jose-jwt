@@ -26,6 +26,7 @@ import com.nimbusds.jose.jca.JCAAware;
 import com.nimbusds.jose.jca.JCAContext;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import com.nimbusds.jose.proc.JWSVerifierFactory;
+import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.ByteUtils;
 import junit.framework.TestCase;
 
@@ -138,5 +139,22 @@ public class DefaultJWSVerifierFactoryTest extends TestCase {
 		assertTrue(verifier instanceof MLDSAVerifier);
 		assertEquals("BC", verifier.getJCAContext().getProvider().getName());
 		assertTrue(jwsObject.verify(verifier));
+	}
+
+
+	public void testRejectsMismatchedMLDSAVerifierAlgorithm()
+		throws Exception {
+
+		DefaultJWSVerifierFactory factory = new DefaultJWSVerifierFactory();
+		java.security.PublicKey key = MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65).getPublic();
+		JWSHeader header = new JWSHeader(JWSAlgorithm.ML_DSA_44);
+		JWSVerifier verifier = factory.createJWSVerifier(header, key);
+		try {
+			verifier.verify(header, new byte[0], Base64URL.encode(new byte[0]));
+			fail("Expected the verifier to reject a mismatched ML-DSA algorithm");
+		} catch (JOSEException e) {
+			assertTrue(e.getMessage().contains(JWSAlgorithm.ML_DSA_44.getName()));
+			assertTrue(e.getMessage().contains(JWSAlgorithm.ML_DSA_65.getName()));
+		}
 	}
 }

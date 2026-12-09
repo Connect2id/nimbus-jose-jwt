@@ -1,23 +1,24 @@
 package com.nimbusds.jose.crypto.factories;
 
-import java.security.SecureRandom;
-import java.text.ParseException;
-import java.util.Arrays;
-
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
-
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.JWSObject.State;
 import com.nimbusds.jose.crypto.*;
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
 import com.nimbusds.jose.jca.JCAAware;
-import com.nimbusds.jose.jwk.*;
-import com.nimbusds.jose.jwk.gen.OctetKeyPairGenerator;
+import com.nimbusds.jose.jwk.JWK;
+import com.nimbusds.jose.jwk.JWKException;
+import com.nimbusds.jose.jwk.MLDSAKey;
+import com.nimbusds.jose.jwk.OctetSequenceKey;
 import com.nimbusds.jose.produce.JWSSignerFactory;
 import com.nimbusds.jose.util.ByteUtils;
-
 import junit.framework.TestCase;
+
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import java.security.SecureRandom;
+import java.text.ParseException;
+import java.util.Arrays;
+
 
 /**
  * Test the default implementation of the JWS Signer Factory against
@@ -243,6 +244,18 @@ public class DefaultJWSSignerFactoryTest extends TestCase {
 
 			JWSObject jwsObject2 = testSignerNoAlg(key, alg, MLDSASigner.class);
 			assertTrue(jwsObject2.verify(new MLDSAVerifier(key.toAlgorithmKeyPair().toMLDSAKey().toPublicJWK())));
+		}
+	}
+
+	public void testRejectsMismatchedMLDSASignerAlgorithm()
+		throws Exception {
+
+		MLDSAKey key = MLDSATestSupport.privateJWK(MLDSATestSupport.generateKeyPair(JWSAlgorithm.ML_DSA_65));
+		try {
+			factory.createJWSSigner(key, JWSAlgorithm.ML_DSA_44);
+			fail("Expected the factory to reject a mismatched ML-DSA algorithm");
+		} catch (JOSEException e) {
+			assertEquals("Unsupported JWK type, JWK curve and / or JWS algorithm", e.getMessage());
 		}
 	}
 

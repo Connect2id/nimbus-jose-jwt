@@ -37,7 +37,7 @@ import java.util.Set;
  *     <li>{@link com.nimbusds.jose.JWSAlgorithm#ML_DSA_87}
  * </ul>
  *
- * @version 2026-05-04
+ * @version 2026-12-09
  */
 public abstract class MLDSAProvider extends BaseJWSProvider {
 
@@ -63,5 +63,21 @@ public abstract class MLDSAProvider extends BaseJWSProvider {
 	protected MLDSAProvider() {
 
 		super(SUPPORTED_ALGORITHMS);
+	}
+
+
+	/**
+	 * Creates a provider for a single ML-DSA parameter set.
+	 *
+	 * @param alg The supported ML-DSA JWS algorithm.
+	 *
+	 * @throws IllegalArgumentException If the algorithm is unsupported.
+	 */
+	protected MLDSAProvider(final JWSAlgorithm alg) {
+
+		super(Collections.singleton(alg));
+		if (! SUPPORTED_ALGORITHMS.contains(alg)) {
+			throw new IllegalArgumentException("Unsupported ML-DSA algorithm: " + alg);
+		}
 	}
 }
