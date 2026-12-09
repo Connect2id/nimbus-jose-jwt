@@ -771,7 +771,7 @@ public class RSA1_5Test extends TestCase {
 			jweObject.decrypt(decrypter);
 			fail();
 		} catch (JOSEException e) {
-			assertEquals("AES/GCM/NoPadding decryption failed: Tag mismatch!", e.getMessage());
+			assertEquals("AES/GCM/NoPadding decryption failed: Tag mismatch", e.getMessage());
 			assertNull(decrypter.getCEKDecryptionException());
 		}
 	}
@@ -807,7 +807,7 @@ public class RSA1_5Test extends TestCase {
 			jweObject.decrypt(decrypter);
 			fail();
 		} catch (JOSEException e) {
-			assertEquals("AES/GCM/NoPadding decryption failed: Tag mismatch!", e.getMessage());
+			assertEquals("AES/GCM/NoPadding decryption failed: Tag mismatch", e.getMessage());
 			assertNull(decrypter.getCEKDecryptionException());
 		}
 	}

@@ -292,7 +292,7 @@ public class DefaultJOSEProcessorTest extends TestCase {
 			processor.process(jweObject.serialize(), null);
 			fail();
 		} catch (BadJWEException e) {
-			assertEquals("JWE object rejected: AES/GCM/NoPadding decryption failed: Tag mismatch!", e.getMessage());
+			assertEquals("JWE object rejected: AES/GCM/NoPadding decryption failed: Tag mismatch", e.getMessage());
 		}
 
 		Security.removeProvider(BouncyCastleProviderSingleton.getInstance().getName());
