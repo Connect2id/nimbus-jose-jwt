@@ -98,7 +98,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 	public MLDSASigner(final PrivateKey privateKey)
 		throws JOSEException {
 
-		this(privateKey, Collections.<JWSSignerOption>emptySet());
+		this(privateKey, Collections.emptySet());
 	}
 
 
@@ -133,7 +133,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 	public MLDSASigner(final PrivateKey privateKey, final PublicKey publicKey)
 		throws JOSEException {
 
-		this(privateKey, publicKey, Collections.<JWSSignerOption>emptySet());
+		this(privateKey, publicKey, Collections.emptySet());
 	}
 
 
@@ -167,7 +167,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 	public MLDSASigner(final MLDSAKey privateKey)
 		throws JOSEException {
 
-		this(privateKey, Collections.<JWSSignerOption>emptySet());
+		this(privateKey, Collections.emptySet());
 	}
 
 
@@ -185,7 +185,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 
 		super(resolveSigningAlgorithm(privateKey));
 		this.privateKey = privateKey;
-		this.opts = opts != null ? opts : Collections.<JWSSignerOption>emptySet();
+		this.opts = opts != null ? opts : Collections.emptySet();
 	}
 
 
