@@ -32,6 +32,7 @@ import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.crypto.factories.DefaultJWSSignerFactory;
 import com.nimbusds.jose.crypto.factories.DefaultJWSVerifierFactory;
 import com.nimbusds.jose.crypto.opts.UserAuthenticationRequired;
+import com.nimbusds.jose.jwk.KeyOperation;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import com.nimbusds.jose.util.Base64;
@@ -163,9 +164,9 @@ public class MLDSASignVerifyTest extends TestCase {
 		assertNotNull(signer.getPrivateKey());
 		assertEquals(JWSAlgorithm.ML_DSA_65, signer.getPrivateKey().getAlgorithm());
 		assertEquals(KeyUse.SIGNATURE, signer.getPrivateKey().getKeyUse());
-		assertEquals(MLDSAKey.KEY_OPS_SIGN, signer.getPrivateKey().getKeyOperations());
+		assertEquals(Collections.singleton(KeyOperation.SIGN), signer.getPrivateKey().getKeyOperations());
 		assertEquals(KeyUse.SIGNATURE, verifier.getPublicKey().getKeyUse());
-		assertEquals(MLDSAKey.KEY_OPS_VERIFY, verifier.getPublicKey().getKeyOperations());
+		assertEquals(Collections.singleton(KeyOperation.VERIFY), verifier.getPublicKey().getKeyOperations());
 
 		JWSObject jwsObject = new JWSObject(new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65).build(), new Payload("private-only"));
 		jwsObject.sign(signer);

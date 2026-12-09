@@ -29,6 +29,7 @@ import com.nimbusds.jose.crypto.impl.AlgorithmSupportMessage;
 import com.nimbusds.jose.crypto.impl.CriticalHeaderParamsDeferral;
 import com.nimbusds.jose.crypto.impl.MLDSA;
 import com.nimbusds.jose.crypto.impl.MLDSAProvider;
+import com.nimbusds.jose.jwk.KeyOperation;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import com.nimbusds.jose.util.Base64URL;
@@ -38,6 +39,7 @@ import java.security.InvalidKeyException;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.security.SignatureException;
+import java.util.Collections;
 import java.util.Set;
 
 
@@ -218,7 +220,7 @@ public class MLDSAVerifier extends MLDSAProvider implements JWSVerifier, Critica
 		try {
 			return new MLDSAKey.Builder(publicKey)
 				.keyUse(KeyUse.SIGNATURE)
-				.keyOperations(MLDSAKey.KEY_OPS_VERIFY)
+				.keyOperations(Collections.singleton(KeyOperation.VERIFY))
 				.build();
 		} catch (IllegalArgumentException e) {
 			throw new JOSEException("Invalid ML-DSA public key: " + e.getMessage(), e);

@@ -19,6 +19,7 @@ package com.nimbusds.jose;
 
 
 import com.nimbusds.jose.crypto.bc.BouncyCastleProviderSingleton;
+import com.nimbusds.jose.jwk.KeyOperation;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.MLDSAKey;
 import org.bouncycastle.asn1.x500.X500Name;
@@ -77,7 +78,7 @@ public final class MLDSATestSupport {
 		return new MLDSAKey.Builder(publicKey)
 			.privateKey(privateKey)
 			.keyUse(KeyUse.SIGNATURE)
-			.keyOperations(MLDSAKey.KEY_OPS_SIGN)
+			.keyOperations(Collections.singleton(KeyOperation.SIGN))
 			.build();
 	}
 
@@ -86,7 +87,7 @@ public final class MLDSATestSupport {
 
 		return new MLDSAKey.Builder(publicKey)
 			.keyUse(KeyUse.SIGNATURE)
-			.keyOperations(MLDSAKey.KEY_OPS_VERIFY)
+			.keyOperations(Collections.singleton(KeyOperation.VERIFY))
 			.build();
 	}
 

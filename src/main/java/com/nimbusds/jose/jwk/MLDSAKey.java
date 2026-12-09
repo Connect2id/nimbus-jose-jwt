@@ -115,18 +115,6 @@ public final class MLDSAKey extends AlgorithmKeyPair {
 	private static final long serialVersionUID = 1L;
 
 
-	/**
-	 * The key operations for private signing keys.
-	 */
-	public static final Set<KeyOperation> KEY_OPS_SIGN = Collections.singleton(KeyOperation.SIGN);
-
-
-	/**
-	 * The key operations for public verification keys.
-	 */
-	public static final Set<KeyOperation> KEY_OPS_VERIFY = Collections.singleton(KeyOperation.VERIFY);
-
-
 	static final String PUBLIC_KEY_PARAMETER = JWKParameterNames.AKP_PUBLIC_KEY;
 	static final String PRIVATE_KEY_PARAMETER = JWKParameterNames.AKP_PRIVATE_KEY;
 	private static final int SEED_LENGTH = 32;
