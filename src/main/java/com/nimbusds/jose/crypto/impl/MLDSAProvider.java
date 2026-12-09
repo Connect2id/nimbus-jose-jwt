@@ -57,16 +57,7 @@ public abstract class MLDSAProvider extends BaseJWSProvider {
 	}
 
 
-	/**
-	 * Creates a new ML-DSA provider.
-	 */
-	protected MLDSAProvider() {
-
-		super(SUPPORTED_ALGORITHMS);
-	}
-
-
-	/**
+        /**
 	 * Creates a provider for a single ML-DSA parameter set.
 	 *
 	 * @param alg The supported ML-DSA JWS algorithm.
