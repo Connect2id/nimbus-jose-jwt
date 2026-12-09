@@ -40,7 +40,6 @@ import org.bouncycastle.jcajce.interfaces.MLDSAPrivateKey;
 
 import java.security.KeyFactory;
 import java.security.InvalidKeyException;
-import java.security.KeyPair;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.Provider;
@@ -80,21 +79,6 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 
 
 	private final Set<JWSSignerOption> opts;
-
-
-	/**
-	 * Creates a new ML-DSA signer.
-	 *
-	 * @param keyPair The ML-DSA key pair. Must not be {@code null}.
-	 * @param opts    The signing options, empty or {@code null} if none.
-	 *
-	 * @throws JOSEException If the key pair is invalid.
-	 */
-	public MLDSASigner(final KeyPair keyPair, final Set<JWSSignerOption> opts)
-		throws JOSEException {
-
-		this(keyPair.getPrivate(), keyPair.getPublic(), opts);
-	}
 
 
 	/**
