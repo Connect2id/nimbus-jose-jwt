@@ -61,7 +61,7 @@ public class MLDSA {
 		try {
 			return Signature.getInstance(alg.getName(), jcaProvider);
 		} catch (NoSuchAlgorithmException e) {
-			throw new JOSEException(e.getMessage(), e);
+			throw new JOSEException("Unsupported ML-DSA algorithm: " + e.getMessage(), e);
 		}
 	}
 

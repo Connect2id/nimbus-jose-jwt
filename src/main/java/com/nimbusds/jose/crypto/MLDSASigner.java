@@ -308,7 +308,7 @@ public class MLDSASigner extends MLDSAProvider implements JWSSigner {
 			jwsInput.apply(signer);
 			return Base64URL.encode(signer.sign());
 		} catch (SignatureException e) {
-			throw new JOSEException(e.getMessage(), e);
+			throw new JOSEException("ML-DSA signature exception: " + e.getMessage(), e);
 		}
 	}
 
