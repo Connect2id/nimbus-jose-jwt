@@ -31,7 +31,9 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.jwt.util.DateUtils;
 import junit.framework.TestCase;
+import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.edec.EdECObjectIdentifiers;
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.Extension;
@@ -63,7 +65,6 @@ import java.security.spec.X509EncodedKeySpec;
 import java.text.ParseException;
 import java.util.Collections;
 import java.util.Date;
-import java.util.Map;
 
 import static org.junit.Assert.assertArrayEquals;
 
@@ -72,7 +73,7 @@ import static org.junit.Assert.assertArrayEquals;
  * Tests the base JWK class.
  *
  * @author Vladimir Dzhuvinov
- * @version 2026-12-07
+ * @version 2026-12-09
  */
 public class JWKTest extends TestCase {
 	
@@ -593,6 +594,51 @@ public class JWKTest extends TestCase {
 		ECKey ecKey = (ECKey) JWK.parseFromPEMEncodedObjects(SamplePEMEncodedObjects.EC_CERT_PEM + "\r\n" + SamplePEMEncodedObjects.EC_PRIVATE_KEY_PEM);
 		assertEquals(KeyType.EC, ecKey.getKeyType());
 		assertTrue(ecKey.isPrivate());
+	}
+
+	public void testParsePemOctetKeyPairs() throws Exception {
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		KeyPair signer = KeyPairGenerator.getInstance("Ed25519", provider).generateKeyPair();
+		for (Curve curve : OctetKeyPair.SUPPORTED_CURVES) {
+			KeyPair keyPair = KeyPairGenerator.getInstance(curve.getName(), provider).generateKeyPair();
+			SubjectPublicKeyInfo spki = SubjectPublicKeyInfo.getInstance(keyPair.getPublic().getEncoded());
+			PrivateKeyInfo pki = PrivateKeyInfo.getInstance(keyPair.getPrivate().getEncoded());
+			PrivateKeyInfo privateOnly = new PrivateKeyInfo(pki.getPrivateKeyAlgorithm(), pki.parsePrivateKey());
+			String publicPEM = MLDSATestSupport.toPEM(keyPair.getPublic());
+			String privatePEM = MLDSATestSupport.toPEM(privateOnly);
+			String certPEM = MLDSATestSupport.toPEM(mixedCertificate(keyPair.getPublic(), signer.getPrivate(), "Ed25519"));
+
+			KeyPair parsedPair = PEMEncodedKeyParser.parseKeys(privatePEM).get(0);
+			assertArrayEquals(keyPair.getPublic().getEncoded(), parsedPair.getPublic().getEncoded());
+			assertNotNull(parsedPair.getPrivate());
+
+			OctetKeyPair publicJWK = JWK.parseFromPEMEncodedObjects(publicPEM).toOctetKeyPair();
+			assertEquals(curve, publicJWK.getCurve());
+			assertArrayEquals(spki.getPublicKeyData().getOctets(), publicJWK.getDecodedX());
+			assertFalse(publicJWK.isPrivate());
+			assertEquals(publicJWK, JWK.parseFromPEMEncodedObjects(certPEM));
+
+			OctetKeyPair privateJWK = JWK.parseFromPEMEncodedObjects(privatePEM).toOctetKeyPair();
+			assertEquals(publicJWK, privateJWK.toPublicJWK());
+			assertArrayEquals(ASN1OctetString.getInstance(pki.parsePrivateKey()).getOctets(), privateJWK.getDecodedD());
+			assertEquals(privateJWK, JWK.parseFromPEMEncodedObjects(MLDSATestSupport.toPEM(keyPair.getPrivate())));
+			assertEquals(privateJWK, JWK.parseFromPEMEncodedObjects(publicPEM + privatePEM));
+			assertEquals(privateJWK, JWK.parseFromPEMEncodedObjects(privatePEM + publicPEM));
+			assertEquals(privateJWK, JWK.parseFromPEMEncodedObjects(certPEM + privatePEM));
+		}
+	}
+
+	public void testParsePemRejectsMismatchedOctetKeyPair() throws Exception {
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		KeyPairGenerator generator = KeyPairGenerator.getInstance("Ed25519", provider);
+		String publicPEM = MLDSATestSupport.toPEM(generator.generateKeyPair().getPublic());
+		String privatePEM = MLDSATestSupport.toPEM(generator.generateKeyPair().getPrivate());
+		try {
+			JWK.parseFromPEMEncodedObjects(publicPEM + privatePEM);
+			fail("Expected mismatched OKP keys to be rejected");
+		} catch (JOSEException e) {
+			assertEquals("PEM-encoded OKP public and private keys do not match", e.getMessage());
+		}
 	}
 
 	public void testParsePemMLDSAPublicKey() throws Exception {

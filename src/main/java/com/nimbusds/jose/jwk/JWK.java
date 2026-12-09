@@ -1024,8 +1024,8 @@ public abstract class JWK implements Serializable {
 	}
 
 	/**
-	 * Parses an RSA, EC, or ML-DSA JWK from the specified string of one or
-	 * more PEM-encoded object(s):
+	 * Parses an RSA, EC, ML-DSA, or OKP JWK from the specified string of one
+	 * or more PEM-encoded object(s):
 	 *
 	 * <ul>
 	 *     <li>X.509 certificate (PEM header: BEGIN CERTIFICATE)
@@ -1036,13 +1036,16 @@ public abstract class JWK implements Serializable {
 	 *     <li>matching pair of the above
 	 * </ul>
 	 *
-	 * <p>Requires BouncyCastle.
+	 * <p>Supports Ed25519, Ed448, X25519, and X448 OKP keys. A PKCS#8
+	 * private key is sufficient to construct the corresponding OKP JWK.
+	 *
+	 * <p>Requires Bouncy Castle.
 	 *
 	 * @param pemEncodedObjects The string of PEM-encoded object(s).
 	 *
-	 * @return The public / (private) RSA, EC, or ML-DSA JWK.
+	 * @return The public or private RSA, EC, ML-DSA, or OKP JWK.
 	 *
-	 * @throws JOSEException If RSA, EC, or ML-DSA key parsing failed.
+	 * @throws JOSEException If key parsing failed.
 	 */
 	public static JWK parseFromPEMEncodedObjects(final String pemEncodedObjects)
 		throws JOSEException {
@@ -1058,7 +1061,6 @@ public abstract class JWK implements Serializable {
 		final PrivateKey privateKey = pair.getPrivate();
 		
 		if (publicKey == null) {
-			// For EC keys, for RSA and ML-DSA the public can be reconstructed
 			throw new JOSEException("Missing PEM-encoded public key to construct JWK");
 		}
 
@@ -1095,6 +1097,11 @@ public abstract class JWK implements Serializable {
 		MLDSAKey mldsaJWK = MLDSAKey.fromKeysIfMLDSA(publicKey, privateKey);
 		if (mldsaJWK != null) {
 			return mldsaJWK;
+		}
+
+		final OctetKeyPair okpJWK = PEMEncodedKeyParser.toOctetKeyPair(pair);
+		if (okpJWK != null) {
+			return okpJWK;
 		}
 
 		throw new JOSEException("Unsupported algorithm of PEM-encoded key: " + publicKey.getAlgorithm());
