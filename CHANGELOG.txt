@@ -1877,6 +1877,8 @@ version 9.40 (2024-06-06)
       longer available on newer JDKs.
     * Updates to BouncyCastle 1.87
 
-10.11.1 (2026-12-02)
+10.11.1 (2026-12-10)
     * Updates DefaultJWTClaimsVerifier to reject null values for required JWT
       claims (iss #650).
+    * Updates DefaultResourceRetriever to check the HTTP status before reading
+      the body (iss #651).

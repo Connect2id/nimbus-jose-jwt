@@ -289,6 +289,39 @@ public class DefaultResourceRetrieverTest {
 
 
 	@Test
+	public void testRejectsNonSuccessBeforeReadingBody() throws IOException {
+
+		onRequest()
+			.havingPathEqualTo("/c2id/jwks.json")
+			.respond()
+			.withStatus(300)
+			.withBody("Multiple choices");
+
+		DefaultResourceRetriever retriever = new DefaultResourceRetriever(0, 0, 1, false);
+		URL url = new URL("http://localhost:" + port() + "/c2id/jwks.json");
+
+		IOException failure = assertThrows(IOException.class, () -> retriever.retrieveResource(url));
+		assertTrue(failure.getMessage().startsWith("HTTP 300:"));
+	}
+
+
+	@Test
+	public void testReportsServerErrorStatus() throws IOException {
+
+		onRequest()
+			.havingPathEqualTo("/c2id/jwks.json")
+			.respond()
+			.withStatus(503);
+
+		DefaultResourceRetriever retriever = new DefaultResourceRetriever();
+		URL url = new URL("http://localhost:" + port() + "/c2id/jwks.json");
+
+		IOException failure = assertThrows(IOException.class, () -> retriever.retrieveResource(url));
+		assertTrue(failure.getMessage().startsWith("HTTP 503:"));
+	}
+
+
+	@Test
 	public void testConnectTimeout()
 			throws Exception {
 
