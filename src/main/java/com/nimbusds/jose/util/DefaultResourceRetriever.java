@@ -18,6 +18,7 @@
 package com.nimbusds.jose.util;
 
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -41,7 +42,7 @@ import net.jcip.annotations.ThreadSafe;
  * @author Vladimir Dzhuvinov
  * @author Artun Subasi
  * @author Imre Paladji
- * @version 2022-04-07
+ * @version 2026-12-10
  */
 @ThreadSafe
 public class DefaultResourceRetriever extends AbstractRestrictedResourceRetriever implements RestrictedResourceRetriever {
@@ -240,6 +241,7 @@ public class DefaultResourceRetriever extends AbstractRestrictedResourceRetrieve
 	public Resource retrieveResource(final URL url)
 		throws IOException {
 
+		final boolean disconnect = disconnectAfterUse;
 		URLConnection con = null;
 		try {
 			if ("file".equals(url.getProtocol())) {
@@ -265,21 +267,36 @@ public class DefaultResourceRetriever extends AbstractRestrictedResourceRetrieve
 				}
 			}
 
+			if (con instanceof HttpURLConnection) {
+				HttpURLConnection httpCon = (HttpURLConnection) con;
+				final int statusCode = httpCon.getResponseCode();
+
+				if (statusCode < 200 || statusCode > 299) {
+					// Preserve HttpURLConnection's exception for missing resources.
+					final IOException failure = statusCode == HttpURLConnection.HTTP_NOT_FOUND
+						|| statusCode == HttpURLConnection.HTTP_GONE
+						? new FileNotFoundException(httpCon.getURL().toString())
+						: new IOException("HTTP " + statusCode + ": " + httpCon.getResponseMessage());
+
+					if (!disconnect) {
+						try {
+							final InputStream responseStream = statusCode >= 400
+								? httpCon.getErrorStream()
+								: httpCon.getInputStream();
+							if (responseStream != null) {
+								responseStream.close();
+							}
+						} catch (IOException e) {
+							failure.addSuppressed(e);
+						}
+					}
+					throw failure;
+				}
+			}
+
 			final String content;
 			try (InputStream inputStream = getInputStream(con, getSizeLimit())) {
 				content = IOUtils.readInputStreamToString(inputStream, StandardCharset.UTF_8);
-			}
-
-			if (con instanceof HttpURLConnection) {
-				// Check HTTP code + message
-				HttpURLConnection httpCon = (HttpURLConnection) con;
-				final int statusCode = httpCon.getResponseCode();
-				final String statusMessage = httpCon.getResponseMessage();
-				
-				// Ensure 2xx status code
-				if (statusCode > 299 || statusCode < 200) {
-					throw new IOException("HTTP " + statusCode + ": " + statusMessage);
-				}
 			}
 			
 			String contentType = con instanceof HttpURLConnection ? con.getContentType() : null;
@@ -295,7 +312,7 @@ public class DefaultResourceRetriever extends AbstractRestrictedResourceRetrieve
 			throw new IOException("Couldn't open URL connection: " + e.getMessage(), e);
 			
 		} finally {
-			if (disconnectAfterUse && con instanceof HttpURLConnection) {
+			if (disconnect && con instanceof HttpURLConnection) {
 				((HttpURLConnection) con).disconnect();
 			}
 		}
