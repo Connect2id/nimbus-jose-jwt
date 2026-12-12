@@ -40,16 +40,6 @@ import java.util.*;
  * the key, unless the application uses other means or convention to determine
  * the algorithm used.
  *
- * <p>Example JSON object representation of an octet sequence JWK:
- *
- * <pre>
- * {
- *   "kty" : "oct",
- *   "alg" : "A128KW",
- *   "k"   : "GawgguFyGrWKav7AX4VKUg"
- * }
- * </pre>
- *
  * <p>Use the builder to create a new octet JWK:
  *
  * <pre>

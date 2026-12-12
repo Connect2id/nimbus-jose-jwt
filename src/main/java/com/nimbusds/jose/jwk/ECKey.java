@@ -63,33 +63,6 @@ import java.util.*;
  *     <li>{@link java.security.KeyPair}
  * </ul>
  *
- * <p>Example JSON object representation of a public EC JWK:
- * 
- * <pre>
- * {
- *   "kty" : "EC",
- *   "crv" : "P-256",
- *   "x"   : "MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4",
- *   "y"   : "4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM",
- *   "use" : "enc",
- *   "kid" : "1"
- * }
- * </pre>
- *
- * <p>Example JSON object representation of a private EC JWK:
- *
- * <pre>
- * {
- *   "kty" : "EC",
- *   "crv" : "P-256",
- *   "x"   : "MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4",
- *   "y"   : "4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM",
- *   "d"   : "870MB6gfuTJ4HtUnUvYMyJpr5eUZNP4Bk43bVdj3eAE",
- *   "use" : "enc",
- *   "kid" : "1"
- * }
- * </pre>
- *
  * <p>Use the builder to create a new EC JWK:
  *
  * <pre>
