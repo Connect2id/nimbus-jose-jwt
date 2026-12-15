@@ -1886,6 +1886,8 @@ version 9.40 (2024-06-06)
 11.0 (2026-12-xx)
     * Raises the library's Java baseline from Java 7 to Java 8.
     * Requires JDK 25 or later to build the library.
+    * Makes Maven builds reproducible for the library, sources and Javadoc
+      JARs by using a fixed build timestamp and running Maven in UTC.
     * Adds support for the ML-DSA JWS algorithms ML-DSA-44, ML-DSA-65 and
       ML-DSA-87 with MLDSASigner, MLDSAVerifier, MLDSAKey and
       MLDSAKeyGenerator. Each signer and verifier reports the algorithm
