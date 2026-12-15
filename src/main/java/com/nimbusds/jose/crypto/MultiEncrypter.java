@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -32,6 +32,7 @@ import net.jcip.annotations.ThreadSafe;
 import javax.crypto.SecretKey;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 
 /**
@@ -85,7 +86,7 @@ import java.util.Map;
  *
  * @author Egor Puzanov
  * @author Vladimir Dzhuvinov
- * @version 2024-04-20
+ * @version 2026-12-15
  */
 @ThreadSafe
 public class MultiEncrypter extends MultiCryptoProvider implements JWEEncrypter {
@@ -222,16 +223,14 @@ public class MultiEncrypter extends MultiCryptoProvider implements JWEEncrypter 
 		final EncryptionMethod enc = header.getEncryptionMethod();
 		final SecretKey cek = getCEK(enc);
 
-		JWECryptoParts jweParts;
-		JWEEncrypter encrypter;
-		JWEHeader recipientHeader = null;
 		Base64URL encryptedKey = null;
 		Base64URL cipherText = null;
 		Base64URL iv = null;
 		Base64URL tag = null;
-		JWEAlgorithm alg;
-		Payload payload = new Payload(clearText);
+		byte[] payload = Objects.requireNonNull(clearText, "The byte array must not be null");
 		List<Object> recipients = JSONArrayUtils.newJSONArray();
+		Map<String, Object> sharedHeaderParams = header.toJSONObject();
+		boolean singleRecipient = keys.size() == 1;
 
 		for (JWK key : keys.getKeys()) {
 			KeyType kty = key.getKeyType();
@@ -241,32 +240,46 @@ public class MultiEncrypter extends MultiCryptoProvider implements JWEEncrypter 
 			UnprotectedHeader.Builder unprotected = new UnprotectedHeader.Builder();
 			for (String param : RECIPIENT_HEADER_PARAMS) {
 				if (keyMap.containsKey(param)) {
-					unprotected.param(param, keyMap.get(param));
+					Object value = keyMap.get(param);
+					if (!singleRecipient || !Objects.equals(value, sharedHeaderParams.get(param))) {
+						unprotected.param(param, value);
+					}
 				}
 			}
 
 			// create recipients JWEObject, select encrypter and encrypt the payload.
+			final JWEHeader recipientHeader;
 			try {
 				recipientHeader = (JWEHeader) header.join(unprotected.build());
 			} catch (Exception e) {
 				throw new JOSEException(e.getMessage(), e);
 			}
-			alg = JWEHeaderValidation.getAlgorithmAndEnsureNotNull(recipientHeader);
+			JWEAlgorithm alg = JWEHeaderValidation.getAlgorithmAndEnsureNotNull(recipientHeader);
 
+			final JWECryptoParts jweParts;
 			if (KeyType.RSA.equals(kty) && RSAEncrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
-				encrypter = new RSAEncrypter(key.toRSAKey().toRSAPublicKey(), cek);
+				jweParts = new RSAEncrypter(key.toRSAKey().toRSAPublicKey(), cek)
+                                        .encrypt(recipientHeader, payload, aad);
 			} else if (KeyType.EC.equals(kty) && ECDHEncrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
-				encrypter = new ECDHEncrypter(key.toECKey().toECPublicKey(), cek);
+				jweParts = new ECDHEncrypter(key.toECKey().toECPublicKey(), cek)
+                                        .encrypt(recipientHeader, payload, aad, false);
 			} else if (KeyType.OCT.equals(kty) && AESEncrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
-				encrypter = new AESEncrypter(key.toOctetSequenceKey().toSecretKey("AES"), cek);
+				jweParts = new AESEncrypter(key.toOctetSequenceKey().toSecretKey("AES"), cek)
+                                        .encrypt(recipientHeader, payload, aad, false);
 			} else if (KeyType.OCT.equals(kty) && DirectEncrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
-				encrypter = new DirectEncrypter(key.toOctetSequenceKey().toSecretKey("AES"));
+				jweParts = new DirectEncrypter(key.toOctetSequenceKey().toSecretKey("AES"))
+                                        .encrypt(recipientHeader, payload, aad);
 			} else if (KeyType.OKP.equals(kty) && X25519Encrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
-				encrypter = new X25519Encrypter(key.toOctetKeyPair().toPublicJWK(), cek);
+				jweParts = new X25519Encrypter(key.toOctetKeyPair().toPublicJWK(), cek)
+                                        .encrypt(recipientHeader, payload, aad, false);
 			} else {
 				continue;
 			}
-			jweParts = encrypter.encrypt(recipientHeader, payload.toBytes(), aad);
+
+			// JWEObjectJSON extracts the recipient header from these parts.
+			if (singleRecipient) {
+				return jweParts;
+			}
 
 			// build recipients header object by removing protected header params from recipients JWEHeader
 			Map<String, Object> recipientHeaderMap = jweParts.getHeader().toJSONObject();
@@ -284,7 +297,7 @@ public class MultiEncrypter extends MultiCryptoProvider implements JWEEncrypter 
 
 			// update the iv, cipherText and tag parameters only after first round. Set payload to empty string.
 			if (recipients.size() == 1) {
-				payload = new Payload("");
+				payload = new byte[0];
 				encryptedKey = jweParts.getEncryptedKey();
 				iv = jweParts.getInitializationVector();
 				cipherText = jweParts.getCipherText();

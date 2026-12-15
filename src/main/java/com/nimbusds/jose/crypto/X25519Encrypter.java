@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -78,7 +78,7 @@ import net.jcip.annotations.ThreadSafe;
  *
  * @author Tim McLean
  * @author Egor Puzanov
- * @version 2023-03-26
+ * @version 2026-12-15
  */
 @ThreadSafe
 public class X25519Encrypter extends ECDHCryptoProvider implements JWEEncrypter {
@@ -178,6 +178,38 @@ public class X25519Encrypter extends ECDHCryptoProvider implements JWEEncrypter 
 	public JWECryptoParts encrypt(final JWEHeader header, final byte[] clearText, final byte[] aad)
 		throws JOSEException {
 
+		return encrypt(header, clearText, aad, true);
+	}
+
+
+	/**
+	 * Encrypts the plaintext using ECDH with an ephemeral X25519 key pair
+	 * and adds the ephemeral public key to the JWE header.
+	 *
+	 * <p>For JSON JWE, pass the AAD derived from the shared protected header
+	 * and set {@code updateAAD} to {@code false} to preserve it when
+	 * adding recipient header parameters.
+	 *
+	 * @param header    The JWE header. Must specify a supported algorithm
+	 *                  and encryption method. Must not be {@code null}.
+	 * @param clearText The plaintext to encrypt. Must not be {@code null}.
+	 * @param aad       The additional authenticated data (AAD), or
+	 *                  {@code null} to derive it from the resulting header.
+	 * @param updateAAD {@code true} to recompute the AAD from the resulting
+	 *                  header if the supplied AAD matches the original
+	 *                  header's Base64URL encoding. {@code false} to
+	 *                  preserve any supplied AAD.
+	 *
+	 * @return The resulting JWE crypto parts.
+	 *
+	 * @throws JOSEException If encryption fails.
+	 */
+	JWECryptoParts encrypt(final JWEHeader header,
+			       final byte[] clearText,
+			       final byte[] aad,
+			       final boolean updateAAD)
+		throws JOSEException {
+
 		// Generate ephemeral X25519 key pair
 		final byte[] ephemeralPrivateKeyBytes = X25519.generatePrivateKey();
 		final byte[] ephemeralPublicKeyBytes;
@@ -204,7 +236,7 @@ public class X25519Encrypter extends ECDHCryptoProvider implements JWEEncrypter 
 		SecretKey Z = ECDH.deriveSharedSecret(publicKey, ephemeralPrivateKey);
 
 		// for JWEObject we need update the AAD as well
-		final byte[] updatedAAD = Arrays.equals(AAD.compute(header), aad) ? AAD.compute(updatedHeader) : aad;
+		final byte[] updatedAAD = updateAAD && Arrays.equals(AAD.compute(header), aad) ? AAD.compute(updatedHeader) : aad;
 
 		return encryptWithZ(updatedHeader, Z, clearText, updatedAAD);
 	}

@@ -176,6 +176,21 @@ public class JWEObjectJSONTest {
 
 
 	@Test
+	public void testParseFlattenedRecipientHeader()
+		throws Exception {
+
+		Map<String, Object> json = JSONObjectUtils.parse(jweFlattenedJsonString);
+		json.put("header", json.remove("unprotected"));
+		JWEObjectJSON jwe = JWEObjectJSON.parse(json);
+
+		assertNull(jwe.getUnprotectedHeader());
+		UnprotectedHeader recipientHeader = jwe.getRecipients().get(0).getUnprotectedHeader();
+		assertEquals("AESRecipient", recipientHeader.getKeyID());
+		assertEquals(JWEAlgorithm.A128KW.getName(), recipientHeader.getParam("alg"));
+	}
+
+
+	@Test
 	public void testGetEncryptedKeyMethod()
 		throws Exception {
 

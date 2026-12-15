@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2023, Connect2id Ltd and contributors.
+ * Copyright 2012-2026, Connect2id Ltd and contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -39,7 +39,7 @@ import java.util.*;
  *
  * @author Egor Puzanov
  * @author Vladimir Dzhuvinov
- * @version 2024-04-20
+ * @version 2026-12-15
  */
 @ThreadSafe
 public class JWEObjectJSON extends JOSEObjectJSON {
@@ -553,7 +553,14 @@ public class JWEObjectJSON extends JOSEObjectJSON {
 		ensureEncryptedState();
 
 		try {
-			setPayload(new Payload(decrypter.decrypt(getHeader(),
+			JWEHeader decryptionHeader = getHeader();
+			if (unprotectedHeader != null) {
+				decryptionHeader = (JWEHeader) decryptionHeader.join(unprotectedHeader);
+			}
+			if (recipients.size() == 1 && recipients.get(0).getUnprotectedHeader() != null) {
+				decryptionHeader = (JWEHeader) decryptionHeader.join(recipients.get(0).getUnprotectedHeader());
+			}
+			setPayload(new Payload(decrypter.decrypt(decryptionHeader,
 					       getEncryptedKey(),
 					       getIV(),
 					       getCipherText(),
@@ -688,17 +695,17 @@ public class JWEObjectJSON extends JOSEObjectJSON {
 				throw new ParseException("The \"recipients\" member must be present in general JSON Serialization", 0);
 			}
 			for (Map<String, Object> recipientJSONObject: recipients) {
-				Recipient recipient = Recipient.parse(recipientJSONObject);
-				try {
-					HeaderValidation.ensureDisjoint(jweJoinedHeader, recipient.getUnprotectedHeader());
-				} catch (IllegalHeaderException e) {
-					throw new ParseException(e.getMessage(), 0);
-				}
-				recipientList.add(recipient);
+				recipientList.add(Recipient.parse(recipientJSONObject));
 			}
 		} else {
-			Base64URL encryptedKey = JSONObjectUtils.getBase64URL(jsonObject, "encrypted_key");
-			recipientList.add(new Recipient(null, encryptedKey));
+			recipientList.add(Recipient.parse(jsonObject));
+		}
+		for (Recipient recipient : recipientList) {
+			try {
+				HeaderValidation.ensureDisjoint(jweJoinedHeader, recipient.getUnprotectedHeader());
+			} catch (IllegalHeaderException e) {
+				throw new ParseException(e.getMessage(), 0);
+			}
 		}
 
 		return new JWEObjectJSON(jweHeader, cipherText, iv, authTag, recipientList, unprotected, aad == null ? null : aad.toString().getBytes(StandardCharsets.US_ASCII));

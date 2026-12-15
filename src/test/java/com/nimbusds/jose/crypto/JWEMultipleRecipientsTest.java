@@ -38,7 +38,7 @@ import java.util.logging.Logger;
  *
  * @author Egor Puzanov
  * @author Vladimir Dzhuvinov
- * @version 2023-09-13
+ * @version 2026-12-15
  */
 public class JWEMultipleRecipientsTest extends TestCase {
 
@@ -154,6 +154,74 @@ public class JWEMultipleRecipientsTest extends TestCase {
 			fail();
 		} catch (IllegalArgumentException e) {
 			assertEquals("The private key (JWK) must not be null", e.getMessage());
+		}
+	}
+
+
+	public void testSingleRecipient()
+		throws Exception {
+
+		final String plainText = "Hello world!";
+		final JWEAlgorithm alg = JWEAlgorithm.A128KW;
+		final EncryptionMethod enc = EncryptionMethod.A128GCM;
+		final JWK key = new OctetSequenceKeyGenerator(128)
+			.keyID("AESRecipient")
+			.algorithm(alg)
+			.generate();
+
+		for (JWEHeader header : Arrays.asList(new JWEHeader(enc), new JWEHeader(alg, enc))) {
+			JWEObjectJSON jwe = new JWEObjectJSON(header, new Payload(plainText));
+			jwe.encrypt(new MultiEncrypter(new JWKSet(key)));
+
+			assertEquals(1, jwe.getRecipients().size());
+			UnprotectedHeader recipientHeader = jwe.getRecipients().get(0).getUnprotectedHeader();
+			assertEquals(key.getKeyID(), recipientHeader.getKeyID());
+			assertEquals(header.getAlgorithm() == null ? alg.getName() : null, recipientHeader.getParam("alg"));
+			assertEquals(jwe.getRecipients().get(0).getEncryptedKey(), jwe.getEncryptedKey());
+
+			for (String json : Arrays.asList(jwe.serializeGeneral(), jwe.serializeFlattened())) {
+				JWEObjectJSON parsed = JWEObjectJSON.parse(json);
+				parsed.decrypt(new MultiDecrypter(key));
+				assertEquals(plainText, parsed.getPayload().toString());
+			}
+		}
+	}
+
+
+	public void testSingleRecipient_preservesAADWithGeneratedRecipientHeader()
+		throws Exception {
+
+		final String plainText = "Hello world!";
+		final JWEAlgorithm alg = JWEAlgorithm.A128GCMKW;
+		final JWK key = new OctetSequenceKeyGenerator(128).algorithm(alg).generate();
+		JWEHeader header = new JWEHeader(alg, EncryptionMethod.A128GCM);
+		JWEObjectJSON jwe = new JWEObjectJSON(header, new Payload(plainText));
+		jwe.encrypt(new MultiEncrypter(new JWKSet(key)));
+
+		UnprotectedHeader recipientHeader = jwe.getRecipients().get(0).getUnprotectedHeader();
+		assertNotNull(recipientHeader.getParam("iv"));
+		assertNotNull(recipientHeader.getParam("tag"));
+		for (String json : Arrays.asList(jwe.serializeGeneral(), jwe.serializeFlattened())) {
+			JWEObjectJSON parsed = JWEObjectJSON.parse(json);
+			parsed.decrypt(new MultiDecrypter(key));
+			assertEquals(plainText, parsed.getPayload().toString());
+		}
+	}
+
+
+	public void testSingleRecipient_direct()
+		throws Exception {
+
+		final String plainText = "Hello world!";
+		final JWK key = new OctetSequenceKeyGenerator(128).algorithm(JWEAlgorithm.DIR).generate();
+		JWEObjectJSON jwe = new JWEObjectJSON(new JWEHeader(EncryptionMethod.A128GCM), new Payload(plainText));
+		jwe.encrypt(new MultiEncrypter(new JWKSet(key)));
+
+		assertNull(jwe.getEncryptedKey());
+		for (String json : Arrays.asList(jwe.serializeGeneral(), jwe.serializeFlattened())) {
+			JWEObjectJSON parsed = JWEObjectJSON.parse(json);
+			parsed.decrypt(new MultiDecrypter(key));
+			assertEquals(plainText, parsed.getPayload().toString());
 		}
 	}
 

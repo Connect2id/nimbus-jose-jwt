@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2019, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -91,7 +91,7 @@ import net.jcip.annotations.ThreadSafe;
  * @author Vladimir Dzhuvinov
  * @author Fernando González Callejas
  * @author Egor Puzanov
- * @version 2023-05-17
+ * @version 2026-12-15
  */
 @ThreadSafe
 public class ECDHEncrypter extends ECDHCryptoProvider implements JWEEncrypter {
@@ -211,6 +211,38 @@ public class ECDHEncrypter extends ECDHCryptoProvider implements JWEEncrypter {
 	public JWECryptoParts encrypt(final JWEHeader header, final byte[] clearText, final byte[] aad)
 		throws JOSEException {
 
+		return encrypt(header, clearText, aad, true);
+	}
+
+
+	/**
+	 * Encrypts the plaintext using ECDH with an ephemeral EC key pair
+	 * and adds the ephemeral public key to the JWE header.
+	 *
+	 * <p>For JSON JWE, pass the AAD derived from the shared protected header
+	 * and set {@code updateAAD} to {@code false} to preserve it when
+	 * adding recipient header parameters.
+	 *
+	 * @param header    The JWE header. Must specify a supported algorithm
+	 *                  and encryption method. Must not be {@code null}.
+	 * @param clearText The plaintext to encrypt. Must not be {@code null}.
+	 * @param aad       The additional authenticated data (AAD), or
+	 *                  {@code null} to derive it from the resulting header.
+	 * @param updateAAD {@code true} to recompute the AAD from the resulting
+	 *                  header if the supplied AAD matches the original
+	 *                  header's Base64URL encoding. {@code false} to
+	 *                  preserve any supplied AAD.
+	 *
+	 * @return The resulting JWE crypto parts.
+	 *
+	 * @throws JOSEException If encryption fails.
+	 */
+	JWECryptoParts encrypt(final JWEHeader header,
+			       final byte[] clearText,
+			       final byte[] aad,
+			       final boolean updateAAD)
+		throws JOSEException {
+
 		// Generate ephemeral EC key pair on the same curve as the consumer's public key
 		KeyPair ephemeralKeyPair = generateEphemeralKeyPair(publicKey.getParams());
 		ECPublicKey ephemeralPublicKey = (ECPublicKey)ephemeralKeyPair.getPublic();
@@ -228,7 +260,7 @@ public class ECDHEncrypter extends ECDHCryptoProvider implements JWEEncrypter {
 			getJCAContext().getKeyEncryptionProvider());
 
 		// for JWEObject we need update the AAD as well
-		final byte[] updatedAAD = Arrays.equals(AAD.compute(header), aad) ? AAD.compute(updatedHeader) : aad;
+		final byte[] updatedAAD = updateAAD && Arrays.equals(AAD.compute(header), aad) ? AAD.compute(updatedHeader) : aad;
 
 		return encryptWithZ(updatedHeader, Z, clearText, updatedAAD);
 	}

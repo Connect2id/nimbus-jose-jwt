@@ -1949,3 +1949,7 @@ version 9.40 (2024-06-06)
     * Takes immutable snapshots of options passed to ECDSASigner,
       RSASSASigner and MLDSASigner, and of deferred critical header sets
       passed to verifiers and decrypters.
+    * Fixes single-recipient JWE JSON encryption and decryption. Preserves the
+      recipient header through encryption and uses it during decryption in both
+      general and flattened JSON serialization. Keeps the shared AAD intact
+      when encryption adds recipient header parameters (iss #551).
