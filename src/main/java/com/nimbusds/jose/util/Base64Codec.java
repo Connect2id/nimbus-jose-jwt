@@ -218,7 +218,9 @@ final class Base64Codec {
 	 * base64url.
 	 *
 	 * @param ascii An ASCII character.
-	 * @return A digit index i such that 0 <= i <= 63, or -1 if the input was not a digit.
+         *
+	 * @return A digit index {@code i} such that {@code 0 <= i <= 63}, or
+	 *         {@code -1} if the input was not a digit.
 	 */
 	static int decodeDigit(byte ascii) {
 
