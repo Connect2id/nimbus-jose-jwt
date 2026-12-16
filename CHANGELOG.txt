@@ -1912,6 +1912,8 @@ version 9.40 (2024-06-06)
       JWTClaimsSet.Builder.expirationInstant, notBeforeInstant and issueInstant
       methods.
     * Adds JSONObjectUtils.getEpochSecondAsInstant static method.
+    * Adds com.nimbusds.jwt.util.InstantUtils class with a fromEpochSeconds
+      method.
     * Overrides equals and hashCode in Payload.
     * Adds @FunctionalInterface to JWKSource, JWSKeySelector, and
       JWTClaimsSetVerifier.
