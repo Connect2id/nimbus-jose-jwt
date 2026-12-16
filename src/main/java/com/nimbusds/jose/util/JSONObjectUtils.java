@@ -24,11 +24,13 @@ import com.google.gson.Strictness;
 import com.google.gson.ToNumberPolicy;
 import com.google.gson.reflect.TypeToken;
 import com.nimbusds.jwt.util.DateUtils;
+import com.nimbusds.jwt.util.InstantUtils;
 
 import java.lang.reflect.Type;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.text.ParseException;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.*;
 
@@ -37,7 +39,7 @@ import java.util.*;
  * JSON object helper methods.
  *
  * @author Vladimir Dzhuvinov
- * @version 2026-03-01
+ * @version 2026-12-16
  */
 public class JSONObjectUtils {
 	
@@ -521,7 +523,8 @@ public class JSONObjectUtils {
 	 *
 	 * @return The JSON object member value, may be {@code null}.
 	 *
-	 * @throws ParseException If the value is not of the expected type.
+	 * @throws ParseException If the value is not of the expected type or is
+	 *                        outside the range of an Instant.
 	 */
 	public static Instant getEpochSecondAsInstant(final Map<String, Object> o, final String name)
 		throws ParseException {
@@ -532,7 +535,13 @@ public class JSONObjectUtils {
 			return null;
 		}
 
-		return Instant.ofEpochSecond(value.longValue());
+		try {
+			return InstantUtils.fromEpochSeconds(value);
+		} catch (DateTimeException e) {
+			ParseException error = new ParseException("Epoch seconds out of range for JSON object member " + name, 0);
+			error.initCause(e);
+			throw error;
+		}
 	}
 
 

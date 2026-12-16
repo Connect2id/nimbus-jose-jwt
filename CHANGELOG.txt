@@ -1959,3 +1959,6 @@ version 9.40 (2024-06-06)
       when encryption adds recipient header parameters (iss #551).
     * Handles SQL dates and out-of-range JWT time claims, supports
       java.sql.Date getters (iss #621).
+    * Date and Instant parsing in JSONObjectUtils and JWTClaimsSet must reject
+      non-finite and out-of-range values and truncate fractional seconds toward
+      zero (iss #622).

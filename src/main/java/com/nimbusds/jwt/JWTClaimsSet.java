@@ -22,6 +22,7 @@ import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.util.JSONArrayUtils;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.util.DateUtils;
+import com.nimbusds.jwt.util.InstantUtils;
 import net.jcip.annotations.Immutable;
 
 import java.io.Serializable;
@@ -817,14 +818,8 @@ public final class JWTClaimsSet implements Serializable {
                                 return Instant.ofEpochMilli(date.getTime());
                         }
                 } else if (value instanceof Number) {
-                        Number number = (Number) value;
-                        double seconds = number.doubleValue();
-                        // Check before longValue(), which can saturate or wrap.
-                        if (!Double.isFinite(seconds) || seconds < Long.MIN_VALUE || seconds >= Long.MAX_VALUE) {
-                                throw dateClaimOutOfRange(name, null);
-                        }
                         try {
-                                return Instant.ofEpochSecond(number.longValue());
+                                return InstantUtils.fromEpochSeconds((Number) value);
                         } catch (DateTimeException e) {
                                 throw dateClaimOutOfRange(name, e);
                         }
@@ -868,9 +863,9 @@ public final class JWTClaimsSet implements Serializable {
 
         private static ParseException dateClaimOutOfRange(final String name, final RuntimeException cause) {
 
-                ParseException error = new ParseException("The \"" + name + "\" claim is outside the supported time range", 0);
-                error.initCause(cause);
-                return error;
+                ParseException e = new ParseException("The \"" + name + "\" claim is outside the supported time range", 0);
+                e.initCause(cause);
+                return e;
         }
 
 
