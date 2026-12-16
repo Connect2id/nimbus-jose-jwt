@@ -28,6 +28,7 @@ import java.io.Serializable;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.text.ParseException;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.*;
 
@@ -77,7 +78,7 @@ import java.util.*;
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
  * @author Joey Zhao
- * @version 2026-03-01
+ * @version 2026-12-16
  */
 @Immutable
 public final class JWTClaimsSet implements Serializable {
@@ -799,7 +800,7 @@ public final class JWTClaimsSet implements Serializable {
          * @return The value of the claim, {@code null} if not specified.
          *
          * @throws ParseException If the claim value is not of the required
-         *                        type.
+         *                        type or is outside the range of an Instant.
          */
         public Instant getInstantClaim(final String name)
                 throws ParseException {
@@ -809,9 +810,24 @@ public final class JWTClaimsSet implements Serializable {
                 } else if (value instanceof Instant) {
                         return (Instant) value;
                 } else if (value instanceof Date) {
-                        return ((Date) value).toInstant();
+                        Date date = (Date) value;
+                        try {
+                                return date.toInstant();
+                        } catch (UnsupportedOperationException e) {
+                                return Instant.ofEpochMilli(date.getTime());
+                        }
                 } else if (value instanceof Number) {
-                        return Instant.ofEpochSecond(((Number) value).longValue());
+                        Number number = (Number) value;
+                        double seconds = number.doubleValue();
+                        // Check before longValue(), which can saturate or wrap.
+                        if (!Double.isFinite(seconds) || seconds < Long.MIN_VALUE || seconds >= Long.MAX_VALUE) {
+                                throw dateClaimOutOfRange(name, null);
+                        }
+                        try {
+                                return Instant.ofEpochSecond(number.longValue());
+                        } catch (DateTimeException e) {
+                                throw dateClaimOutOfRange(name, e);
+                        }
                 } else {
                         throw new ParseException("The \"" + name + "\" claim is not a Date/Instant", 0);
                 }
@@ -829,16 +845,32 @@ public final class JWTClaimsSet implements Serializable {
          * @return The value of the claim, {@code null} if not specified.
          *
          * @throws ParseException If the claim value is not of the required
-         *                        type.
+         *                        type or is outside the range of a Date.
          */
         public Date getDateClaim(final String name)
                 throws ParseException {
-                Instant value = getInstantClaim(name);
-                if (value == null) {
-                        return null;
-                } else {
-                        return Date.from(value);
+                Object value = getClaim(name);
+                if (value instanceof Date) {
+                        return new Date(((Date) value).getTime());
                 }
+
+                Instant instant = getInstantClaim(name);
+                if (instant == null) {
+                        return null;
+                }
+                try {
+                        return Date.from(instant);
+                } catch (IllegalArgumentException e) {
+                        throw dateClaimOutOfRange(name, e);
+                }
+        }
+
+
+        private static ParseException dateClaimOutOfRange(final String name, final RuntimeException cause) {
+
+                ParseException error = new ParseException("The \"" + name + "\" claim is outside the supported time range", 0);
+                error.initCause(cause);
+                return error;
         }
 
 

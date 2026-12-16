@@ -23,7 +23,10 @@ import com.nimbusds.jwt.JWTClaimNames;
 import com.nimbusds.jwt.JWTClaimsSet;
 import junit.framework.TestCase;
 
+import java.time.Instant;
 import java.util.*;
+
+import static org.junit.Assert.assertThrows;
 
 
 public class DefaultJWTClaimsVerifierTest extends TestCase {
@@ -59,6 +62,34 @@ public class DefaultJWTClaimsVerifierTest extends TestCase {
 			.build();
 		JWTClaimsSetVerifier verifier = new DefaultJWTClaimsVerifier();
 		verifier.verify(claimsSet, null);
+	}
+
+
+	public void testExpired_sqlDate() throws BadJOSEException {
+
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.expirationTime(new java.sql.Date(0))
+			.build();
+
+		try {
+			new DefaultJWTClaimsVerifier().verify(claimsSet, null);
+			fail("Expected the SQL date to be checked as an expiration time");
+		} catch (ExpiredJWTException e) {
+			assertEquals("Expired JWT", e.getMessage());
+		}
+	}
+
+
+	public void testTimeClaims_outOfDateRange() {
+
+		DefaultJWTClaimsVerifier verifier = new DefaultJWTClaimsVerifier();
+		JWTClaimsSet expired = new JWTClaimsSet.Builder().expirationInstant(Instant.MIN).build();
+		JWTClaimsSet future = new JWTClaimsSet.Builder().notBeforeInstant(Instant.MAX).build();
+
+		assertEquals("JWT exp claim rejected",
+			assertThrows(BadJWTException.class, () -> verifier.verify(expired, null)).getMessage());
+		assertEquals("JWT nbf claim rejected",
+			assertThrows(BadJWTException.class, () -> verifier.verify(future, null)).getMessage());
 	}
 
 

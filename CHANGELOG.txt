@@ -1955,3 +1955,5 @@ version 9.40 (2024-06-06)
       recipient header through encryption and uses it during decryption in both
       general and flattened JSON serialization. Keeps the shared AAD intact
       when encryption adds recipient header parameters (iss #551).
+    * Handles SQL dates and out-of-range JWT time claims, supports
+      java.sql.Date getters (iss #621).

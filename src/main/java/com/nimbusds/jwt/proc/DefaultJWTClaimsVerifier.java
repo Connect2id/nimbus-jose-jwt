@@ -25,6 +25,8 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.util.DateUtils;
 import net.jcip.annotations.ThreadSafe;
 
+import java.text.ParseException;
+import java.time.Instant;
 import java.util.*;
 
 
@@ -82,7 +84,7 @@ import java.util.*;
  *
  * @author Vladimir Dzhuvinov
  * @author Eugene Kuleshov
- * @version 2025-11-06
+ * @version 2026-12-16
  */
 @ThreadSafe
 public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWTClaimsSetVerifier<C>, ClockSkewAware {
@@ -339,7 +341,7 @@ public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWT
 		final Date now = currentTime();
 
 		if (now != null) {
-			final Date exp = claimsSet.getExpirationTime();
+			final Date exp = getTimeClaim(claimsSet, JWTClaimNames.EXPIRATION_TIME);
 			if (exp != null) {
 
 				if (! DateUtils.isAfter(exp, now, maxClockSkew)) {
@@ -347,7 +349,7 @@ public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWT
 				}
 			}
 
-			final Date nbf = claimsSet.getNotBeforeTime();
+			final Date nbf = getTimeClaim(claimsSet, JWTClaimNames.NOT_BEFORE);
 			if (nbf != null) {
 
 				if (! DateUtils.isBefore(nbf, now, maxClockSkew)) {
@@ -358,6 +360,22 @@ public class DefaultJWTClaimsVerifier <C extends SecurityContext> implements JWT
 	}
 
 	
+	private static Date getTimeClaim(final JWTClaimsSet claimsSet, final String name)
+		throws BadJWTException {
+
+		try {
+			return claimsSet.getDateClaim(name);
+		} catch (ParseException e) {
+			Object value = claimsSet.getClaim(name);
+			// A supported time value outside the Date range cannot be treated as absent.
+			if (value instanceof Instant || value instanceof Number) {
+				throw new BadJWTException("JWT " + name + " claim rejected", e);
+			}
+			return null;
+		}
+	}
+
+
 	/**
 	 * Returns the current time for the purpose of "exp" (expiration time)
 	 * and "nbf" (not-before time) claim verification. This method can be
