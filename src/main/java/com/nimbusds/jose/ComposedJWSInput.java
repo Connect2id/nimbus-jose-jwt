@@ -19,6 +19,7 @@ package com.nimbusds.jose;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.StandardCharset;
 
+import java.io.Serializable;
 import java.nio.ByteBuffer;
 import java.security.Signature;
 import java.security.SignatureException;
@@ -37,10 +38,13 @@ import javax.crypto.Mac;
  * {@link JWSHeader#isBase64URLEncodePayload()}).
  *
  * @author Joost Koehoorn
- * @version 2026-04-02
+ * @version 2026-12-16
  * @since 11.0
  */
-public final class ComposedJWSInput implements JWSInput {
+public final class ComposedJWSInput implements JWSInput, Serializable {
+
+
+        private static final long serialVersionUID = 1L;
 
 
         private final Base64URL header;

@@ -1,7 +1,7 @@
 /*
  * nimbus-jose-jwt
  *
- * Copyright 2012-2016, Connect2id Ltd.
+ * Copyright 2012-2026, Connect2id Ltd.
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use
  * this file except in compliance with the License. You may obtain a copy of the
@@ -18,22 +18,31 @@
 package com.nimbusds.jose;
 
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.text.ParseException;
+import java.util.Collections;
 
 import junit.framework.TestCase;
+import static org.junit.Assert.assertArrayEquals;
 
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
 import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
+import com.nimbusds.jose.util.StandardCharset;
+import com.nimbusds.jwt.SignedJWT;
 
 
 /**
  * Tests JWS object methods.
  *
  * @author Vladimir Dzhuvinov
- * @version 2024-11-14
+ * @version 2026-12-16
  */
 public class JWSObjectTest extends TestCase {
 
@@ -240,4 +249,58 @@ public class JWSObjectTest extends TestCase {
 			assertEquals("The signature must not be empty", e.getMessage());
 		}
 	}
+
+
+        private static final String SERIALIZATION_TEST_KEY = "12345678901234567890123456789012";
+
+        private static final String SERIALIZATION_TEST_JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZSJ9.5c0FF03zPlhcC_M3I665l6VH8qer196Exg3-sbYiONI";
+
+
+        public void testJavaSerialization() throws Exception {
+
+                JWSObject jws = javaSerializationRoundTrip(JWSObject.parse(SERIALIZATION_TEST_JWT));
+                assertEquals(SERIALIZATION_TEST_JWT, jws.serialize());
+                assertTrue(jws.verify(new MACVerifier(SERIALIZATION_TEST_KEY)));
+
+                SignedJWT jwt = (SignedJWT) javaSerializationRoundTrip(SignedJWT.parse(SERIALIZATION_TEST_JWT));
+                assertEquals(SERIALIZATION_TEST_JWT, jwt.serialize());
+                assertEquals("alice", jwt.getJWTClaimsSet().getSubject());
+                assertTrue(jwt.verify(new MACVerifier(SERIALIZATION_TEST_KEY)));
+        }
+
+
+        public void testJavaDeserializationFrom10_11_1() throws Exception {
+
+                // Written with Nimbus JOSE+JWT 10.11.1: a parsed JWT and a
+                // detached JWS signed with b64=false and a one-byte payload (0xff).
+                try (InputStream fixture = getClass().getResourceAsStream("/jws-serialization/nimbus-10.11.1.ser")) {
+                        assertNotNull(fixture);
+                        try (ObjectInputStream in = new ObjectInputStream(fixture)) {
+                                SignedJWT jwt = (SignedJWT) in.readObject();
+                                assertEquals(SERIALIZATION_TEST_JWT, jwt.serialize());
+                                assertEquals("alice", jwt.getJWTClaimsSet().getSubject());
+                                assertTrue(jwt.verify(new MACVerifier(SERIALIZATION_TEST_KEY)));
+
+                                JWSObject detached = javaSerializationRoundTrip((JWSObject) in.readObject());
+                                assertArrayEquals(new byte[] {(byte) 0xff}, detached.getPayload().toBytes());
+                                // The older release signed the UTF-8 replacement character for this payload.
+                                byte[] signingInput = (detached.getHeader().toBase64URL() + ".\uFFFD").getBytes(StandardCharset.UTF_8);
+                                assertArrayEquals(signingInput, detached.getSigningInput());
+                                assertTrue(detached.verify(new MACVerifier(SERIALIZATION_TEST_KEY.getBytes(StandardCharset.UTF_8),
+                                                                           Collections.singleton("b64"))));
+                        }
+                }
+        }
+
+
+        private static JWSObject javaSerializationRoundTrip(final JWSObject jws) throws Exception {
+
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+                        out.writeObject(jws);
+                }
+                try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+                        return (JWSObject) in.readObject();
+                }
+        }
 }
