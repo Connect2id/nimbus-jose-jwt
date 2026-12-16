@@ -1907,7 +1907,7 @@ version 9.40 (2024-06-06)
       memory use and copying. Adds the JWSInput interface and its
       ByteArrayJWSInput and ComposedJWSInput implementations, with overloads
       on JWSSigner and JWSVerifier (iss #613).
-    * Adds JWTClaimsSet.getInstantClaims, getExpirationInstant,
+    * Adds JWTClaimsSet.getInstantClaim, getExpirationInstant,
       getNotBeforeInstant and getIssueInstant methods. Adds
       JWTClaimsSet.Builder.expirationInstant, notBeforeInstant and issueInstant
       methods.
