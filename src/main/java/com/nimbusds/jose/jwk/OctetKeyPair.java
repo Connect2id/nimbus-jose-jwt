@@ -1002,10 +1002,22 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	public PublicKey toPublicKey()
 		throws JOSEException {
 
+		byte[] encoded = encodePublicKey();
+		try {
+			return KeyFactory.getInstance(crv.getName())
+                                         .generatePublic(new X509EncodedKeySpec(encoded));
+		} catch (GeneralSecurityException e) {
+			throw new JOSEException("Couldn't export " + crv + " public key", e);
+		}
+	}
+
+
+	private byte[] encodePublicKey()
+                throws JOSEException {
+
 		int keyLength = getKeyLength();
 
-		byte[] publicBytes = getDecodedX();
-		if (publicBytes.length != keyLength) {
+		if (decodedX.length != keyLength) {
 			throw new JOSEException("Invalid public key length for curve " + crv);
 		}
 
@@ -1016,13 +1028,8 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 			0x03, (byte)(keyLength + 1), 0x00
 		};
 		byte[] encoded = Arrays.copyOf(prefix, prefix.length + keyLength);
-		System.arraycopy(publicBytes, 0, encoded, prefix.length, keyLength);
-
-		try {
-			return KeyFactory.getInstance(crv.getName()).generatePublic(new X509EncodedKeySpec(encoded));
-		} catch (GeneralSecurityException e) {
-			throw new JOSEException("Couldn't export " + crv + " public key", e);
-		}
+		System.arraycopy(decodedX, 0, encoded, prefix.length, keyLength);
+		return encoded;
 	}
 	
 
@@ -1125,8 +1132,17 @@ public class OctetKeyPair extends JWK implements AsymmetricJWK, CurveBasedJWK {
 	
 	@Override
 	public boolean matches(final X509Certificate cert) {
-		// X.509 certs don't support OKP yet
-		return false;
+
+		if (cert == null) {
+			return false;
+		}
+
+		try {
+			PublicKey publicKey = cert.getPublicKey();
+			return publicKey != null && Arrays.equals(encodePublicKey(), publicKey.getEncoded());
+		} catch (JOSEException e) {
+			return false;
+		}
 	}
 	
 	
