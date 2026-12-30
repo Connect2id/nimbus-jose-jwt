@@ -47,7 +47,7 @@ import java.util.Objects;
  *
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
- * @version 2026-08-11
+ * @version 2026-12-30
  */
 @Immutable
 public final class KeyType implements Serializable {

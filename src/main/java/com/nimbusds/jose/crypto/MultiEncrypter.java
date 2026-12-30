@@ -87,7 +87,7 @@ import java.util.Objects;
  *
  * @author Egor Puzanov
  * @author Vladimir Dzhuvinov
- * @version 2026-12-15
+ * @version 2026-12-30
  */
 @ThreadSafe
 public class MultiEncrypter extends MultiCryptoProvider implements JWEEncrypter {
@@ -119,6 +119,10 @@ public class MultiEncrypter extends MultiCryptoProvider implements JWEEncrypter 
 	 *
 	 * @throws KeyLengthException If the symmetric key length is not
 	 *                            compatible.
+	 * @throws IllegalArgumentException If a key encryption algorithm is
+	 *                                  missing or not supported, or if
+	 *                                  HPKE-9-KE recipients are combined
+	 *                                  with RSA, EC or OKP recipients.
 	 */
 	public MultiEncrypter(final JWKSet keys)
 		throws KeyLengthException {
@@ -141,6 +145,10 @@ public class MultiEncrypter extends MultiCryptoProvider implements JWEEncrypter 
 	 *
 	 * @throws KeyLengthException If the symmetric key length is not
 	 *                            compatible.
+	 * @throws IllegalArgumentException If a key encryption algorithm is
+	 *                                  missing or not supported, or if
+	 *                                  HPKE-9-KE recipients are combined
+	 *                                  with RSA, EC or OKP recipients.
 	 */
 	public MultiEncrypter(final JWKSet keys, final SecretKey contentEncryptionKey)
 		throws KeyLengthException {

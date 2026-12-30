@@ -76,7 +76,7 @@ public class JWSAlgorithmFamilyJWSKeySelector<C extends SecurityContext> extends
 	/**
 	 * Queries the given JWK Set {@link URL} for keys, creating a
 	 * {@link JWSAlgorithmFamilyJWSKeySelector} based on the RSA, EC, or
-	 * ML-DSA key type, whichever comes back first.
+	 * (composite) ML-DSA key type, whichever comes back first.
 	 *
 	 * @param jwkSetURL The JWK Set {@link URL} to query.
 	 * @param <C>       The {@link SecurityContext}
@@ -84,7 +84,7 @@ public class JWSAlgorithmFamilyJWSKeySelector<C extends SecurityContext> extends
 	 * @return An instance of {@link JWSAlgorithmFamilyJWSKeySelector}.
 	 *
 	 * @throws KeySourceException if the JWKs cannot be retrieved or no RSA,
-	 *                            EC, or ML-DSA public JWKs are found.
+	 *                            EC, or (composite) ML-DSA public JWKs are found.
 	 */
 	public static <C extends SecurityContext> JWSAlgorithmFamilyJWSKeySelector<C> fromJWKSetURL(final URL jwkSetURL)
 		throws KeySourceException {
@@ -97,7 +97,7 @@ public class JWSAlgorithmFamilyJWSKeySelector<C extends SecurityContext> extends
 	/**
 	 * Queries the given {@link JWKSource} for keys, creating a
 	 * {@link JWSAlgorithmFamilyJWSKeySelector} based on the RSA, EC, or
-	 * ML-DSA key type, whichever comes back first.
+	 * (composite) ML-DSA key type, whichever comes back first.
 	 *
 	 * @param jwkSource The {@link JWKSource}.
 	 * @param <C>       The {@link SecurityContext}.
@@ -105,7 +105,7 @@ public class JWSAlgorithmFamilyJWSKeySelector<C extends SecurityContext> extends
 	 * @return An instance of {@link JWSAlgorithmFamilyJWSKeySelector}.
 	 *
 	 * @throws KeySourceException If the JWKs cannot be retrieved or no
-	 *                            RSA, EC, or ML-DSA public JWKs are found.
+	 *                            RSA, EC, or (composite) ML-DSA public JWKs are found.
 	 */
 	public static <C extends SecurityContext> JWSAlgorithmFamilyJWSKeySelector<C> fromJWKSource(final JWKSource<C> jwkSource)
 		throws KeySourceException {

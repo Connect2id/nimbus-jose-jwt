@@ -49,13 +49,14 @@ import net.jcip.annotations.Immutable;
  *     <li>{@link #ML_DSA_44}
  *     <li>{@link #ML_DSA_65}
  *     <li>{@link #ML_DSA_87}
+ *     <li>{@link #ML_DSA_87_ES384} (experimental)
  * </ul>
  *
  * <p>Additional JWS algorithm names can be defined using the constructors.
  *
  * @author Vladimir Dzhuvinov
  * @author Aleksei Doroganov
- * @version 2026-08-11
+ * @version 2026-12-30
  */
 @Immutable
 public final class JWSAlgorithm extends Algorithm {
@@ -235,7 +236,8 @@ public final class JWSAlgorithm extends Algorithm {
 
 
 		/**
-		 * Composite signature with ML-DSA and a traditional algorithm.
+		 * Composite signature with ML-DSA and a traditional algorithm
+		 * (experimental).
 		 */
 		public static final Family COMPOSITE_ML_DSA = new Family(ML_DSA_87_ES384);
 		

@@ -87,7 +87,7 @@ import net.jcip.annotations.ThreadSafe;
  * </ul>
  *
  * @author Egor Puzanov
- * @version 2026-09-16
+ * @version 2026-12-30
  */
 @ThreadSafe
 public class MultiDecrypter extends MultiCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {

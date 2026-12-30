@@ -77,7 +77,7 @@ import java.util.*;
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
  * @author Stefan Larsson
- * @version 2026-12-07
+ * @version 2026-12-30
  */
 public abstract class JWK implements Serializable {
 
@@ -785,8 +785,9 @@ public abstract class JWK implements Serializable {
 	/**
 	 * Parses a JWK from the specified JSON object string representation. 
 	 * The JWK must be an {@link ECKey}, an {@link RSAKey}, an
-	 * {@link OctetSequenceKey}, an {@link OctetKeyPair}, or an
-	 * {@link MLDSAKey}.
+	 * {@link OctetSequenceKey}, an {@link OctetKeyPair}, an
+	 * {@link MLDSAKey}, a {@link CompositeMLDSAKey}, or an
+	 * {@link XWingKey}.
 	 *
 	 * @param s The JSON object string to parse. Must not be {@code null}.
 	 *
@@ -805,8 +806,9 @@ public abstract class JWK implements Serializable {
 	/**
 	 * Parses a JWK from the specified JSON object representation. The JWK
 	 * must be an {@link ECKey}, an {@link RSAKey}, an
-	 * {@link OctetSequenceKey}, an {@link OctetKeyPair}, or an
-	 * {@link MLDSAKey}.
+	 * {@link OctetSequenceKey}, an {@link OctetKeyPair}, an
+	 * {@link MLDSAKey}, a {@link CompositeMLDSAKey}, or an
+	 * {@link XWingKey}.
 	 *
 	 * @param jsonObject The JSON object to parse. Must not be 
 	 *                   {@code null}.

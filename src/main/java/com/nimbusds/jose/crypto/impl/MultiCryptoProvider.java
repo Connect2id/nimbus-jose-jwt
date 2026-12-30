@@ -82,7 +82,7 @@ import com.nimbusds.jose.jwk.Curve;
  *     <li>{@link com.nimbusds.jose.EncryptionMethod#XC20P}
  * </ul>
  * 
- * @version 2023-03-24
+ * @version 2026-12-30
  */
 public abstract class MultiCryptoProvider extends BaseJWEProvider {
 

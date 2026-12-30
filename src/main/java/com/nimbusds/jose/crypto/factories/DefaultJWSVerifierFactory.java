@@ -44,7 +44,7 @@ import java.util.Set;
  * that implements the requested signature algorithm.
  *
  * @author Vladimir Dzhuvinov
- * @version 2026-12-09
+ * @version 2026-12-30
  */
 @ThreadSafe
 public class DefaultJWSVerifierFactory implements JWSVerifierFactory {

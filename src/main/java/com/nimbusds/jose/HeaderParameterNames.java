@@ -19,7 +19,7 @@ import com.nimbusds.jwt.JWTClaimNames;
  *
  * @author Nathaniel Hart
  * @author Vladimir Dzhuvinov
- * @version 2024-06-27
+ * @version 2026-12-30
  */
 public final class HeaderParameterNames {
 	

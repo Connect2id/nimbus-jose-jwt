@@ -34,7 +34,7 @@ import java.util.*;
  * format with {@code alg}, {@code pub} and {@code priv} members.
  *
  * @author Robert Stupp
- * @version 2026-08-11
+ * @version 2026-12-30
  */
 public abstract class AlgorithmKeyPair extends JWK implements AsymmetricJWK {
 

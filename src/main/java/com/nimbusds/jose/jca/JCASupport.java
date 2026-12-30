@@ -35,7 +35,7 @@ import com.nimbusds.jose.crypto.impl.RSASSA;
 /**
  * Java Cryptography Architecture (JCA) support helper.
  *
- * @version 2022-05-16
+ * @version 2026-12-30
  */
 public final class JCASupport {
 

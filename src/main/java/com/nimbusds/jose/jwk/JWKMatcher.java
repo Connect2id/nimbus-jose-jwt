@@ -60,7 +60,7 @@ import com.nimbusds.jose.util.X509CertUtils;
  * @author Vladimir Dzhuvinov
  * @author Josh Cummings
  * @author Ben Arena
- * @version 2024-11-01
+ * @version 2026-12-30
  */
 @Immutable
 public class JWKMatcher {
