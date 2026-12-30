@@ -24,8 +24,7 @@ import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.ByteUtils;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
-import org.bouncycastle.pqc.crypto.xwing.XWingKeyGenerationParameters;
-import org.bouncycastle.pqc.crypto.xwing.XWingKeyPairGenerator;
+import org.bouncycastle.pqc.crypto.xwing.XWingPrivateKeyParameters;
 import org.bouncycastle.pqc.crypto.xwing.XWingPublicKeyParameters;
 
 import java.net.URI;
@@ -33,7 +32,6 @@ import java.security.KeyPair;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.PublicKey;
-import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.text.ParseException;
 import java.util.Arrays;
@@ -129,6 +127,23 @@ public final class XWingKey extends AlgorithmKeyPair {
 		public Builder(final PublicKey pub) {
 
 			publicData = validatePublicData(requireType(pub, XWingPublicKey.class).getEncoded());
+		}
+
+
+		/**
+		 * Creates a new builder for a private X-Wing JWK, deriving the
+		 * public key from the private key (seed).
+		 *
+		 * @param priv The private X-Wing key. Must be an
+		 *             {@link XWingPrivateKey}.
+		 *
+		 * @throws IllegalArgumentException If the key is not a valid
+		 *                                  X-Wing key.
+		 */
+		public Builder(final PrivateKey priv) {
+
+			privateData = requireType(priv, XWingPrivateKey.class).getEncoded();
+			publicData = derivePublicData(privateData);
 		}
 
 
@@ -601,14 +616,6 @@ public final class XWingKey extends AlgorithmKeyPair {
 
 	private static byte[] derivePublicData(final byte[] seed) {
 
-		// BouncyCastle derives the public key only from a random generator that returns the seed
-		XWingKeyPairGenerator generator = new XWingKeyPairGenerator();
-		generator.init(new XWingKeyGenerationParameters(new SecureRandom() {
-			@Override
-			public void nextBytes(final byte[] bytes) {
-				System.arraycopy(seed, 0, bytes, 0, bytes.length);
-			}
-		}));
-		return ((XWingPublicKeyParameters) generator.generateKeyPair().getPublic()).getEncoded();
+		return new XWingPrivateKeyParameters(seed).getPublicKeyParameters().getEncoded();
 	}
 }

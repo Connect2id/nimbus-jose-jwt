@@ -25,6 +25,7 @@ import com.nimbusds.jose.jwk.gen.XWingKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
 import junit.framework.TestCase;
 
+import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.text.ParseException;
@@ -91,6 +92,21 @@ public class XWingKeyTest extends TestCase {
 	}
 
 
+	public void testBuildFromSeed()
+		throws Exception {
+
+		XWingPrivateKey seed = new XWingPrivateKey(new Base64URL(HPKETestVector.PRIV).decode());
+
+		XWingKey key = new XWingKey.Builder(seed)
+			.keyID(HPKETestVector.KID)
+			.build();
+
+		assertEquals(HPKETestVector.PUB, key.getPub().toString());
+		assertEquals(HPKETestVector.PRIV, key.getPriv().toString());
+		assertEquals(HPKETestVector.KID, key.computeThumbprint().toString());
+	}
+
+
 	public void testGenerate()
 		throws Exception {
 
@@ -138,11 +154,14 @@ public class XWingKeyTest extends TestCase {
 	}
 
 
-	public void testRejectOtherPublicKey()
+	public void testRejectOtherKeyTypes()
 		throws Exception {
 
-		PublicKey ecPublicKey = new ECKeyGenerator(Curve.P_256).generate().toPublicKey();
+		ECKey ecKey = new ECKeyGenerator(Curve.P_256).generate();
+		PublicKey ecPublicKey = ecKey.toPublicKey();
+		PrivateKey ecPrivateKey = ecKey.toPrivateKey();
 
 		assertThrows(IllegalArgumentException.class, () -> new XWingKey.Builder(ecPublicKey));
+		assertThrows(IllegalArgumentException.class, () -> new XWingKey.Builder(ecPrivateKey));
 	}
 }
