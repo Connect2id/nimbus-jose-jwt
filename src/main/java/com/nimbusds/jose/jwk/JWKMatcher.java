@@ -1337,7 +1337,7 @@ public class JWKMatcher {
 				.algorithms(algorithm, null)
 				.curves(Curve.forJWSAlgorithm(algorithm))
 				.build();
-		} else if (JWSAlgorithm.Family.ML_DSA.contains(algorithm)) {
+		} else if (JWSAlgorithm.Family.ML_DSA.contains(algorithm) || JWSAlgorithm.Family.COMPOSITE_ML_DSA.contains(algorithm)) {
 			return new JWKMatcher.Builder()
 				.keyType(KeyType.forAlgorithm(algorithm))
 				.keyID(jwsHeader.getKeyID())

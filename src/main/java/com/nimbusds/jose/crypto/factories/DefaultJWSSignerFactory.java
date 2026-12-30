@@ -21,6 +21,7 @@ package com.nimbusds.jose.crypto.factories;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSSigner;
+import com.nimbusds.jose.crypto.CompositeMLDSASigner;
 import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.crypto.Ed25519Signer;
 import com.nimbusds.jose.crypto.MLDSASigner;
@@ -61,6 +62,7 @@ public class DefaultJWSSignerFactory implements JWSSignerFactory {
 		algs.addAll(ECDSASigner.SUPPORTED_ALGORITHMS);
 		algs.addAll(Ed25519Signer.SUPPORTED_ALGORITHMS);
 		algs.addAll(MLDSASigner.SUPPORTED_ALGORITHMS);
+		algs.addAll(CompositeMLDSASigner.SUPPORTED_ALGORITHMS);
 		SUPPORTED_ALGORITHMS = Collections.unmodifiableSet(algs);
 	}
 
@@ -98,6 +100,8 @@ public class DefaultJWSSignerFactory implements JWSSignerFactory {
 			signer = new Ed25519Signer((OctetKeyPair)key);
 		} else if (key instanceof MLDSAKey) {
 			signer = new MLDSASigner((MLDSAKey)key);
+		} else if (key instanceof CompositeMLDSAKey) {
+			signer = new CompositeMLDSASigner((CompositeMLDSAKey)key);
 		} else {
 			throw new JOSEException("Unsupported JWK type and / or curve");
 		}
@@ -155,6 +159,12 @@ public class DefaultJWSSignerFactory implements JWSSignerFactory {
 			alg.equals(key.getAlgorithm())) {
 
 			signer = new MLDSASigner((MLDSAKey)key);
+
+		} else if (
+			CompositeMLDSASigner.SUPPORTED_ALGORITHMS.contains(alg) &&
+			key instanceof CompositeMLDSAKey) {
+
+			signer = new CompositeMLDSASigner((CompositeMLDSAKey)key);
 
 		} else {
 			throw new JOSEException("Unsupported JWK type, JWK curve and / or JWS algorithm");

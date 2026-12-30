@@ -60,11 +60,13 @@ public class DefaultJWSVerifierFactoryTest extends TestCase {
 		assertTrue(factory.supportedJWSAlgorithms().containsAll(JWSAlgorithm.Family.EC));
                 assertTrue(factory.supportedJWSAlgorithms().containsAll(JWSAlgorithm.Family.ED));
 		assertTrue(factory.supportedJWSAlgorithms().containsAll(MLDSAVerifier.SUPPORTED_ALGORITHMS));
+		assertTrue(factory.supportedJWSAlgorithms().containsAll(JWSAlgorithm.Family.COMPOSITE_ML_DSA));
 		assertEquals(JWSAlgorithm.Family.HMAC_SHA.size()
 			+ JWSAlgorithm.Family.RSA.size()
 			+ JWSAlgorithm.Family.EC.size()
                         + JWSAlgorithm.Family.ED.size()
-			+ MLDSAVerifier.SUPPORTED_ALGORITHMS.size(),
+			+ MLDSAVerifier.SUPPORTED_ALGORITHMS.size()
+			+ JWSAlgorithm.Family.COMPOSITE_ML_DSA.size(),
                         factory.supportedJWSAlgorithms().size());
 	}
 

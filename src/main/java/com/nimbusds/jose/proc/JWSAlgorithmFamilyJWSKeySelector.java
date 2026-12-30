@@ -128,6 +128,9 @@ public class JWSAlgorithmFamilyJWSKeySelector<C extends SecurityContext> extends
 				&& JWSAlgorithm.Family.ML_DSA.contains((JWSAlgorithm)jwk.getAlgorithm())) {
 				return new JWSAlgorithmFamilyJWSKeySelector<>(JWSAlgorithm.Family.ML_DSA, jwkSource);
 			}
+			if (jwk instanceof CompositeMLDSAKey) {
+				return new JWSAlgorithmFamilyJWSKeySelector<>(JWSAlgorithm.Family.COMPOSITE_ML_DSA, jwkSource);
+			}
 		}
 		throw new KeySourceException("Couldn't retrieve JWKs");
 	}

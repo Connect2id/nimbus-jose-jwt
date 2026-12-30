@@ -63,6 +63,7 @@ public class DefaultJWSVerifierFactory implements JWSVerifierFactory {
                 algs.addAll(JWSAlgorithm.Family.ED);
                 algs.addAll(ECDSAVerifier.SUPPORTED_ALGORITHMS);
                 algs.addAll(MLDSAVerifier.SUPPORTED_ALGORITHMS);
+                algs.addAll(CompositeMLDSAVerifier.SUPPORTED_ALGORITHMS);
 		SUPPORTED_ALGORITHMS = Collections.unmodifiableSet(algs);
 	}
 
@@ -130,6 +131,14 @@ public class DefaultJWSVerifierFactory implements JWSVerifierFactory {
 			}
 
 			verifier = new MLDSAVerifier((PublicKey)key);
+
+		} else if (CompositeMLDSAVerifier.SUPPORTED_ALGORITHMS.contains(header.getAlgorithm())) {
+
+			if (!(key instanceof PublicKey)) {
+				throw new KeyTypeException(PublicKey.class);
+			}
+
+			verifier = new CompositeMLDSAVerifier((PublicKey)key);
 
 		} else if (JWSAlgorithm.Family.ED.contains(header.getAlgorithm())) {
 

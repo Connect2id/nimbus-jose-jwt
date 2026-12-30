@@ -145,6 +145,16 @@ public abstract class AlgorithmKeyPair extends JWK implements AsymmetricJWK {
         }
 
 
+	/**
+	 * Casts this JWK to a composite ML-DSA JWK.
+	 *
+	 * @return The composite ML-DSA JWK.
+	 */
+	public CompositeMLDSAKey toCompositeMLDSAKey() {
+		return (CompositeMLDSAKey)this;
+	}
+
+
 	@Override
 	public Map<String, Object> toJSONObject() {
 

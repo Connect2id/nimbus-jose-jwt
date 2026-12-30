@@ -70,6 +70,7 @@ public class KeyTypeTest extends TestCase {
 		assertEquals(KeyType.AKP, KeyType.forAlgorithm(JWSAlgorithm.ML_DSA_44));
 		assertEquals(KeyType.AKP, KeyType.forAlgorithm(JWSAlgorithm.ML_DSA_65));
 		assertEquals(KeyType.AKP, KeyType.forAlgorithm(JWSAlgorithm.ML_DSA_87));
+		assertEquals(KeyType.AKP, KeyType.forAlgorithm(JWSAlgorithm.ML_DSA_87_ES384));
 		
 		assertEquals(KeyType.OKP, KeyType.forAlgorithm(JWSAlgorithm.EdDSA));
 

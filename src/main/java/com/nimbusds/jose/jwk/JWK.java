@@ -874,6 +874,10 @@ public abstract class JWK implements Serializable {
 			return MLDSAKey.parse(jsonObject);
 		}
 
+		if (JWSAlgorithm.Family.COMPOSITE_ML_DSA.contains(algorithm)) {
+			return CompositeMLDSAKey.parse(jsonObject);
+		}
+
 		throw new UnsupportedJWKException("Unsupported algorithm \"alg\" parameter for AKP key type: " + algName);
 	}
 

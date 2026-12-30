@@ -27,6 +27,7 @@ import javax.crypto.NoSuchPaddingException;
 
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.impl.ECDSA;
+import com.nimbusds.jose.crypto.impl.CompositeMLDSA;
 import com.nimbusds.jose.crypto.impl.MLDSA;
 import com.nimbusds.jose.crypto.impl.RSASSA;
 
@@ -188,6 +189,15 @@ public final class JCASupport {
 		if (JWSAlgorithm.Family.ML_DSA.contains(alg)) {
 			try {
 				MLDSA.getSignerAndVerifier(alg, provider);
+			} catch (JOSEException e) {
+				return false;
+			}
+			return true;
+		}
+
+		if (JWSAlgorithm.Family.COMPOSITE_ML_DSA.contains(alg)) {
+			try {
+				CompositeMLDSA.getSignerAndVerifier(alg, provider);
 			} catch (JOSEException e) {
 				return false;
 			}

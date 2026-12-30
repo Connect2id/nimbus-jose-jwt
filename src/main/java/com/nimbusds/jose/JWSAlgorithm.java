@@ -187,6 +187,14 @@ public final class JWSAlgorithm extends Algorithm {
 
 
 	/**
+	 * Composite signature with ML-DSA-87 and ECDSA using the P-384 curve
+	 * and SHA-384, as specified in draft-ietf-jose-pq-composite-sigs-07
+	 * (experimental).
+	 */
+	public static final JWSAlgorithm ML_DSA_87_ES384 = new JWSAlgorithm("ML-DSA-87-ES384", Requirement.OPTIONAL);
+
+
+	/**
 	 * JWS algorithm family.
 	 */
 	public static final class Family extends AlgorithmFamily<JWSAlgorithm> {
@@ -224,6 +232,12 @@ public final class JWSAlgorithm extends Algorithm {
 		 * Module-Lattice-Based Digital Signature Algorithm (ML-DSA).
 		 */
 		public static final Family ML_DSA = new Family(ML_DSA_44, ML_DSA_65, ML_DSA_87);
+
+
+		/**
+		 * Composite signature with ML-DSA and a traditional algorithm.
+		 */
+		public static final Family COMPOSITE_ML_DSA = new Family(ML_DSA_87_ES384);
 		
 		
 		/**
@@ -234,7 +248,8 @@ public final class JWSAlgorithm extends Algorithm {
                                 RSA.toArray(new JWSAlgorithm[]{}),
                                 EC.toArray(new JWSAlgorithm[]{}),
                                 ED.toArray(new JWSAlgorithm[]{}),
-                                ML_DSA.toArray(new JWSAlgorithm[]{})
+                                ML_DSA.toArray(new JWSAlgorithm[]{}),
+                                COMPOSITE_ML_DSA.toArray(new JWSAlgorithm[]{})
 			)
 		);
 
@@ -323,6 +338,8 @@ public final class JWSAlgorithm extends Algorithm {
 			return ML_DSA_65;
 		} else if (s.equals(ML_DSA_87.getName())) {
 			return ML_DSA_87;
+		} else if (s.equals(ML_DSA_87_ES384.getName())) {
+			return ML_DSA_87_ES384;
 		} else {
 			return new JWSAlgorithm(s);
 		}
