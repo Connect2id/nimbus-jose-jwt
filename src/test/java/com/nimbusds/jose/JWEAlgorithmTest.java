@@ -134,7 +134,8 @@ public class JWEAlgorithmTest extends TestCase {
 		assertTrue(JWEAlgorithm.Family.ASYMMETRIC.contains(JWEAlgorithm.ECDH_ES_A128KW));
 		assertTrue(JWEAlgorithm.Family.ASYMMETRIC.contains(JWEAlgorithm.ECDH_ES_A192KW));
 		assertTrue(JWEAlgorithm.Family.ASYMMETRIC.contains(JWEAlgorithm.ECDH_ES_A256KW));
-		assertEquals(9, JWEAlgorithm.Family.ASYMMETRIC.size());
+		assertTrue(JWEAlgorithm.Family.ASYMMETRIC.contains(JWEAlgorithm.HPKE_9_KE));
+		assertEquals(10, JWEAlgorithm.Family.ASYMMETRIC.size());
 	}
 	
 	

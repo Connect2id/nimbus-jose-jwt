@@ -296,6 +296,11 @@ public final class JCASupport {
 			return provider.getService("KeyGenerator", hmac) != null;
 		}
 		
+		if (JWEAlgorithm.Family.HPKE_KE.contains(alg)) {
+			// Uses BouncyCastle classes that are not available via JCA
+			return "BC".equals(provider.getName());
+		}
+
 		return JWEAlgorithm.DIR.equals(alg); // Always supported
 	}
 

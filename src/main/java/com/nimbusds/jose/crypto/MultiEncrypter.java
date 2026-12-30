@@ -54,6 +54,7 @@ import java.util.Objects;
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#ECDH_ES_A128KW}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#ECDH_ES_A192KW}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#ECDH_ES_A256KW}
+ *     <li>{@link com.nimbusds.jose.JWEAlgorithm#HPKE_9_KE}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#RSA_OAEP_256}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#RSA_OAEP_384}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#RSA_OAEP_512}
@@ -146,6 +147,9 @@ public class MultiEncrypter extends MultiCryptoProvider implements JWEEncrypter 
 		
 		super(contentEncryptionKey);
 
+		boolean hasHPKERecipient = false;
+		boolean hasQuantumVulnerableRecipient = false;
+
 		for (JWK jwk : keys.getKeys()) {
 			KeyType kty = jwk.getKeyType();
 			if (jwk.getAlgorithm() == null) {
@@ -161,9 +165,17 @@ public class MultiEncrypter extends MultiCryptoProvider implements JWEEncrypter 
 					|| (KeyType.EC.equals(kty) && ECDHEncrypter.SUPPORTED_ALGORITHMS.contains(alg))
 					|| (KeyType.OCT.equals(kty) && AESEncrypter.SUPPORTED_ALGORITHMS.contains(alg))
 					|| (KeyType.OCT.equals(kty) && DirectEncrypter.SUPPORTED_ALGORITHMS.contains(alg))
-					|| (KeyType.OKP.equals(kty) && X25519Encrypter.SUPPORTED_ALGORITHMS.contains(alg)))) {
+					|| (KeyType.OKP.equals(kty) && X25519Encrypter.SUPPORTED_ALGORITHMS.contains(alg))
+					|| (KeyType.AKP.equals(kty) && HPKEEncrypter.SUPPORTED_ALGORITHMS.contains(alg)))) {
 				throw new IllegalArgumentException("Unsupported key encryption algorithm: " + alg);
 			}
+			hasHPKERecipient |= KeyType.AKP.equals(kty);
+			hasQuantumVulnerableRecipient |= KeyType.RSA.equals(kty) || KeyType.EC.equals(kty) || KeyType.OKP.equals(kty);
+		}
+
+		// draft-ietf-jose-hpke-pq-pqt-02, section 5: one vulnerable recipient would expose the shared CEK
+		if (hasHPKERecipient && hasQuantumVulnerableRecipient) {
+			throw new IllegalArgumentException("HPKE-9-KE recipients must not be combined with RSA, EC or OKP recipients");
 		}
 
 		this.keys = keys;
@@ -271,6 +283,9 @@ public class MultiEncrypter extends MultiCryptoProvider implements JWEEncrypter 
                                         .encrypt(recipientHeader, payload, aad);
 			} else if (KeyType.OKP.equals(kty) && X25519Encrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
 				jweParts = new X25519Encrypter(key.toOctetKeyPair().toPublicJWK(), cek)
+                                        .encrypt(recipientHeader, payload, aad, false);
+			} else if (KeyType.AKP.equals(kty) && HPKEEncrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
+				jweParts = new HPKEEncrypter(key.toAlgorithmKeyPair().toXWingKey(), cek)
                                         .encrypt(recipientHeader, payload, aad, false);
 			} else {
 				continue;

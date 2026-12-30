@@ -313,7 +313,8 @@ public final class JWEAlgorithm extends Algorithm {
 		 */
 		public static final Family ASYMMETRIC = new Family(ArrayUtils.concat(
 			RSA.toArray(new JWEAlgorithm[]{}),
-			ECDH_ES.toArray(new JWEAlgorithm[]{})));
+			ECDH_ES.toArray(new JWEAlgorithm[]{}),
+			HPKE_KE.toArray(new JWEAlgorithm[]{})));
 		
 		
 		/**

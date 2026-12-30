@@ -31,6 +31,7 @@ import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.*;
 import com.nimbusds.jose.jca.JWEJCAContext;
 import com.nimbusds.jose.jwk.Curve;
+import com.nimbusds.jose.jwk.XWingPrivateKey;
 import com.nimbusds.jose.proc.JWEDecrypterFactory;
 import net.jcip.annotations.ThreadSafe;
 
@@ -68,6 +69,7 @@ public class DefaultJWEDecrypterFactory implements JWEDecrypterFactory {
 		algs.addAll(DirectDecrypter.SUPPORTED_ALGORITHMS);
 		algs.addAll(AESDecrypter.SUPPORTED_ALGORITHMS);
 		algs.addAll(PasswordBasedDecrypter.SUPPORTED_ALGORITHMS);
+		algs.addAll(HPKEDecrypter.SUPPORTED_ALGORITHMS);
 		SUPPORTED_ALGORITHMS = Collections.unmodifiableSet(algs);
 
 		Set<EncryptionMethod> encs = new LinkedHashSet<>();
@@ -76,6 +78,7 @@ public class DefaultJWEDecrypterFactory implements JWEDecrypterFactory {
 		encs.addAll(DirectDecrypter.SUPPORTED_ENCRYPTION_METHODS);
 		encs.addAll(AESDecrypter.SUPPORTED_ENCRYPTION_METHODS);
 		encs.addAll(PasswordBasedDecrypter.SUPPORTED_ENCRYPTION_METHODS);
+		encs.addAll(HPKEDecrypter.SUPPORTED_ENCRYPTION_METHODS);
 		SUPPORTED_ENCRYPTION_METHODS = Collections.unmodifiableSet(encs);
 	}
 
@@ -177,6 +180,15 @@ public class DefaultJWEDecrypterFactory implements JWEDecrypterFactory {
 
 			byte[] password = key.getEncoded();
 			decrypter = new PasswordBasedDecrypter(password);
+
+		} else if (HPKEDecrypter.SUPPORTED_ALGORITHMS.contains(header.getAlgorithm()) &&
+			HPKEDecrypter.SUPPORTED_ENCRYPTION_METHODS.contains(header.getEncryptionMethod())) {
+
+			if (!(key instanceof XWingPrivateKey)) {
+				throw new KeyTypeException(XWingPrivateKey.class);
+			}
+
+			decrypter = new HPKEDecrypter((XWingPrivateKey)key);
 
 		} else {
 

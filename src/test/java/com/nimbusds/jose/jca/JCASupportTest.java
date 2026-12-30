@@ -156,6 +156,7 @@ public class JCASupportTest {
 		assertTrue(JCASupport.isSupported(JWSAlgorithm.ML_DSA_65, bc));
 		assertTrue(JCASupport.isSupported(JWSAlgorithm.ML_DSA_87, bc));
 		assertTrue(JCASupport.isSupported(JWSAlgorithm.ML_DSA_87_ES384, bc));
+		assertTrue(JCASupport.isSupported(JWEAlgorithm.HPKE_9_KE, bc));
 	}
 	
 	

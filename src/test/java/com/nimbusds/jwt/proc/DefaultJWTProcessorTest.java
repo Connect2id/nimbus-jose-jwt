@@ -23,6 +23,7 @@ import com.nimbusds.jose.MLDSATestSupport;
 import com.nimbusds.jose.crypto.AESEncrypter;
 import com.nimbusds.jose.crypto.CompositeMLDSASigner;
 import com.nimbusds.jose.crypto.DirectEncrypter;
+import com.nimbusds.jose.crypto.HPKEEncrypter;
 import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MLDSASigner;
 import com.nimbusds.jose.crypto.RSAEncrypter;
@@ -33,6 +34,7 @@ import com.nimbusds.jose.jwk.CompositeMLDSAKey;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.OctetSequenceKey;
 import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.XWingKey;
 import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
 import com.nimbusds.jose.jwk.source.*;
 import com.nimbusds.jose.proc.*;
@@ -141,6 +143,20 @@ public class DefaultJWTProcessorTest extends TestCase {
 
 		ConfigurableJWTProcessor<SimpleSecurityContext> processor = new DefaultJWTProcessor<>();
 		processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.ML_DSA_87_ES384, new ImmutableJWKSet<>(new JWKSet(key.toPublicJWK()))));
+
+		assertEquals("alice", processor.process(jwt.serialize(), null).getSubject());
+	}
+
+
+	public void testProcessEncryptedJWT_HPKE()
+		throws Exception {
+
+		XWingKey key = XWingKey.parse(HPKETestVector.JWK);
+		EncryptedJWT jwt = new EncryptedJWT(new JWEHeader(JWEAlgorithm.HPKE_9_KE, EncryptionMethod.A256GCM), new JWTClaimsSet.Builder().subject("alice").build());
+		jwt.encrypt(new HPKEEncrypter(key.toPublicJWK()));
+
+		ConfigurableJWTProcessor<SimpleSecurityContext> processor = new DefaultJWTProcessor<>();
+		processor.setJWEKeySelector(new JWEDecryptionKeySelector<>(JWEAlgorithm.HPKE_9_KE, EncryptionMethod.A256GCM, new ImmutableJWKSet<>(new JWKSet(key))));
 
 		assertEquals("alice", processor.process(jwt.serialize(), null).getSubject());
 	}

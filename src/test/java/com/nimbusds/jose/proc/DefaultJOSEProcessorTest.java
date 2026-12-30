@@ -121,6 +121,17 @@ public class DefaultJOSEProcessorTest extends TestCase {
 	}
 
 
+	public void testProcessJWE_HPKE()
+		throws Exception {
+
+		JWKSet jwkSet = new JWKSet(JWK.parse(HPKETestVector.JWK));
+		ConfigurableJOSEProcessor<SimpleSecurityContext> processor = new DefaultJOSEProcessor<>();
+		processor.setJWEKeySelector(new JWEDecryptionKeySelector<>(JWEAlgorithm.HPKE_9_KE, EncryptionMethod.A256GCM, new ImmutableJWKSet<>(jwkSet)));
+
+		assertTrue(processor.process(HPKETestVector.COMPACT_JWE, null).toString().startsWith("You can trust us"));
+	}
+
+
 	public void testProcessJWS_withTypeJOSE()
 		throws Exception {
 
