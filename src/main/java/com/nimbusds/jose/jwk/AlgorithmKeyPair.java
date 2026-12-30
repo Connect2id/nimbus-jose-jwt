@@ -155,6 +155,16 @@ public abstract class AlgorithmKeyPair extends JWK implements AsymmetricJWK {
 	}
 
 
+	/**
+	 * Casts this JWK to an X-Wing JWK.
+	 *
+	 * @return The X-Wing JWK.
+	 */
+	public XWingKey toXWingKey() {
+		return (XWingKey)this;
+	}
+
+
 	@Override
 	public Map<String, Object> toJSONObject() {
 

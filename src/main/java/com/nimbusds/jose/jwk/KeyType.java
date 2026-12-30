@@ -248,6 +248,8 @@ public final class KeyType implements Serializable {
 			return KeyType.AKP;
 		} else if (JWSAlgorithm.Family.COMPOSITE_ML_DSA.contains(alg)) {
 			return KeyType.AKP;
+		} else if (JWEAlgorithm.Family.HPKE_KE.contains(alg)) {
+			return KeyType.AKP;
 		} else if (JWSAlgorithm.Family.ED.contains(alg)) {
 			return KeyType.OKP;
 		} else {

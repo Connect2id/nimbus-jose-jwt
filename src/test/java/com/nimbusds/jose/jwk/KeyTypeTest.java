@@ -101,6 +101,8 @@ public class KeyTypeTest extends TestCase {
 		assertEquals(KeyType.OCT, KeyType.forAlgorithm(JWEAlgorithm.PBES2_HS384_A192KW));
 		assertEquals(KeyType.OCT, KeyType.forAlgorithm(JWEAlgorithm.PBES2_HS512_A256KW));
 
+		assertEquals(KeyType.AKP, KeyType.forAlgorithm(JWEAlgorithm.HPKE_9_KE));
+
 		assertNull(KeyType.forAlgorithm(new Algorithm("custom")));
 	}
 

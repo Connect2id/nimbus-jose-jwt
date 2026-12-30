@@ -20,6 +20,7 @@ package com.nimbusds.jose.jwk;
 
 import com.nimbusds.jose.Algorithm;
 import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWEAlgorithm;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jose.util.*;
@@ -876,6 +877,10 @@ public abstract class JWK implements Serializable {
 
 		if (JWSAlgorithm.Family.COMPOSITE_ML_DSA.contains(algorithm)) {
 			return CompositeMLDSAKey.parse(jsonObject);
+		}
+
+		if (JWEAlgorithm.Family.HPKE_KE.contains(JWEAlgorithm.parse(algName))) {
+			return XWingKey.parse(jsonObject);
 		}
 
 		throw new UnsupportedJWKException("Unsupported algorithm \"alg\" parameter for AKP key type: " + algName);

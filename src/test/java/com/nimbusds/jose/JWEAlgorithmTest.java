@@ -149,4 +149,11 @@ public class JWEAlgorithmTest extends TestCase {
 		assertTrue(JWEAlgorithm.Family.SYMMETRIC.contains(JWEAlgorithm.DIR));
 		assertEquals(7, JWEAlgorithm.Family.SYMMETRIC.size());
 	}
+
+
+	public void testHPKEFamily() {
+
+		assertEquals(java.util.Collections.singleton(JWEAlgorithm.HPKE_9_KE), JWEAlgorithm.Family.HPKE_KE);
+		assertSame(JWEAlgorithm.HPKE_9_KE, JWEAlgorithm.parse("HPKE-9-KE"));
+	}
 }
