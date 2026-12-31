@@ -19,8 +19,13 @@ package com.nimbusds.jose;
 
 
 import com.nimbusds.jose.util.Base64URL;
+import com.nimbusds.jose.util.StandardCharset;
 import net.jcip.annotations.ThreadSafe;
 
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
+import java.io.Serializable;
 import java.security.Signature;
 import java.text.ParseException;
 import java.util.Objects;
@@ -82,7 +87,16 @@ public class JWSObject extends JOSEObject {
 	/**
 	 * The JWS input.
 	 */
-	private final JWSInput jwsInput;
+	private JWSInput jwsInput;
+
+
+	/**
+	 * The signing input read from legacy Nimbus JOSE+JWT 10.x streams.
+	 *
+	 * @serial Keep the original field name so default deserialisation can
+	 *         read the value. The field is cleared after deserialisation.
+	 */
+	private String signingInputString;
 
 
 	/**
@@ -191,6 +205,53 @@ public class JWSObject extends JOSEObject {
 	private JWSInput composeJWSInput() {
 
 		return new ComposedJWSInput(getHeader(), getPayload());
+	}
+
+
+	private void readObject(final ObjectInputStream in)
+		throws IOException, ClassNotFoundException {
+
+		in.defaultReadObject();
+		if (jwsInput == null) {
+			if (signingInputString == null) {
+				throw new InvalidObjectException("Missing JWS signing input");
+			}
+			// Preserve the input used for signatures made by older releases.
+			jwsInput = new LegacyJWSInput(signingInputString);
+		}
+		signingInputString = null;
+	}
+
+
+	/**
+	 * JWS input restored from the signing input string in a Nimbus JOSE+JWT
+	 * 10.x serialised object. Its UTF-8 bytes match the input used by that
+	 * release, including for unencoded payloads.
+	 */
+	private static final class LegacyJWSInput implements JWSInput, Serializable {
+
+
+		private static final long serialVersionUID = 1L;
+
+
+		private final String input;
+
+
+		private LegacyJWSInput(final String input) {
+			this.input = input;
+		}
+
+
+		@Override
+		public String toString() {
+			return input;
+		}
+
+
+		@Override
+		public byte[] toByteArray() {
+			return input.getBytes(StandardCharset.UTF_8);
+		}
 	}
 
 

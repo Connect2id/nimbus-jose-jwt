@@ -28,13 +28,16 @@ import junit.framework.TestCase;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStreamReader;
+import java.math.BigInteger;
 import java.net.URI;
+import java.sql.Timestamp;
 import java.text.ParseException;
 import java.time.Instant;
 import java.util.*;
 
 import static com.nimbusds.jose.util.JSONArrayUtilsTest.createJSONArrayWithNesting;
 import static com.nimbusds.jose.util.JSONObjectUtilsTest.createJSONObjectWithNesting;
+import static org.junit.Assert.assertThrows;
 
 
 /**
@@ -43,7 +46,7 @@ import static com.nimbusds.jose.util.JSONObjectUtilsTest.createJSONObjectWithNes
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
  * @author Joey Zhao
- * @version 2026-03-01
+ * @version 2026-12-16
  */
 public class JWTClaimsSetTest extends TestCase {
 
@@ -387,6 +390,50 @@ public class JWTClaimsSetTest extends TestCase {
 		assertEquals(Date.from(iat), claimsSet.getIssueTime());
 
 		assertEquals(3, claimsSet.getClaims().size());
+	}
+
+
+	public void testDateClaim_sqlDate() throws ParseException {
+
+		Date date = new java.sql.Date(1700000000123L);
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.expirationTime(date)
+			.claim("auth_time", date)
+			.build();
+
+		assertEquals(date.getTime(), claimsSet.getExpirationTime().getTime());
+		assertEquals(date.getTime(), claimsSet.getDateClaim("auth_time").getTime());
+		assertEquals(Instant.ofEpochMilli(date.getTime()), claimsSet.getExpirationInstant());
+	}
+
+
+	public void testDateClaim_sqlTimestamp() throws ParseException {
+
+		Instant instant = Instant.ofEpochSecond(1700000000L, 123456789L);
+		JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
+			.claim("auth_time", Timestamp.from(instant))
+			.build();
+
+		assertEquals(instant, claimsSet.getInstantClaim("auth_time"));
+		assertEquals(Date.from(instant), claimsSet.getDateClaim("auth_time"));
+	}
+
+
+	public void testDateClaim_numberOutOfRange() throws ParseException {
+
+		JWTClaimsSet outsideDateRange = JWTClaimsSet.parse("{\"auth_time\":1e16}");
+		assertEquals(Instant.ofEpochSecond(10000000000000000L), outsideDateRange.getInstantClaim("auth_time"));
+		assertThrows(ParseException.class, () -> outsideDateRange.getDateClaim("auth_time"));
+
+		JWTClaimsSet outsideInstantRange = JWTClaimsSet.parse("{\"auth_time\":1e30}");
+		assertThrows(ParseException.class, () -> outsideInstantRange.getInstantClaim("auth_time"));
+		assertThrows(ParseException.class, () -> outsideInstantRange.getDateClaim("auth_time"));
+
+		for (Number value : Arrays.asList(Double.NaN, Double.POSITIVE_INFINITY,
+			BigInteger.ONE.shiftLeft(64).add(BigInteger.ONE))) {
+			JWTClaimsSet claimsSet = new JWTClaimsSet.Builder().claim("auth_time", value).build();
+			assertThrows(ParseException.class, () -> claimsSet.getDateClaim("auth_time"));
+		}
 	}
 
 

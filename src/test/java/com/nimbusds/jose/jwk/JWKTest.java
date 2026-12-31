@@ -225,6 +225,31 @@ public class JWKTest extends TestCase {
 	}
 
 
+	public void testOctetKeyPairMatchesX509Certificate() throws Exception {
+
+		Provider provider = BouncyCastleProviderSingleton.getInstance();
+		KeyPair signer = KeyPairGenerator.getInstance("Ed25519", provider).generateKeyPair();
+
+		for (Curve curve : new Curve[]{Curve.Ed25519, Curve.Ed448}) {
+			KeyPairGenerator generator = KeyPairGenerator.getInstance(curve.getName(), provider);
+			X509Certificate cert = mixedCertificate(generator.generateKeyPair().getPublic(), signer.getPrivate(), "Ed25519");
+			X509Certificate otherCert = mixedCertificate(generator.generateKeyPair().getPublic(), signer.getPrivate(), "Ed25519");
+			OctetKeyPair parsed = OctetKeyPair.parse(cert);
+			assertTrue(parsed.matches(cert));
+
+			OctetKeyPair withoutChain = new OctetKeyPair.Builder(curve, parsed.getX()).build();
+			assertTrue(withoutChain.matches(cert));
+			assertFalse(withoutChain.matches(otherCert));
+
+			OctetKeyPair withOtherChain = new OctetKeyPair.Builder(withoutChain)
+				.x509CertChain(Collections.singletonList(Base64.encode(otherCert.getEncoded())))
+				.build();
+			assertTrue(withOtherChain.matches(cert));
+			assertFalse(withOtherChain.matches(otherCert));
+		}
+	}
+
+
 	public void testEdCertificatesWithoutBouncyCastle() throws Exception {
 
 		URL library = JWK.class.getProtectionDomain().getCodeSource().getLocation();
@@ -241,6 +266,7 @@ public class JWKTest extends TestCase {
 				X509Certificate cert = (X509Certificate)certificates.generateCertificate(new ByteArrayInputStream(der));
 				Object jwk = jwkClass.getMethod("parse", X509Certificate.class).invoke(null, cert);
 				assertEquals(curve.getName(), jwk.getClass().getMethod("getCurve").invoke(jwk).toString());
+				assertEquals(Boolean.TRUE, jwk.getClass().getMethod("matches", X509Certificate.class).invoke(jwk, cert));
 
 				String pem = "-----BEGIN CERTIFICATE-----\n" + Base64.encode(der) + "\n-----END CERTIFICATE-----";
 				assertEquals(jwk, jwkClass.getMethod("parseFromPEMEncodedX509Cert", String.class).invoke(null, pem));

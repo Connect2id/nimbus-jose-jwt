@@ -26,6 +26,7 @@ import org.junit.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStreamReader;
+import java.math.BigInteger;
 import java.net.URI;
 import java.text.ParseException;
 import java.time.Instant;
@@ -38,7 +39,7 @@ import static org.junit.Assert.*;
  * Tests the JSON object utilities.
  *
  * @author Vladimir Dzhuvinov
- * @version 2026-03-01
+ * @version 2026-12-16
  */
 public class JSONObjectUtilsTest {
 
@@ -1115,6 +1116,38 @@ public class JSONObjectUtilsTest {
 		} catch (ParseException e) {
 			assertEquals("Unexpected type of JSON object member now", e.getMessage());
 		}
+	}
+
+
+	@Test
+	public void testGetEpochSecondAsInstant_outOfRange() throws ParseException {
+
+		for (String seconds : Arrays.asList("1e30", "-1e30",
+			Long.toString(Instant.MAX.getEpochSecond() + 1),
+			Long.toString(Instant.MIN.getEpochSecond() - 1))) {
+			Map<String, Object> jsonObject = JSONObjectUtils.parse("{\"ts\":" + seconds + "}");
+			ParseException error = assertThrows(ParseException.class,
+				() -> JSONObjectUtils.getEpochSecondAsInstant(jsonObject, "ts"));
+			assertEquals("Epoch seconds out of range for JSON object member ts", error.getMessage());
+		}
+
+		for (Number value : Arrays.asList(Double.NaN, Double.POSITIVE_INFINITY, BigInteger.ONE.shiftLeft(64))) {
+			Map<String, Object> jsonObject = Collections.singletonMap("ts", value);
+			assertThrows(ParseException.class, () -> JSONObjectUtils.getEpochSecondAsInstant(jsonObject, "ts"));
+		}
+	}
+
+
+	@Test
+	public void testGetEpochSecondAsInstant_supportedRange() throws ParseException {
+
+		for (long seconds : new long[]{Instant.MIN.getEpochSecond(), Instant.MAX.getEpochSecond()}) {
+			Map<String, Object> jsonObject = Collections.singletonMap("ts", seconds);
+			assertEquals(Instant.ofEpochSecond(seconds), JSONObjectUtils.getEpochSecondAsInstant(jsonObject, "ts"));
+		}
+
+		Map<String, Object> fractional = JSONObjectUtils.parse("{\"ts\":-1.9}");
+		assertEquals(Instant.ofEpochSecond(-1), JSONObjectUtils.getEpochSecondAsInstant(fractional, "ts"));
 	}
 
 

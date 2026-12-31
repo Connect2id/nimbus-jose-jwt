@@ -9,6 +9,9 @@ TEST.*
 .pmd
 .project
 target
+# JMH outputs written outside Maven's target directory
+jmh-*.json
+jmh-*.log
 *asc
 .settings
 release.properties

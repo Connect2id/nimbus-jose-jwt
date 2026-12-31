@@ -1173,6 +1173,31 @@ public class OctetKeyPairTest extends TestCase {
         }
 
 
+        public void testPublicKeyExportWrapsMissingKeyFactory() {
+
+                OctetKeyPair jwk = new OctetKeyPair.Builder(Curve.Ed25519, EXAMPLE_OKP_ED25519.X).build();
+                Provider[] providers = Security.getProviders();
+                try {
+                        for (Provider provider : providers) {
+                                if (provider.getService("KeyFactory", "Ed25519") != null) {
+                                        Security.removeProvider(provider.getName());
+                                }
+                        }
+
+                        JOSEException error = Assert.assertThrows(JOSEException.class, jwk::toPublicKey);
+                        assertEquals("Couldn't export Ed25519 public key", error.getMessage());
+                        assertTrue(error.getCause() instanceof NoSuchAlgorithmException);
+                } finally {
+                        for (int i = 0; i < providers.length; i++) {
+                                Provider provider = providers[i];
+                                if (Security.getProvider(provider.getName()) == null) {
+                                        Security.insertProviderAt(provider, i + 1);
+                                }
+                        }
+                }
+        }
+
+
         public void testExportRejectsInvalidKeyLengths() {
                 assertInvalidKeyLengths(Curve.Ed25519, 32);
                 assertInvalidKeyLengths(Curve.Ed448, 57);
