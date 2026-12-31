@@ -15,7 +15,7 @@
         Java library for Javascript Object Signing and Encryption (JOSE) and
         JSON Web Tokens (JWT)
     </description>
-    <url>https://bitbucket.org/connect2id/nimbus-jose-jwt</url>
+    <url>https://github.com/Connect2id/nimbus-jose-jwt</url>
 
     <organization>
         <name>Connect2id Ltd.</name>
@@ -31,9 +31,9 @@
     </licenses>
 
     <scm>
-        <connection>scm:git:https://bitbucket.org/connect2id/nimbus-jose-jwt.git</connection>
-        <developerConnection>scm:git:git@bitbucket.org:connect2id/nimbus-jose-jwt.git</developerConnection>
-        <url>https://bitbucket.org/connect2id/nimbus-jose-jwt</url>
+        <connection>scm:git:https://github.com/Connect2id/nimbus-jose-jwt.git</connection>
+        <developerConnection>scm:git:git@github.com/Connect2id/nimbus-jose-jwt.git</developerConnection>
+        <url>https://github.com/Connect2id/nimbus-jose-jwt</url>
         <tag>HEAD</tag>
     </scm>
 
