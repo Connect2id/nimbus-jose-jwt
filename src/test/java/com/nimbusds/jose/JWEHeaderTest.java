@@ -32,6 +32,8 @@ import java.net.URI;
 import java.text.ParseException;
 import java.util.*;
 
+import static org.junit.Assert.assertThrows;
+
 
 /**
  * Tests JWE header parsing and serialisation.
@@ -619,6 +621,79 @@ public class JWEHeaderTest extends TestCase {
 	}
 	
 	
+	public void testParseMissingEncryptionMethodFromJSON() {
+
+		ParseException e = assertThrows(ParseException.class,
+			() -> JWEHeader.parse("{\"alg\":\"RSA-OAEP-256\"}"));
+		assertEquals("Missing \"enc\" in header JSON object", e.getMessage());
+	}
+
+
+	public void testParseNullEncryptionMethodFromJSON() {
+
+		ParseException e = assertThrows(ParseException.class,
+			() -> JWEHeader.parse("{\"alg\":\"RSA-OAEP-256\",\"enc\":null}"));
+		assertEquals("Missing \"enc\" in header JSON object", e.getMessage());
+	}
+
+
+	public void testParseMissingEncryptionMethodFromMap() {
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put(HeaderParameterNames.ALGORITHM, JWEAlgorithm.DIR.getName());
+		ParseException e = assertThrows(ParseException.class, () -> JWEHeader.parse(jsonObject));
+		assertEquals("Missing \"enc\" in header JSON object", e.getMessage());
+	}
+
+
+	public void testParseNullEncryptionMethodFromMap() {
+
+		Map<String, Object> jsonObject = JSONObjectUtils.newJSONObject();
+		jsonObject.put(HeaderParameterNames.ALGORITHM, JWEAlgorithm.DIR.getName());
+		jsonObject.put(HeaderParameterNames.ENCRYPTION_ALGORITHM, null);
+		ParseException e = assertThrows(ParseException.class, () -> JWEHeader.parse(jsonObject));
+		assertEquals("Missing \"enc\" in header JSON object", e.getMessage());
+	}
+
+
+	public void testParseMissingEncryptionMethodFromBase64URL() {
+
+		Base64URL header = Base64URL.encode("{\"alg\":\"dir\"}");
+		ParseException e = assertThrows(ParseException.class, () -> JWEHeader.parse(header));
+		assertEquals("Missing \"enc\" in header JSON object", e.getMessage());
+	}
+
+
+	public void testParseNullEncryptionMethodFromBase64URL() {
+
+		Base64URL header = Base64URL.encode("{\"alg\":\"dir\",\"enc\":null}");
+		ParseException e = assertThrows(ParseException.class, () -> JWEHeader.parse(header));
+		assertEquals("Missing \"enc\" in header JSON object", e.getMessage());
+	}
+
+
+	public void testParseWrongEncryptionMethodType() {
+
+		ParseException e = assertThrows(ParseException.class,
+			() -> JWEHeader.parse("{\"alg\":\"dir\",\"enc\":123}"));
+		assertEquals("Unexpected type of JSON object member enc", e.getMessage());
+	}
+
+
+	public void testParseKnownEncryptionMethod() throws ParseException {
+
+		JWEHeader header = JWEHeader.parse("{\"alg\":\"dir\",\"enc\":\"A128GCM\"}");
+		assertSame(EncryptionMethod.A128GCM, header.getEncryptionMethod());
+	}
+
+
+	public void testParseCustomEncryptionMethod() throws ParseException {
+
+		JWEHeader header = JWEHeader.parse("{\"alg\":\"dir\",\"enc\":\"custom-enc\"}");
+		assertEquals("custom-enc", header.getEncryptionMethod().getName());
+	}
+
+
 	public void testParseHeaderWithNullJWK()
 		throws ParseException {
 

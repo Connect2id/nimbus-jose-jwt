@@ -1489,7 +1489,13 @@ public final class JWEHeader extends CommonSEHeader {
 	private static EncryptionMethod parseEncryptionMethod(final Map<String, Object> json)
 		throws ParseException {
 
-		return EncryptionMethod.parse(JSONObjectUtils.getString(json, HeaderParameterNames.ENCRYPTION_ALGORITHM));
+		String encName = JSONObjectUtils.getString(json, HeaderParameterNames.ENCRYPTION_ALGORITHM);
+
+		if (encName == null) {
+			throw new ParseException("Missing \"enc\" in header JSON object", 0);
+		}
+
+		return EncryptionMethod.parse(encName);
 	}
 
 
