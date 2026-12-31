@@ -54,11 +54,13 @@ public class DefaultJWSSignerFactoryTest extends TestCase {
 		assertTrue(factory.supportedJWSAlgorithms().containsAll(JWSAlgorithm.Family.EC));
 		assertTrue(factory.supportedJWSAlgorithms().containsAll(Ed25519Signer.SUPPORTED_ALGORITHMS));
 		assertTrue(factory.supportedJWSAlgorithms().containsAll(MLDSASigner.SUPPORTED_ALGORITHMS));
+		assertTrue(factory.supportedJWSAlgorithms().containsAll(JWSAlgorithm.Family.COMPOSITE_ML_DSA));
 		assertEquals(JWSAlgorithm.Family.HMAC_SHA.size()
 			+ JWSAlgorithm.Family.RSA.size()
 			+ JWSAlgorithm.Family.EC.size()
 			+ Ed25519Signer.SUPPORTED_ALGORITHMS.size()
 			+ MLDSASigner.SUPPORTED_ALGORITHMS.size()
+			+ JWSAlgorithm.Family.COMPOSITE_ML_DSA.size()
 			, factory.supportedJWSAlgorithms().size());
 	}
 
@@ -245,6 +247,15 @@ public class DefaultJWSSignerFactoryTest extends TestCase {
 			JWSObject jwsObject2 = testSignerNoAlg(key, alg, MLDSASigner.class);
 			assertTrue(jwsObject2.verify(new MLDSAVerifier(key.toAlgorithmKeyPair().toMLDSAKey().toPublicJWK())));
 		}
+	}
+
+	public void testCompositeMLDSASigner()
+		throws Exception {
+
+		JWK key = JWK.parse(CompositeMLDSATestVector.JWK);
+
+		testSignerWithAlg(key, JWSAlgorithm.ML_DSA_87_ES384, CompositeMLDSASigner.class);
+		testSignerNoAlg(key, JWSAlgorithm.ML_DSA_87_ES384, CompositeMLDSASigner.class);
 	}
 
 	public void testRejectsMismatchedMLDSASignerAlgorithm()

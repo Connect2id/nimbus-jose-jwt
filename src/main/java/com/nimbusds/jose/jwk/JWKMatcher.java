@@ -60,7 +60,7 @@ import com.nimbusds.jose.util.X509CertUtils;
  * @author Vladimir Dzhuvinov
  * @author Josh Cummings
  * @author Ben Arena
- * @version 2024-11-01
+ * @version 2026-12-30
  */
 @Immutable
 public class JWKMatcher {
@@ -1337,7 +1337,7 @@ public class JWKMatcher {
 				.algorithms(algorithm, null)
 				.curves(Curve.forJWSAlgorithm(algorithm))
 				.build();
-		} else if (JWSAlgorithm.Family.ML_DSA.contains(algorithm)) {
+		} else if (JWSAlgorithm.Family.ML_DSA.contains(algorithm) || JWSAlgorithm.Family.COMPOSITE_ML_DSA.contains(algorithm)) {
 			return new JWKMatcher.Builder()
 				.keyType(KeyType.forAlgorithm(algorithm))
 				.keyID(jwsHeader.getKeyID())

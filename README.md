@@ -38,6 +38,8 @@ The library handles the following JOSE algorithms:
 * ECDSA signatures: `ES256`, `ES256K`, `ES384` and `ES512`
 * EdDSA signatures: `Ed25519`, `Ed448` and legacy `EdDSA`
 * Post-quantum ML-DSA signatures: `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87`
+* Composite post-quantum / traditional signatures: `ML-DSA-87-ES384` (experimental)
+* Post-quantum / traditional hybrid key encryption with HPKE: `HPKE-9-KE` (experimental)
 * Key encryption with RSAES-PKCS1-V1_5: `RSA1_5` (deprecated)
 * Key encryption with RSAES OAEP: `RSA-OAEP`, `RSA-OAEP-256` and `RSA-OAEP-512`
 * Key encryption with AES key wrap: `A128KW`, `A192KW` and `A256KW`

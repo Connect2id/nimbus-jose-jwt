@@ -134,7 +134,8 @@ public class JWEAlgorithmTest extends TestCase {
 		assertTrue(JWEAlgorithm.Family.ASYMMETRIC.contains(JWEAlgorithm.ECDH_ES_A128KW));
 		assertTrue(JWEAlgorithm.Family.ASYMMETRIC.contains(JWEAlgorithm.ECDH_ES_A192KW));
 		assertTrue(JWEAlgorithm.Family.ASYMMETRIC.contains(JWEAlgorithm.ECDH_ES_A256KW));
-		assertEquals(9, JWEAlgorithm.Family.ASYMMETRIC.size());
+		assertTrue(JWEAlgorithm.Family.ASYMMETRIC.contains(JWEAlgorithm.HPKE_9_KE));
+		assertEquals(10, JWEAlgorithm.Family.ASYMMETRIC.size());
 	}
 	
 	
@@ -148,5 +149,12 @@ public class JWEAlgorithmTest extends TestCase {
 		assertTrue(JWEAlgorithm.Family.SYMMETRIC.contains(JWEAlgorithm.A256GCMKW));
 		assertTrue(JWEAlgorithm.Family.SYMMETRIC.contains(JWEAlgorithm.DIR));
 		assertEquals(7, JWEAlgorithm.Family.SYMMETRIC.size());
+	}
+
+
+	public void testHPKEFamily() {
+
+		assertEquals(java.util.Collections.singleton(JWEAlgorithm.HPKE_9_KE), JWEAlgorithm.Family.HPKE_KE);
+		assertSame(JWEAlgorithm.HPKE_9_KE, JWEAlgorithm.parse("HPKE-9-KE"));
 	}
 }

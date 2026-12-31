@@ -51,6 +51,7 @@ import com.nimbusds.jose.jwk.Curve;
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#ECDH_ES_A128KW}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#ECDH_ES_A192KW}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#ECDH_ES_A256KW}
+ *     <li>{@link com.nimbusds.jose.JWEAlgorithm#HPKE_9_KE}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#RSA_OAEP_256}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#RSA_OAEP_384}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#RSA_OAEP_512}
@@ -81,7 +82,7 @@ import com.nimbusds.jose.jwk.Curve;
  *     <li>{@link com.nimbusds.jose.EncryptionMethod#XC20P}
  * </ul>
  * 
- * @version 2023-03-24
+ * @version 2026-12-30
  */
 public abstract class MultiCryptoProvider extends BaseJWEProvider {
 
@@ -129,6 +130,7 @@ public abstract class MultiCryptoProvider extends BaseJWEProvider {
 		algs.add(JWEAlgorithm.RSA_OAEP_256);
 		algs.add(JWEAlgorithm.RSA_OAEP_384);
 		algs.add(JWEAlgorithm.RSA_OAEP_512);
+		algs.add(JWEAlgorithm.HPKE_9_KE);
 		SUPPORTED_ALGORITHMS = Collections.unmodifiableSet(algs);
 
 		Map<Integer,Set<JWEAlgorithm>> algsMap = new HashMap<>();

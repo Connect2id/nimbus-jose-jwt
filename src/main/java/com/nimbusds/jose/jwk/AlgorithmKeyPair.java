@@ -34,7 +34,7 @@ import java.util.*;
  * format with {@code alg}, {@code pub} and {@code priv} members.
  *
  * @author Robert Stupp
- * @version 2026-08-11
+ * @version 2026-12-30
  */
 public abstract class AlgorithmKeyPair extends JWK implements AsymmetricJWK {
 
@@ -143,6 +143,26 @@ public abstract class AlgorithmKeyPair extends JWK implements AsymmetricJWK {
         public MLDSAKey toMLDSAKey() {
                 return (MLDSAKey)this;
         }
+
+
+	/**
+	 * Casts this JWK to a composite ML-DSA JWK.
+	 *
+	 * @return The composite ML-DSA JWK.
+	 */
+	public CompositeMLDSAKey toCompositeMLDSAKey() {
+		return (CompositeMLDSAKey)this;
+	}
+
+
+	/**
+	 * Casts this JWK to an X-Wing JWK.
+	 *
+	 * @return The X-Wing JWK.
+	 */
+	public XWingKey toXWingKey() {
+		return (XWingKey)this;
+	}
 
 
 	@Override

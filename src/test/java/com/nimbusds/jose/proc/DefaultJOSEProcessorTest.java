@@ -109,6 +109,29 @@ public class DefaultJOSEProcessorTest extends TestCase {
 	}
 
 
+	public void testProcessJWS_compositeMLDSA()
+		throws Exception {
+
+		JWKSet jwkSet = new JWKSet(JWK.parse(CompositeMLDSATestVector.JWK).toPublicJWK());
+		ConfigurableJOSEProcessor<SimpleSecurityContext> processor = new DefaultJOSEProcessor<>();
+		processor.setJWSKeySelector(new JWSVerificationKeySelector<>(JWSAlgorithm.ML_DSA_87_ES384, new ImmutableJWKSet<>(jwkSet)));
+
+		JWSObject jwsObject = JWSObject.parse(CompositeMLDSATestVector.JWS);
+		assertEquals(jwsObject.getPayload().toString(), processor.process(CompositeMLDSATestVector.JWS, null).toString());
+	}
+
+
+	public void testProcessJWE_HPKE()
+		throws Exception {
+
+		JWKSet jwkSet = new JWKSet(JWK.parse(HPKETestVector.JWK));
+		ConfigurableJOSEProcessor<SimpleSecurityContext> processor = new DefaultJOSEProcessor<>();
+		processor.setJWEKeySelector(new JWEDecryptionKeySelector<>(JWEAlgorithm.HPKE_9_KE, EncryptionMethod.A256GCM, new ImmutableJWKSet<>(jwkSet)));
+
+		assertTrue(processor.process(HPKETestVector.COMPACT_JWE, null).toString().startsWith("You can trust us"));
+	}
+
+
 	public void testProcessJWS_withTypeJOSE()
 		throws Exception {
 

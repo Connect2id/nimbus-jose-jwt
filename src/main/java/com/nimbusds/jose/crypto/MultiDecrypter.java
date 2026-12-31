@@ -55,6 +55,7 @@ import net.jcip.annotations.ThreadSafe;
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#ECDH_ES_A128KW}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#ECDH_ES_A192KW}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#ECDH_ES_A256KW}
+ *     <li>{@link com.nimbusds.jose.JWEAlgorithm#HPKE_9_KE}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#RSA_OAEP_256}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#RSA_OAEP_384}
  *     <li>{@link com.nimbusds.jose.JWEAlgorithm#RSA_OAEP_512}
@@ -86,7 +87,7 @@ import net.jcip.annotations.ThreadSafe;
  * </ul>
  *
  * @author Egor Puzanov
- * @version 2026-09-16
+ * @version 2026-12-30
  */
 @ThreadSafe
 public class MultiDecrypter extends MultiCryptoProvider implements JWEDecrypter, CriticalHeaderParamsAware {
@@ -365,6 +366,8 @@ public class MultiDecrypter extends MultiCryptoProvider implements JWEDecrypter,
 			decrypter = new DirectDecrypter(jwk.toOctetSequenceKey().toSecretKey("AES"), defCritHeaders, opts);
 		} else if (KeyType.OKP.equals(kty) && X25519Decrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
 			decrypter = new X25519Decrypter(jwk.toOctetKeyPair(), defCritHeaders, opts);
+		} else if (KeyType.AKP.equals(kty) && HPKEDecrypter.SUPPORTED_ALGORITHMS.contains(alg)) {
+			decrypter = new HPKEDecrypter(jwk.toAlgorithmKeyPair().toPrivateKey(), defCritHeaders, opts);
 		} else {
 			throw new JOSEException("Unsupported algorithm");
 		}

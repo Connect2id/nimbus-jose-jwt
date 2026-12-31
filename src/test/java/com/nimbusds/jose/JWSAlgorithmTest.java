@@ -105,6 +105,13 @@ public class JWSAlgorithmTest extends TestCase {
 		assertTrue(JWSAlgorithm.Family.ML_DSA.contains(JWSAlgorithm.ML_DSA_87));
 		assertEquals(3, JWSAlgorithm.Family.ML_DSA.size());
 	}
+
+
+	public void testCompositeML_DSA_Family() {
+
+		assertEquals(java.util.Collections.singleton(JWSAlgorithm.ML_DSA_87_ES384), JWSAlgorithm.Family.COMPOSITE_ML_DSA);
+		assertSame(JWSAlgorithm.ML_DSA_87_ES384, JWSAlgorithm.parse("ML-DSA-87-ES384"));
+	}
 	
 	
 	public void testSignatureSuperFamily() {
@@ -125,6 +132,7 @@ public class JWSAlgorithmTest extends TestCase {
 		assertTrue(JWSAlgorithm.Family.SIGNATURE.contains(JWSAlgorithm.ML_DSA_44));
 		assertTrue(JWSAlgorithm.Family.SIGNATURE.contains(JWSAlgorithm.ML_DSA_65));
 		assertTrue(JWSAlgorithm.Family.SIGNATURE.contains(JWSAlgorithm.ML_DSA_87));
-		assertEquals(16, JWSAlgorithm.Family.SIGNATURE.size());
+		assertTrue(JWSAlgorithm.Family.SIGNATURE.contains(JWSAlgorithm.ML_DSA_87_ES384));
+		assertEquals(17, JWSAlgorithm.Family.SIGNATURE.size());
 	}
 }

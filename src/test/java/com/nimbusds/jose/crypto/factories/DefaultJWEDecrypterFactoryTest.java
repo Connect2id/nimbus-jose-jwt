@@ -55,9 +55,10 @@ public class DefaultJWEDecrypterFactoryTest extends TestCase {
 		assertTrue(factory.supportedJWEAlgorithms().containsAll(JWEAlgorithm.Family.AES_GCM_KW));
 		assertTrue(factory.supportedJWEAlgorithms().containsAll(JWEAlgorithm.Family.AES_KW));
 		assertTrue(factory.supportedJWEAlgorithms().containsAll(JWEAlgorithm.Family.PBES2));
+		assertTrue(factory.supportedJWEAlgorithms().containsAll(JWEAlgorithm.Family.HPKE_KE));
 		assertTrue(factory.supportedJWEAlgorithms().contains(JWEAlgorithm.DIR));
 
-		assertEquals(19, factory.supportedJWEAlgorithms().size());
+		assertEquals(20, factory.supportedJWEAlgorithms().size());
 	}
 
 

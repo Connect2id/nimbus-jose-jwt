@@ -20,6 +20,7 @@ package com.nimbusds.jose.jwk;
 
 import com.nimbusds.jose.Algorithm;
 import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWEAlgorithm;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.util.Base64;
 import com.nimbusds.jose.util.*;
@@ -76,7 +77,7 @@ import java.util.*;
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
  * @author Stefan Larsson
- * @version 2026-12-07
+ * @version 2026-12-30
  */
 public abstract class JWK implements Serializable {
 
@@ -784,8 +785,9 @@ public abstract class JWK implements Serializable {
 	/**
 	 * Parses a JWK from the specified JSON object string representation. 
 	 * The JWK must be an {@link ECKey}, an {@link RSAKey}, an
-	 * {@link OctetSequenceKey}, an {@link OctetKeyPair}, or an
-	 * {@link MLDSAKey}.
+	 * {@link OctetSequenceKey}, an {@link OctetKeyPair}, an
+	 * {@link MLDSAKey}, a {@link CompositeMLDSAKey}, or an
+	 * {@link XWingKey}.
 	 *
 	 * @param s The JSON object string to parse. Must not be {@code null}.
 	 *
@@ -804,8 +806,9 @@ public abstract class JWK implements Serializable {
 	/**
 	 * Parses a JWK from the specified JSON object representation. The JWK
 	 * must be an {@link ECKey}, an {@link RSAKey}, an
-	 * {@link OctetSequenceKey}, an {@link OctetKeyPair}, or an
-	 * {@link MLDSAKey}.
+	 * {@link OctetSequenceKey}, an {@link OctetKeyPair}, an
+	 * {@link MLDSAKey}, a {@link CompositeMLDSAKey}, or an
+	 * {@link XWingKey}.
 	 *
 	 * @param jsonObject The JSON object to parse. Must not be 
 	 *                   {@code null}.
@@ -872,6 +875,14 @@ public abstract class JWK implements Serializable {
 
 		if (JWSAlgorithm.Family.ML_DSA.contains(algorithm)) {
 			return MLDSAKey.parse(jsonObject);
+		}
+
+		if (JWSAlgorithm.Family.COMPOSITE_ML_DSA.contains(algorithm)) {
+			return CompositeMLDSAKey.parse(jsonObject);
+		}
+
+		if (JWEAlgorithm.Family.HPKE_KE.contains(JWEAlgorithm.parse(algName))) {
+			return XWingKey.parse(jsonObject);
 		}
 
 		throw new UnsupportedJWKException("Unsupported algorithm \"alg\" parameter for AKP key type: " + algName);

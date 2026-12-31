@@ -70,6 +70,7 @@ public class KeyTypeTest extends TestCase {
 		assertEquals(KeyType.AKP, KeyType.forAlgorithm(JWSAlgorithm.ML_DSA_44));
 		assertEquals(KeyType.AKP, KeyType.forAlgorithm(JWSAlgorithm.ML_DSA_65));
 		assertEquals(KeyType.AKP, KeyType.forAlgorithm(JWSAlgorithm.ML_DSA_87));
+		assertEquals(KeyType.AKP, KeyType.forAlgorithm(JWSAlgorithm.ML_DSA_87_ES384));
 		
 		assertEquals(KeyType.OKP, KeyType.forAlgorithm(JWSAlgorithm.EdDSA));
 
@@ -99,6 +100,8 @@ public class KeyTypeTest extends TestCase {
 		assertEquals(KeyType.OCT, KeyType.forAlgorithm(JWEAlgorithm.PBES2_HS256_A128KW));
 		assertEquals(KeyType.OCT, KeyType.forAlgorithm(JWEAlgorithm.PBES2_HS384_A192KW));
 		assertEquals(KeyType.OCT, KeyType.forAlgorithm(JWEAlgorithm.PBES2_HS512_A256KW));
+
+		assertEquals(KeyType.AKP, KeyType.forAlgorithm(JWEAlgorithm.HPKE_9_KE));
 
 		assertNull(KeyType.forAlgorithm(new Algorithm("custom")));
 	}

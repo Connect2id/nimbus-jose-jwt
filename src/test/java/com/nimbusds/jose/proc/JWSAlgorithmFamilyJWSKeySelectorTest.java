@@ -31,6 +31,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import com.nimbusds.jose.CompositeMLDSATestVector;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.KeySourceException;
@@ -223,6 +224,16 @@ public class JWSAlgorithmFamilyJWSKeySelectorTest {
 		JWSHeader jwsHeader = new JWSHeader.Builder(JWSAlgorithm.ML_DSA_65).keyID("one").build();
 		assertEquals(1, selector.selectJWSKeys(jwsHeader, null).size());
 		assertEquals(one.toPublicKey(), selector.selectJWSKeys(jwsHeader, null).get(0));
+	}
+
+	@Test
+	public void testFromJWKSource_forCompositeML() throws Exception {
+		JWK key = JWK.parse(CompositeMLDSATestVector.JWK).toPublicJWK();
+		JWSAlgorithmFamilyJWSKeySelector<SecurityContext> selector =
+			JWSAlgorithmFamilyJWSKeySelector.fromJWKSource(new ImmutableJWKSet<>(new JWKSet(key)));
+
+		assertTrue(selector.selectJWSKeys(new JWSHeader(JWSAlgorithm.ML_DSA_87), null).isEmpty());
+		assertEquals(1, selector.selectJWSKeys(new JWSHeader(JWSAlgorithm.ML_DSA_87_ES384), null).size());
 	}
 
 	@Test

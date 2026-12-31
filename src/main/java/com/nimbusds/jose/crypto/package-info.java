@@ -49,6 +49,11 @@
  *             <li>{@link com.nimbusds.jose.crypto.MLDSASigner}
  *             <li>{@link com.nimbusds.jose.crypto.MLDSAVerifier}
  *         </ul>
+ *      <li>For composite ML-DSA signatures ML-DSA-87-ES384 (experimental):
+ *         <ul>
+ *             <li>{@link com.nimbusds.jose.crypto.CompositeMLDSASigner}
+ *             <li>{@link com.nimbusds.jose.crypto.CompositeMLDSAVerifier}
+ *         </ul>
  * </ul>
  *
  * <p>Provides {@link com.nimbusds.jose.JWEEncrypter encrypters} and 
@@ -82,6 +87,12 @@
  *         <ul>
  *             <li>{@link com.nimbusds.jose.crypto.PasswordBasedEncrypter}
  *             <li>{@link com.nimbusds.jose.crypto.PasswordBasedDecrypter}
+ *         </ul>
+ *     <li>For Hybrid Public Key Encryption (HPKE) key encryption HPKE-9-KE
+ *         (experimental):
+ *         <ul>
+ *             <li>{@link com.nimbusds.jose.crypto.HPKEEncrypter}
+ *             <li>{@link com.nimbusds.jose.crypto.HPKEDecrypter}
  *         </ul>
  * </ul>
  *

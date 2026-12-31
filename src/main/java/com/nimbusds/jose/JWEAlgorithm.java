@@ -49,12 +49,13 @@ import net.jcip.annotations.Immutable;
  *     <li>{@link #PBES2_HS256_A128KW PBES2-HS256+A128KW}
  *     <li>{@link #PBES2_HS384_A192KW PBES2-HS256+A192KW}
  *     <li>{@link #PBES2_HS512_A256KW PBES2-HS256+A256KW}
+ *     <li>{@link #HPKE_9_KE HPKE-9-KE} (experimental)
  * </ul>
  *
  * <p>Additional JWE algorithm names can be defined using the constructors.
  *
  * @author Vladimir Dzhuvinov
- * @version 2023-09-13
+ * @version 2026-12-30
  */
 @Immutable
 public final class JWEAlgorithm extends Algorithm {
@@ -248,6 +249,14 @@ public final class JWEAlgorithm extends Algorithm {
 
 
 	/**
+	 * HPKE key encryption with MLKEM768-X25519 (X-Wing), SHAKE256 and
+	 * AES-256-GCM, as specified in draft-ietf-jose-hpke-pq-pqt-02
+	 * (experimental).
+	 */
+	public static final JWEAlgorithm HPKE_9_KE = new JWEAlgorithm("HPKE-9-KE", Requirement.OPTIONAL);
+
+
+	/**
 	 * JWE algorithm family.
 	 */
 	public static final class Family extends AlgorithmFamily<JWEAlgorithm> {
@@ -291,6 +300,13 @@ public final class JWEAlgorithm extends Algorithm {
 		 * Password-Based Cryptography Specification Version 2.0
 		 */
 		public static final Family PBES2 = new Family(PBES2_HS256_A128KW, PBES2_HS384_A192KW, PBES2_HS512_A256KW);
+
+
+		/**
+		 * Hybrid Public Key Encryption (HPKE) key encryption
+		 * (experimental).
+		 */
+		public static final Family HPKE_KE = new Family(HPKE_9_KE);
 		
 		
 		/**
@@ -299,7 +315,8 @@ public final class JWEAlgorithm extends Algorithm {
 		 */
 		public static final Family ASYMMETRIC = new Family(ArrayUtils.concat(
 			RSA.toArray(new JWEAlgorithm[]{}),
-			ECDH_ES.toArray(new JWEAlgorithm[]{})));
+			ECDH_ES.toArray(new JWEAlgorithm[]{}),
+			HPKE_KE.toArray(new JWEAlgorithm[]{})));
 		
 		
 		/**
@@ -404,6 +421,8 @@ public final class JWEAlgorithm extends Algorithm {
 			return PBES2_HS384_A192KW;
 		} else if (s.equals(PBES2_HS512_A256KW.getName())) {
 			return PBES2_HS512_A256KW;
+		} else if (s.equals(HPKE_9_KE.getName())) {
+			return HPKE_9_KE;
 		} else {
 			return new JWEAlgorithm(s);
 		}

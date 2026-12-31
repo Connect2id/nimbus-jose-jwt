@@ -19,7 +19,7 @@ import com.nimbusds.jwt.JWTClaimNames;
  *
  * @author Nathaniel Hart
  * @author Vladimir Dzhuvinov
- * @version 2024-06-27
+ * @version 2026-12-30
  */
 public final class HeaderParameterNames {
 	
@@ -211,6 +211,22 @@ public final class HeaderParameterNames {
 	 * @see <a href="https://datatracker.ietf.org/doc/html/draft-madden-jose-ecdh-1pu-04#section-2.2.1">"skid" Header Parameter</a>
 	 */
 	public static final String SENDER_KEY_ID = "skid";
+
+
+	/**
+	 * Used in {@link JWEHeader} with HPKE key encryption.
+	 *
+	 * @see <a href="https://datatracker.ietf.org/doc/html/draft-ietf-jose-hpke-encrypt-22#section-6">"ek" (encapsulated secret) Header Parameter</a>
+	 */
+	public static final String ENCAPSULATED_KEY = "ek";
+
+
+	/**
+	 * Used in {@link JWEHeader} with HPKE in pre-shared key (PSK) mode.
+	 *
+	 * @see <a href="https://datatracker.ietf.org/doc/html/draft-ietf-jose-hpke-encrypt-22#section-6">"psk_id" (pre-shared key ID) Header Parameter</a>
+	 */
+	public static final String PRE_SHARED_KEY_ID = "psk_id";
 	
 	
 	////////////////////////////////////////////////////////////////////////////////

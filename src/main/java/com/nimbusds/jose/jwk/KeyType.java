@@ -47,7 +47,7 @@ import java.util.Objects;
  *
  * @author Vladimir Dzhuvinov
  * @author Justin Richer
- * @version 2026-08-11
+ * @version 2026-12-30
  */
 @Immutable
 public final class KeyType implements Serializable {
@@ -245,6 +245,10 @@ public final class KeyType implements Serializable {
 		} else if (JWEAlgorithm.Family.PBES2.contains(alg)) {
 			return KeyType.OCT;
 		} else if (JWSAlgorithm.Family.ML_DSA.contains(alg)) {
+			return KeyType.AKP;
+		} else if (JWSAlgorithm.Family.COMPOSITE_ML_DSA.contains(alg)) {
+			return KeyType.AKP;
+		} else if (JWEAlgorithm.Family.HPKE_KE.contains(alg)) {
 			return KeyType.AKP;
 		} else if (JWSAlgorithm.Family.ED.contains(alg)) {
 			return KeyType.OKP;

@@ -27,6 +27,7 @@ import javax.crypto.NoSuchPaddingException;
 
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.impl.ECDSA;
+import com.nimbusds.jose.crypto.impl.CompositeMLDSA;
 import com.nimbusds.jose.crypto.impl.MLDSA;
 import com.nimbusds.jose.crypto.impl.RSASSA;
 
@@ -34,7 +35,7 @@ import com.nimbusds.jose.crypto.impl.RSASSA;
 /**
  * Java Cryptography Architecture (JCA) support helper.
  *
- * @version 2022-05-16
+ * @version 2026-12-30
  */
 public final class JCASupport {
 
@@ -194,6 +195,15 @@ public final class JCASupport {
 			return true;
 		}
 
+		if (JWSAlgorithm.Family.COMPOSITE_ML_DSA.contains(alg)) {
+			try {
+				CompositeMLDSA.getSignerAndVerifier(alg, provider);
+			} catch (JOSEException e) {
+				return false;
+			}
+			return true;
+		}
+
 		return false;
 	}
 
@@ -286,6 +296,11 @@ public final class JCASupport {
 			return provider.getService("KeyGenerator", hmac) != null;
 		}
 		
+		if (JWEAlgorithm.Family.HPKE_KE.contains(alg)) {
+			// Uses BouncyCastle classes that are not available via JCA
+			return "BC".equals(provider.getName());
+		}
+
 		return JWEAlgorithm.DIR.equals(alg); // Always supported
 	}
 
